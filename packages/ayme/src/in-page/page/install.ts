@@ -70,7 +70,8 @@ export type ReachRequest = {
   /**
    * `current`: reach as the layout stands, for offering the element.
    * `before-scroll` and `after-scroll`: the two parts of reach at the call
-   * that clicks it, around the call's own scroll.
+   * that clicks it, around the call's own scroll; the second scrolls on, as
+   * a click does, while something is in the way.
    */
   stage: "current" | "before-scroll" | "after-scroll";
 };
@@ -311,7 +312,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
             ? reach.measure(element)
             : stage === "before-scroll"
               ? reach.measureBeforeScroll(element)
-              : reach.measureAfterScroll(element),
+              : reach.measureAcrossScrolls(element),
       };
     },
     begin: actions.begin,

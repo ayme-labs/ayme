@@ -80,8 +80,9 @@ export type InPage = {
    * Reach (ADR-0062) of the element `ref` names, measured in the page: what
    * a click would reach, and what blocks or takes it, named by its role
    * and name. An element that is gone is absent. With `atCall`, the element is
-   * scrolled into view first, as the call that clicks it scrolls, and the
-   * hit test is where the click lands.
+   * scrolled first, as the call that clicks it scrolls, on through its
+   * retries while something is in the way, and the hit test is where the
+   * click lands.
    */
   measureReach(
     ref: string,

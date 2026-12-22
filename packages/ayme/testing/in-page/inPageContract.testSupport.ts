@@ -685,6 +685,67 @@ export function inPageContract(lane: InPageLane) {
         inTheWay: 'dialog "Cover"',
       });
     });
+
+    /** 40 rows of 30px, "Target" the one at `index`. */
+    const rowsWithTarget = (index: number) =>
+      Array.from(
+        { length: 40 },
+        (_, row) =>
+          `<div style="height:30px"><button style="height:20px">${row === index ? "Target" : `Row ${row}`}</button></div>`
+      ).join("");
+    const bar = (style: string) =>
+      `<div role="region" aria-label="Bar" style="height:40px;background:white;${style}"></div>`;
+
+    // Fixed, so that no scroll of the page itself moves it, and low enough for
+    // the 150px of a Lite frame.
+    const panel = (content: string) =>
+      `<div id="panel" style="position:fixed;inset:0 0 auto 0;height:120px;overflow:auto">${content}</div>`;
+
+    // Playwright's click passes on each of these pages, on its retry.
+    it.each([
+      [
+        "a fixed footer",
+        `${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a stuck sticky footer",
+        panel(rowsWithTarget(3) + bar("position:sticky;bottom:0")),
+        0,
+      ],
+      [
+        "a stuck sticky header",
+        panel(bar("position:sticky;top:0") + rowsWithTarget(9)),
+        300,
+      ],
+    ])(
+      "at call time an element under %s is scrolled out from under it",
+      async (_cover, html, scrollTop) => {
+        const { page, inPageOf, ref } = await reachPage(html);
+        await page.evaluate(
+          `document.querySelector("#panel").scrollTop = ${scrollTop}`
+        );
+
+        expect(
+          await inPageOf.measureReach(ref('"Target"'), { atCall: true })
+        ).toEqual({ present: true, available: true });
+      }
+    );
+
+    it("at call time an element no scroll brings out from under a cover is unavailable, the cover named", async () => {
+      const { page, inPageOf, ref } = await reachPage(
+        `${panel(rowsWithTarget(39))}${bar("position:fixed;top:80px;left:0;right:0")}`
+      );
+      await page.evaluate(`document.querySelector("#panel").scrollTop = 9999`);
+
+      expect(
+        await inPageOf.measureReach(ref('"Target"'), { atCall: true })
+      ).toEqual({
+        present: true,
+        available: false,
+        inTheWay: 'region "Bar"',
+      });
+    });
   });
   describe("highlights", () => {
     const style = { outline: "2px dashed rgb(217, 164, 65)" };

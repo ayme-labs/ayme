@@ -599,4 +599,71 @@ describe("what is in the way of a present root a click would not reach", () => {
       inTheWay: 'region "cover"',
     });
   });
+
+  const rows = '<div style="height:3000px"></div>';
+  const target =
+    '<section id="root" style="position:absolute;left:0;top:200px;width:200px;height:40px">Content</section>';
+  const cover = (style: string) =>
+    `<div role="region" aria-label="cover" style="background:white;${style}"></div>`;
+
+  // A scroll the user can make may bring the root out from under each, as
+  // Playwright's click tries: only the call can tell.
+  it.each([
+    [
+      "a fixed bar",
+      `${rows}${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a fixed bar in an open shadow root",
+      `${rows}${target}<div><template shadowrootmode="open">${cover("position:fixed;left:0;right:0;top:180px;height:80px")}</template></div>`,
+    ],
+    [
+      "a stuck sticky header",
+      `<div style="height:300px;overflow:auto"><div style="position:sticky;top:0;height:0;z-index:1">${cover("height:240px")}</div>${rows}${target.replace("position:absolute", "position:relative;margin-top:-3000px")}</div>`,
+    ],
+    [
+      "a bar outside the panel the root scrolls in",
+      `<div style="position:relative"><div style="height:300px;overflow:auto"><div style="height:200px"></div><section id="root" style="width:200px;height:40px">Content</section>${rows}</div>${cover("position:absolute;left:0;right:0;top:180px;height:80px")}</div>`,
+    ],
+  ])("offers a root under %s", async (_cover, body) => {
+    const { observePomRoot: observeRoot } = await rootsOn(body);
+
+    expect(await observeRoot()).toEqual({ present: true, available: true });
+  });
+
+  // No scroll brings the root out from under any of these.
+  it.each([
+    [
+      "a fixed bar on a page that does not scroll",
+      `${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a fixed sidebar as tall as the viewport, on a page that scrolls down only",
+      `${rows}${target}${cover("position:fixed;left:0;top:0;bottom:0;width:300px")}`,
+    ],
+    [
+      "a small fixed layer over a backdrop",
+      `${rows}${target}<div style="position:fixed;inset:0"></div>${cover("position:fixed;left:0;top:180px;width:300px;height:80px")}`,
+    ],
+    [
+      "a fixed bar over a cover that scrolls with the root",
+      `${rows}${target}<div style="position:absolute;left:0;top:180px;width:300px;height:80px"></div>${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a cover that scrolls with the root",
+      `${rows}${target}${cover("position:absolute;left:0;top:180px;width:300px;height:80px")}`,
+    ],
+    [
+      "a fixed bar when the root takes no pointer events",
+      `${rows}<div style="pointer-events:none">${target}</div>${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+  ])("does not offer a root under %s", async (_cover, body) => {
+    const { observePomRoot: observeRoot } = await rootsOn(body);
+
+    expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "cover"',
+    });
+  });
 });
