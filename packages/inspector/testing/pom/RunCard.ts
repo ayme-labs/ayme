@@ -1,6 +1,7 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
+import { INSPECTOR_SELECTOR_ENGINE } from "./inspectorSelectors";
 import { PanelPart } from "./PanelPart";
 import { ValueRows } from "./ValueRows";
 
@@ -17,6 +18,19 @@ export type ArgumentValue =
  * input, the first press opens the typed form.
  */
 export class RunCard extends PanelPart {
+  /**
+   * @param root the card's form.
+   * @param portalRoot an element holding the Inspector's portal, where a
+   *   dropdown's list opens, when it is not behind the mount's closed shadow
+   *   root: a component test renders the card into an open root it owns.
+   */
+  constructor(
+    root: Locator,
+    private readonly portalRoot?: Locator
+  ) {
+    super(root);
+  }
+
   @ayme.child
   get runButton(): Locator {
     return this.root.getByRole("button", { name: "Run", exact: true });
@@ -114,6 +128,32 @@ export class RunCard extends PanelPart {
     return this.root.getByLabel(path, { exact: true });
   }
 
+  /** The options a dropdown's open list shows, by its field's path. */
+  options(path: string): Locator {
+    const portal =
+      this.portalRoot ??
+      this.root
+        .page()
+        .locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-portal]`);
+    return portal
+      .getByRole("listbox", { name: path, exact: true })
+      .getByRole("option");
+  }
+
+  /** Chooses an option of a dropdown, by what it shows. */
+  async choose(path: string, label: string) {
+    await this.field(path).click();
+    await this.options(path).first().waitFor();
+    const options = await this.options(path).allTextContents();
+    const at = options.findIndex(
+      // The default's option says so while another is chosen.
+      (option) => option === label || option === `${label} (default)`
+    );
+    if (at === -1)
+      throw new Error(`${path} offers ${options.join(", ")}, not ${label}.`);
+    await this.options(path).nth(at).click();
+  }
+
   /**
    * The group a field sits in, by the field's path: an object's, or the
    * unlabelled one of a destructured parameter's fields.
@@ -208,14 +248,8 @@ export class RunCard extends PanelPart {
       for (const [name, entry] of Object.entries(value))
         await this.fillField(`${path}.${name}`, entry);
     } else if (typeof value === "boolean") await field.setChecked(value);
-    else if (kind === "select") {
-      // The default's option says so while another is chosen.
-      const label = String(value);
-      const options = await field.locator("option").allTextContents();
-      await field.selectOption({
-        label: options.includes(label) ? label : `${label} (default)`,
-      });
-    } else if (kind === "number" || kind === "email") {
+    else if (kind === "button") await this.choose(path, String(value));
+    else if (kind === "number" || kind === "email") {
       // playwright-lite's fill assigned these inputs' value directly, which
       // React's controlled input never sees; typing reaches it. Its timeout
       // covers the whole text, one render per key, so it gets expect's 5 s.

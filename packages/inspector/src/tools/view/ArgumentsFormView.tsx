@@ -1,7 +1,14 @@
 import { useCallback, useId, type ComponentType } from "react";
-import { ChevronDownIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 
 import type { JsonValue } from "@ayme-dev/ayme/inspector";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ayme-dev/design-system/components/select";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { ToolArguments } from "../../runs/domain";
@@ -443,47 +450,80 @@ function ScalarControl({
           }
         />
       );
-    case "choice": {
-      const index = field.options.findIndex((option) => option === value);
+    case "choice":
       return (
-        <div className="relative w-full min-w-0">
-          <select
-            {...shared}
-            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-            className={cn(inputClass, "appearance-none pr-7 text-ellipsis")}
-            value={index === -1 ? "" : String(index)}
-            onChange={(event) =>
-              onChange(
-                event.target.value === ""
-                  ? undefined
-                  : field.options[Number(event.target.value)]
-              )
-            }
-          >
-            {(field.optional || index === -1) && (
-              <option value="">
-                {/* The JSON editor can hold a value that is no option, and Run sends it. */}
-                {index === -1 && value !== undefined
-                  ? `Not an option: ${JSON.stringify(value)}`
-                  : "Not set"}
-              </option>
-            )}
-            {field.options.map((option, at) => (
-              <option key={at} value={String(at)}>
-                {String(option)}
-                {/* The way back; while it is chosen, the label says so. */}
-                {option === field.default && at !== index && " (default)"}
-              </option>
-            ))}
-          </select>
-          {/* The browser's own arrow keeps to the border, whatever the padding. */}
-          <span className="pointer-events-none absolute inset-y-0 right-1.75 grid place-items-center text-muted-foreground">
-            <ChevronDownIcon className="size-3.5" aria-hidden />
-          </span>
-        </div>
+        <ChoiceControl
+          field={field}
+          id={id}
+          describedBy={describedBy}
+          name={name}
+          value={value}
+          onChange={onChange}
+        />
       );
-    }
     default:
       return <JsonControl {...shared} value={value} onChange={onChange} />;
   }
+}
+
+/** The value of the entry that leaves a dropdown out of the arguments; the others' are their places. */
+const NOT_SET = "not-set";
+
+/**
+ * A dropdown of a choice's options. Each is known by its place, so two that
+ * print the same stay apart and a number, a boolean or null is sent as such.
+ */
+function ChoiceControl({
+  field,
+  id,
+  describedBy,
+  name,
+  value,
+  onChange,
+}: {
+  field: Field & { kind: "choice" };
+  id?: string;
+  describedBy?: string;
+  name: string;
+  value: JsonValue | undefined;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  const index = field.options.findIndex((option) => option === value);
+  const noOption =
+    // The JSON editor can hold a value that is no option, and Run sends it.
+    value === undefined ? "Not set" : `Not an option: ${JSON.stringify(value)}`;
+  return (
+    <Select
+      size="sm"
+      value={index === -1 ? NOT_SET : String(index)}
+      onValueChange={(chosen) =>
+        onChange(chosen === NOT_SET ? undefined : field.options[Number(chosen)])
+      }
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={name}
+        aria-describedby={describedBy}
+        className="w-full min-w-0"
+      >
+        <SelectValue>
+          {index === -1 ? noOption : String(field.options[index])}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent aria-label={name}>
+        {(field.optional || index === -1) && (
+          <SelectItem value={NOT_SET}>
+            {index === -1 ? noOption : "Not set"}
+          </SelectItem>
+        )}
+        {field.options.map((option, at) => (
+          <SelectItem key={at} value={String(at)}>
+            {String(option)}
+            {/* The way back; while it is chosen, the label says so. */}
+            {option === field.default && at !== index && " (default)"}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }

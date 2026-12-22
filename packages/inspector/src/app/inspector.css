@@ -41,9 +41,9 @@
   }
 }
 
-/* iOS zooms into a focused field under 16px and stays zoomed. */
+/* iOS zooms into a focused field under 16px and stays zoomed; a dropdown, a button, keeps their size. */
 @media (pointer: coarse) {
-  [data-ayme-inspector-root] :is(input, textarea, select) {
+  [data-ayme-inspector-root] :is(input, textarea, [role="combobox"]) {
     font-size: 16px;
   }
 }
