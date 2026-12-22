@@ -1545,6 +1545,32 @@ it("says where an ended recorder saved its package, and offers nothing more", as
   expect(await controls.themeSwitch.isEnabled()).toBe(true);
 });
 
+it("says how the recorder ended line by line, with no empty line for what there is nothing to say of", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const lines = () =>
+    recorderWindow.controls.status.locator("p").allTextContents();
+  const folder = "/project/ayme/recordings/rec_1";
+
+  tell({ phase: "ended", outcome: { kind: "saved", folder } } as never);
+  await expect
+    .poll(lines)
+    .toEqual(["Recording saved", `${folder}/package.yaml`]);
+
+  tell({ phase: "ended", outcome: { kind: "empty" } });
+  await expect
+    .poll(lines)
+    .toEqual([
+      "Recording ended",
+      "Nothing was recorded, so nothing was saved.",
+    ]);
+
+  tell({ phase: "ended", outcome: { kind: "failed", reason: "ENOSPC" } });
+  await expect
+    .poll(lines)
+    .toEqual(["Recording failed", "The recording was not saved.", "ENOSPC"]);
+});
+
 it("goes on after a command the recorder could not be asked", async () => {
   const { channel, sent, tell } = scriptedChannel(() =>
     Promise.reject(new Error("The channel is closed."))

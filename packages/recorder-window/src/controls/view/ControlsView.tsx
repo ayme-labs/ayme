@@ -87,11 +87,13 @@ function Status({
       className={cn(
         "text-xs",
         ending
-          ? "order-last mt-2 -mr-2 -mb-2 -ml-3.5 flex max-h-36 grow basis-full items-start gap-2 overflow-y-auto border-t px-3.5 py-2.5"
+          ? [
+              "order-last mt-2 -mr-2 -mb-2 -ml-3.5 flex max-h-36 grow basis-full items-start gap-2 overflow-y-auto border-t px-3.5 py-2.5",
+              ENDINGS[ending.kind].strip,
+            ]
           : "min-w-0 flex-1 truncate text-muted-foreground",
         text &&
-          "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:border-b max-sm:bg-background max-sm:px-3.5 max-sm:py-1.5",
-        ending && ENDINGS[ending.kind].strip
+          "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:border-b max-sm:bg-background max-sm:px-3.5 max-sm:py-1.5"
       )}
     >
       {ending ? <EndingText ending={ending} /> : text}
