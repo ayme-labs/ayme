@@ -51,15 +51,25 @@ const ICONS: Record<EntryIcon, LucideIcon> = {
   change: RefreshCw,
 };
 
+/** How a row of the timeline comes in when it arrives while the person
+ * watches: as the Inspector's runs do, but from below, where new rows come.
+ * It has the class from then on, and plays it only as it is put in. */
+const enters = (arriving: boolean) =>
+  arriving &&
+  "transition-[opacity,translate] duration-normal ease-out starting:opacity-0 motion-safe:starting:translate-y-1";
+
 /** The recording as the window lists it: what it says of the setup first,
  * then one section per Visit, each with its entries as they are recorded. */
 export function TimelineView({
   visits,
   commands,
   setup,
+  arriving,
   onCommand,
 }: {
   visits: readonly RecordedVisit[];
+  /** Whether what is added now arrives while the person watches. */
+  arriving: boolean;
   /** What the window says of the setup, above the first page: it holds for
    * the whole recording. */
   setup?: string | undefined;
@@ -86,6 +96,7 @@ export function TimelineView({
             visit={visit}
             number={index + 1}
             commands={commands}
+            arriving={arriving}
             onCommand={onCommand}
           />
         ))
@@ -118,11 +129,13 @@ function VisitSection({
   visit,
   number,
   commands,
+  arriving,
   onCommand,
 }: {
   visit: RecordedVisit;
   number: number;
   commands: readonly RecorderCommandType[];
+  arriving: boolean;
   onCommand: OnCommand;
 }) {
   const heading = useId();
@@ -133,12 +146,15 @@ function VisitSection({
     <section aria-labelledby={heading} className="flex flex-col gap-2.5">
       <h2
         id={heading}
-        className="flex items-center gap-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase after:h-px after:flex-1 after:bg-border"
+        className={cn(
+          "flex items-center gap-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase after:h-px after:flex-1 after:bg-border",
+          enters(arriving)
+        )}
       >
         Page {number}
       </h2>
       {visit.inputsNotRecorded && <Banner note={INPUTS_NOT_RECORDED} />}
-      <EntryFrame Icon={Globe} line={last >= 0}>
+      <EntryFrame Icon={Globe} line={last >= 0} arriving={arriving}>
         <p
           data-testid="visit-start"
           className="py-1 text-xs wrap-anywhere text-muted-foreground"
@@ -152,6 +168,7 @@ function VisitSection({
             key={entry.id}
             id={entry.id}
             line={index < last}
+            arriving={arriving}
             review={reviewOf(entry, commands)}
             onCommand={onCommand}
           />
@@ -160,6 +177,7 @@ function VisitSection({
             key={entry.id}
             entry={entry}
             line={index < last}
+            arriving={arriving}
             card={entryCardOf(entry, commands)}
             onCommand={onCommand}
           />
@@ -176,17 +194,19 @@ function VisitSection({
 function EntryCard({
   entry,
   line,
+  arriving,
   card,
   onCommand,
 }: {
   entry: CardEntry;
   line: boolean;
+  arriving: boolean;
   card: Card;
   onCommand: OnCommand;
 }) {
   const heading = useId();
   return (
-    <EntryFrame Icon={ICONS[card.icon]} line={line}>
+    <EntryFrame Icon={ICONS[card.icon]} line={line} arriving={arriving}>
       <article
         aria-labelledby={heading}
         data-entry={entry.id}
@@ -236,11 +256,13 @@ function EntryCard({
 function GapRow({
   id,
   line,
+  arriving,
   review,
   onCommand,
 }: {
   id: string;
   line: boolean;
+  arriving: boolean;
   review: Review;
   onCommand: OnCommand;
 }) {
@@ -250,7 +272,7 @@ function GapRow({
       data-entry={id}
       data-kind="gap"
       data-discarded={review.discarded}
-      className="group flex gap-2.5"
+      className={cn("group flex gap-2.5", enters(arriving))}
     >
       <div aria-hidden className="flex w-6.5 shrink-0 flex-col items-center">
         <div className="mt-1 grid size-6.5 shrink-0 place-items-center rounded-full border border-warning/60 bg-card text-warning">
@@ -448,11 +470,11 @@ function FoldedRow({
           if (expanded && leave) void onCommand(leave);
           setExpanded(!expanded);
         }}
-        className="flex items-center gap-1 rounded-sm border bg-background py-px pr-1.5 pl-1 text-xs font-medium focus-visible:outline-hidden hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-1 rounded-sm border bg-background py-px pr-1.5 pl-1 text-xs font-medium transition-[scale,border-color] duration-fast ease-out hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden motion-safe:active:scale-[0.97]"
       >
         <ChevronRight
           aria-hidden
-          className="size-3.5 transition-transform in-aria-expanded:rotate-90"
+          className="size-3.5 in-aria-expanded:rotate-90"
         />
         {change.chip.text}
       </button>
@@ -493,14 +515,16 @@ function Effect({ text }: { text: string }) {
 function EntryFrame({
   Icon,
   line,
+  arriving,
   children,
 }: {
   Icon: LucideIcon;
   line: boolean;
+  arriving: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex gap-2.5">
+    <div className={cn("flex gap-2.5", enters(arriving))}>
       <div aria-hidden className="flex w-6.5 shrink-0 flex-col items-center">
         <div className="mt-1 grid size-6.5 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground">
           <Icon className="size-3.5" />

@@ -11,7 +11,7 @@ import type {
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
-import { page as browserPage, userEvent } from "vitest/browser";
+import { cdp, page as browserPage, userEvent } from "vitest/browser";
 
 import type { RecorderChannel } from "../channel";
 import { RecorderWindow, type Entry } from "../../testing";
@@ -1765,3 +1765,57 @@ it("fits a narrow window, with why the recorder failed to be read in full", asyn
     await browserPage.viewport(width, height);
   }
 });
+
+/** Has the browser play every animation, or the few it does for a person who
+ * asks for less motion, as these tests' browser is asked to. */
+const reducedMotion = (value: "reduce" | "no-preference") =>
+  cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+
+/** What eases from now on, as "entry: property", for the timeline's rows. */
+function easedRows() {
+  const eased: string[] = [];
+  const note = (event: TransitionEvent) => {
+    const row = event.target as Element;
+    const entry = row.querySelector("[data-entry]")?.getAttribute("data-entry");
+    if (entry) eased.push(`${entry}: ${event.propertyName}`);
+  };
+  document.addEventListener("transitionrun", note);
+  unmounts.push(() => document.removeEventListener("transitionrun", note));
+  return eased;
+}
+
+it.each([
+  ["no-preference", ["interaction_3: opacity", "interaction_3: translate"]],
+  ["reduce", ["interaction_3: opacity"]],
+] as const)(
+  "eases in only a step that arrives while the person watches, with motion %s",
+  async (motion, expected) => {
+    await reducedMotion(motion);
+    try {
+      const { channel, tell } = scriptedChannel();
+      mount(channel);
+      const eased = easedRows();
+      const record = (count: number, changed = true) =>
+        tell({
+          phase: "recording",
+          visits: [clicks(count, changed)],
+          commands: [],
+        });
+      record(2);
+      await expect.poll(async () => (await visits()).length).toBe(1);
+      await wait(100);
+      expect(eased).toEqual([]);
+
+      record(3, false);
+      await expect.poll(() => eased.toSorted()).toEqual(expected);
+      // What it changed comes later, and the row does not come in again.
+      record(3);
+      await wait(100);
+      expect(eased).toHaveLength(expected.length);
+    } finally {
+      await reducedMotion("reduce");
+    }
+  }
+);

@@ -6,6 +6,7 @@ import { ControlsView, useTheme } from "../controls";
 import {
   TimelineView,
   timelineOf,
+  useArriving,
   useFollowEnd,
   windowTitle,
 } from "../timeline";
@@ -21,6 +22,7 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+  const arriving = useArriving(state);
   const title = windowTitle(state?.url ?? null);
   useEffect(() => {
     const before = document.title;
@@ -46,6 +48,7 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
           visits={visits}
           commands={commands}
           setup={setup}
+          arriving={arriving}
           onCommand={ask}
         />
       </div>
