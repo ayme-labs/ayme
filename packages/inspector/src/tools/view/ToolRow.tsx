@@ -28,7 +28,12 @@ export function ToolRow({
     [tool.destructive && "Destructive", sentence].filter(Boolean).join(". ") ||
     undefined;
   return (
-    <Tip label={sentence ?? ""} description={description} off={!sentence}>
+    <Tip
+      // Stryker disable next-line StringLiteral: a tooltip that is off shows no label.
+      label={sentence ?? ""}
+      description={description}
+      off={!sentence}
+    >
       <NavItem
         // Named by the name whole: its two parts would read apart.
         aria-label={tool.name}
@@ -41,6 +46,7 @@ export function ToolRow({
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "flex-1 font-mono text-xs",
+            // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
             !available && "text-muted-foreground"
           )}
         />
@@ -50,6 +56,7 @@ export function ToolRow({
             aria-hidden
           />
         )}
+        {/* Stryker disable next-line LogicalOperator: without its span the count only loses its colour. */}
         {count && (
           <span className="flex-none text-xs text-muted-foreground">
             {count}

@@ -169,6 +169,9 @@ it("marks a tool that can't run, and says why to a pointer, to the keyboard and 
   await expect
     .poll(() => tooltip.textContent())
     .toBe("Can't run: Cookie banner in front");
+  expect(
+    await page.locator('[data-slot="tooltip-content"]').textContent()
+  ).toMatch(/^Can't run: Cookie banner in front/);
   await other.press("Shift");
   await expect.poll(() => tooltip.count()).toBe(0);
   await tool.hover();

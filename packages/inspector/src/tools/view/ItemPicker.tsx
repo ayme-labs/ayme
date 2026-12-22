@@ -33,7 +33,7 @@ export function ItemPicker({
   onHover?: OnHover;
 }) {
   // Where Tab enters: the picked item, or the first while none is.
-  const tabStop = target ?? items[0];
+  const tabStop = (target ?? items[0])?.path;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-1.5 text-xs">
@@ -48,6 +48,7 @@ export function ItemPicker({
           role="radiogroup"
           aria-label="Instance"
           className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "flex flex-wrap gap-1.5",
             items.length > unboxedItems &&
               "max-h-44 overflow-auto rounded-md border border-input p-1.5"
@@ -59,7 +60,7 @@ export function ItemPicker({
               key={candidate.path}
               item={candidate}
               on={candidate.path === target?.path}
-              tabStop={candidate.path === tabStop?.path}
+              tabStop={candidate.path === tabStop}
               onPick={onPick}
               onHover={onHover}
             />
@@ -105,7 +106,9 @@ function ItemChip({
           "inline-flex h-6.5 max-w-full items-center gap-1.25 rounded-full border border-input bg-background px-2.25 text-xs hover:border-ring",
           focusRing,
           pressable,
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
           !runs && "border-dashed text-muted-foreground",
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
           on && "border-primary bg-primary/10 font-semibold text-primary"
         )}
         // The focused item is the picked one, whose reason shows below: the
@@ -125,13 +128,14 @@ function ItemChip({
   );
 }
 
-/** Scrolls the box, as it opens, to a picked item below its edge. */
+/** Scrolls the box, as it opens, to have the picked item in its middle. */
 function showPicked(box: HTMLElement | null) {
-  const picked = box?.querySelector('[aria-checked="true"]');
+  const picked = box?.querySelector<HTMLElement>('[aria-checked="true"]');
   if (!box || !picked) return;
-  const below =
-    picked.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-  if (below > 0) box.scrollTop += below + 6;
+  box.scrollTop =
+    picked.offsetTop -
+    box.offsetTop -
+    (box.clientHeight - picked.offsetHeight) / 2;
 }
 
 /**

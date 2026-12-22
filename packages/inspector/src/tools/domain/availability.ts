@@ -36,13 +36,13 @@ export function toolAvailability({
       sentence: `Can run on ${count} items`,
     };
   }
-  const judged = items.length ? items : [tool];
-  if (judged.every(canRun)) return { available: true };
+  // From here on the items stand alike, so the first speaks for all.
+  if (canRun(items[0] ?? tool)) return { available: true };
   const none =
     items.length > 1
       ? `Can't run on any of ${items.length} items`
       : "Can't run";
-  const reasons = new Set(judged.map(whyNot));
+  const reasons = new Set((items.length ? items : [tool]).map(whyNot));
   if (reasons.size > 1)
     return {
       available: false,

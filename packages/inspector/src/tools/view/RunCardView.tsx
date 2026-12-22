@@ -108,28 +108,16 @@ export function RunCardView({
   form: ReactNode;
 }) {
   const { present, available } = tool;
-  const { press, showBody } = look;
-  const runButton = press.kind !== "absent" && (
-    <Button
-      type="submit"
-      size="xs"
-      disabled={look.runDisabled}
-      title={look.runTitle}
-    >
-      <PlayIcon className="size-3.5" aria-hidden />
-      Run
-    </Button>
-  );
+  const { showBody } = look;
+  const runButton = <RunButton look={look} />;
   const name = (
     <QualifiedName
       name={tool.action}
       className="font-mono text-xs font-semibold"
     />
   );
-  // The picker, once it shows, says why its picked item can't run.
-  const reasonLine = present && !available && !(picking && showBody) && (
-    <ReasonLine reason={whyNot(tool)} />
-  );
+  // The picker says why its picked item can't run.
+  const reasonLine = <WhyUnavailable tool={tool} said={picking && showBody} />;
 
   return (
     <form
@@ -455,6 +443,28 @@ function WaitingForTurn() {
       Waiting for its turn…
     </div>
   );
+}
+
+/** Presses Run, while the action is on the page. */
+function RunButton({ look }: { look: RunCardLook }) {
+  if (look.press.kind === "absent") return null;
+  return (
+    <Button
+      type="submit"
+      size="xs"
+      disabled={look.runDisabled}
+      title={look.runTitle}
+    >
+      <PlayIcon className="size-3.5" aria-hidden />
+      Run
+    </Button>
+  );
+}
+
+/** Why the session would refuse a call, unless the picker already says it. */
+function WhyUnavailable({ tool, said }: { tool: RunnableTool; said: boolean }) {
+  if (!tool.present || tool.available || said) return null;
+  return <ReasonLine reason={whyNot(tool)} />;
 }
 
 /** Switches the arguments between the form's fields and their JSON text. */

@@ -118,6 +118,15 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   };
 }
 
+/** The errors event handlers throw from here on, which fail no test alone. */
+function thrownErrors() {
+  const errors: string[] = [];
+  const listen = ({ message }: ErrorEvent) => errors.push(message);
+  window.addEventListener("error", listen);
+  unmounts.push(() => window.removeEventListener("error", listen));
+  return errors;
+}
+
 /** How a field's outline is drawn: on focus it stands in for the field's border. */
 function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
   return field.evaluate((element) => getComputedStyle(element).outlineStyle);
@@ -1063,8 +1072,8 @@ describe("a rooted action's picker", () => {
         anItem(`ListPage.items[${index}]`, {
           id: `po${index}`,
           ref: `e${index}`,
-          label: `A list item with a longer name, number ${index}`,
-          ...(index === count - 1 ? runs : refused),
+          label: `An item with a name so long that it takes a row of its own in the picker, even in a wide panel, number ${index}`,
+          ...(index === count / 2 ? runs : refused),
         })
       );
     const boxOf = (card: RunCardPart) =>
@@ -1144,7 +1153,50 @@ describe("a rooted action's picker", () => {
     expect(await press("Control+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Meta+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Shift+ArrowRight")).toEqual(["[0]Milk", true]);
-    expect(await press("a")).toEqual(["[0]Milk", true]);
+    await press("End");
+    expect(await press("a")).toEqual(["[2]Jam", true]);
+  });
+
+  it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    const errors = thrownErrors();
+    const kept: string[] = [];
+    const listen = ({ key, defaultPrevented }: KeyboardEvent) => {
+      if (defaultPrevented) kept.push(key);
+    };
+    window.addEventListener("keydown", listen);
+    unmounts.push(() => window.removeEventListener("keydown", listen));
+
+    for (const key of ["ArrowDown", "a", "Shift+ArrowDown"])
+      await card.pickedItem.press(key);
+
+    expect(kept).toEqual(["ArrowDown"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("highlights the item under the pointer, on a card that is told how", async () => {
+    const onHover = vi.fn();
+    const errors = thrownErrors();
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    await card.items.first().hover();
+    await card.runButton.hover();
+    expect(errors).toEqual([]);
+
+    change({ onHover });
+    await card.items.nth(1).hover();
+    await expect
+      .poll(() => onHover.mock.calls)
+      .toEqual([[{ path: "ListPage.items[1]" }]]);
+    await card.runButton.hover();
+    await expect.poll(() => onHover.mock.lastCall).toEqual([undefined]);
   });
 
   it("is a Tab stop on its first item once the picked one is gone", async () => {
