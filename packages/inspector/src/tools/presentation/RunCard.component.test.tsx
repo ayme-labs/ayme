@@ -850,6 +850,9 @@ describe("a rooted action", () => {
     expect(await card.runButton.getAttribute("title")).toBe(
       "No item on the page to run on"
     );
+    expect(await card.root.textContent()).toContain(
+      "No items are on the page."
+    );
     expect(onRun).not.toHaveBeenCalled();
   });
 
