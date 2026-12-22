@@ -11,9 +11,8 @@ import { useRunCard } from "./useRunCard";
 export type RunCardProps = {
   /**
    * The tool. One whose Page Object is not on the page shows dimmed,
-   * without Run or a form. A present tool that is unavailable shows dimmed
-   * too, with its reason under the name, and keeps Run: pressing it shows
-   * the session's refusal.
+   * without Run or a form. A present tool that is unavailable says why under
+   * the name, and keeps Run: pressing it shows the session's refusal.
    */
   tool: RunnableTool;
   /**

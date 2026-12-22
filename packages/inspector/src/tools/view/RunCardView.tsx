@@ -37,6 +37,7 @@ import {
 import type { Field, FieldGroup } from "../domain/fields";
 import type { RunCardLook } from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
+import { pickByKey } from "./pickByKey";
 
 /**
  * The run card: runs one tool, the same way wherever something can be run.
@@ -67,8 +68,7 @@ export function RunCardView({
 }: {
   /**
    * The tool. One that is not present shows dimmed, without Run or a form;
-   * one that is unavailable shows dimmed too, with its `reason` under the
-   * name, and keeps Run.
+   * one that is unavailable says why under the name, and keeps Run.
    */
   tool: RunnableTool;
   /** Whether it shows its head: the action's name, signature, description and Run. */
@@ -106,7 +106,7 @@ export function RunCardView({
   /** The form: the typed form or the JSON editor. */
   form: ReactNode;
 }) {
-  const { present, available, reason } = tool;
+  const { present, available } = tool;
   const { press, showBody } = look;
   const runButton = press.kind !== "absent" && (
     <Button
@@ -125,14 +125,18 @@ export function RunCardView({
       className="font-mono text-xs font-semibold"
     />
   );
-  const reasonLine = <ReasonLine reason={reason} />;
+  const reasonLine = present && !available && (
+    <ReasonLine reason={tool.reason} />
+  );
+  // Where Tab enters the picker: the item it runs on, or the first while it has none.
+  const tabStop = target ?? items[0];
 
   return (
     <form
       aria-label={tool.action}
       data-present={present}
       data-available={available}
-      className="mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[available=false]:opacity-60"
+      className="mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[present=false]:opacity-60"
       onSubmit={submit}
     >
       {head && (
@@ -207,6 +211,7 @@ export function RunCardView({
                   role="radiogroup"
                   aria-label="Instance"
                   className="flex flex-wrap gap-1.5"
+                  onKeyDown={pickByKey}
                 >
                   {items.map((candidate) => {
                     const on = candidate.path === target?.path;
@@ -216,6 +221,7 @@ export function RunCardView({
                         type="button"
                         role="radio"
                         aria-checked={on}
+                        tabIndex={candidate.path === tabStop?.path ? 0 : -1}
                         className={cn(
                           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
                           "inline-flex h-6.5 max-w-full items-center gap-1.25 rounded-full border border-input bg-background px-2.25 text-xs hover:border-ring",
@@ -508,9 +514,8 @@ function WaitingForTurn() {
   );
 }
 
-/** Why the session would refuse a call, under the name; nothing while the tool has no reason. */
+/** Why the session would refuse a call, or that nobody said why. */
 function ReasonLine({ reason }: { reason: string | undefined }) {
-  if (!reason) return null;
   return (
     <p
       role="note"
@@ -518,7 +523,7 @@ function ReasonLine({ reason }: { reason: string | undefined }) {
       className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground"
     >
       <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
-      <span>{reason}</span>
+      <span className="wrap-anywhere">{reason || "No reason given."}</span>
     </p>
   );
 }

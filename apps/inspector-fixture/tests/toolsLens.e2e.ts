@@ -68,7 +68,7 @@ test("a Page Object tool's page shows its model's definition", async ({
     .toBe(LIST_PAGE_DEFINITION);
 });
 
-test("a tool that can't run now shows dimmed with its reason, and Run gives the refusal", async ({
+test("a tool that can't run now says why on its run card, and Run gives the refusal", async ({
   session,
   inspector,
 }) => {
@@ -83,9 +83,8 @@ test("a tool that can't run now shows dimmed with its reason, and Run gives the 
 
   const card = await inspector.tool("ListPage.clear");
 
-  // The tool's run card is dimmed and gives the reason; its row in the
-  // Tools lens's list shows neither.
-  await expect.poll(() => inspector.detail.cardOpacity()).toBe("0.6");
+  // The tool's run card gives the reason, at full contrast.
+  await expect.poll(() => inspector.detail.cardOpacity()).toBe("1");
   await expect(await card.reason.front()).toHaveText(clear.reason!);
   await expect(await card.runButton.front()).toBeEnabled();
   await card.runButton.click();
