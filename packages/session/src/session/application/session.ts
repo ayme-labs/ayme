@@ -46,6 +46,7 @@ import {
   tabIdNumber,
   tabIdUnknown,
   toolsAnswer,
+  showsWindow,
   type SessionAnswer,
   type SessionEnd,
   type SessionRequest,
@@ -56,6 +57,7 @@ import {
   unknownRequest,
   withBuildLine,
   withTabsAlike,
+  type WindowOpened,
 } from "../domain";
 import {
   answerInspector,
@@ -86,6 +88,8 @@ type Started = {
   readonly held: HeldBrowser;
   readonly tabs: SessionTabs;
   readonly rebuilds: Rebuilds;
+  /** SPIKE (one window): the Inspector window, when the start opened it. */
+  readonly window: WindowOpened | undefined;
 };
 
 /** One running ayme connected to one browser. */
@@ -104,6 +108,9 @@ export interface Session {
   /** What it tells its Inspector windows, for one window from when it
    * starts listening. */
   readonly events: Stream.Stream<InspectorEvent>;
+  /** SPIKE (one window): whether a tab of the Session's own browser shows
+   * its Inspector window now, where a Recorder would record it. */
+  readonly windowInside: Effect.Effect<boolean>;
   readonly ended: Effect.Effect<SessionEnd>;
 }
 
@@ -152,10 +159,14 @@ export const openSession = (
         Effect.all([
           held.host(built, { window: inspector }),
           rebuilding(built, pageObjects, browserScope),
+          opened && request.open.inspect && inspector !== undefined
+            ? windowOpened(held, inspector)
+            : Effect.succeed(undefined),
         ]).pipe(
-          Effect.map(([tabs, rebuilds]): Started => ({
+          Effect.map(([tabs, rebuilds, window]): Started => ({
             held,
             rebuilds,
+            window,
             tabs: sessionTabs(
               withoutWindow(tabs, inspector),
               name,
@@ -363,11 +374,11 @@ export const openSession = (
     return {
       // A browser that went away before the start was answered is no
       // Session (rule 2).
-      started: afterStart(({ held }) =>
+      started: afterStart(({ held, window }) =>
         Effect.gen(function* () {
           if (!(yield* Deferred.isDone(ending)))
             return opened
-              ? openedAnswer(held.address, name)
+              ? openedAnswer(held.address, name, window)
               : joinedAnswer(held.address, name, held.unapplied);
           return failed(endedAtStart(yield* Deferred.await(ended)));
         })
@@ -391,9 +402,30 @@ export const openSession = (
         ).pipe(Effect.provideService(CallerGone, gone));
       },
       events: shownTabs.events,
+      windowInside: Deferred.await(start).pipe(
+        Effect.flatMap(({ held }) => held.urls),
+        Effect.map(
+          (urls) =>
+            inspector !== undefined &&
+            urls.some((url) => showsWindow(url, inspector))
+        ),
+        // A Session that did not start has no browser that shows it.
+        Effect.catch(() => Effect.succeed(false))
+      ),
       ended: Deferred.await(ended),
     };
   });
+
+/** SPIKE (one window): opens the Inspector window at `address` beside
+ * `held`. A window that does not open ends no start: the Session works
+ * without it, and its answer says why. */
+const windowOpened = (held: HeldBrowser, address: string) =>
+  held.openWindow(address).pipe(
+    Effect.as<WindowOpened>({ address }),
+    Effect.catch(({ message }) =>
+      Effect.succeed<WindowOpened>({ address, notOpened: message })
+    )
+  );
 
 /** The `id` a tool's input gives, when it gives a string. */
 const idIn = (input: unknown): string | undefined => {

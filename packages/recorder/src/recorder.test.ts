@@ -46,6 +46,7 @@ describe("a recorder", () => {
       .toEqual({
         revision: 2,
         state: {
+          clockOrigin: expect.any(Number),
           phase: "notRecording",
           visits: [],
           commands: [],
@@ -111,6 +112,7 @@ describe("a recorder", () => {
       {
         revision: 1,
         state: {
+          clockOrigin: expect.any(Number),
           phase: "notRecording",
           visits: [],
           commands: ["record"],
@@ -125,6 +127,7 @@ describe("a recorder", () => {
       {
         revision: 1,
         state: {
+          clockOrigin: expect.any(Number),
           phase: "notRecording",
           visits: [],
           commands: ["record"],
@@ -134,6 +137,7 @@ describe("a recorder", () => {
       {
         revision: 2,
         state: {
+          clockOrigin: expect.any(Number),
           phase: "ended",
           outcome: { kind: "empty" },
           visits: [],
@@ -169,6 +173,7 @@ describe("a recorder", () => {
       {
         revision: 2,
         state: {
+          clockOrigin: expect.any(Number),
           phase: "ended",
           outcome: { kind: "empty" },
           visits: [],

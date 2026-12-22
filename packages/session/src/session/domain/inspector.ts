@@ -52,6 +52,12 @@ const originOf = (url: string) => {
   }
 };
 
+/** SPIKE (one window): why the window at `window` starts no Recorder while a
+ * tab of the Session's own browser shows it: the Recorder records every page
+ * of that browser, the window's too. */
+export const windowInRecordedBrowser = (window: string): string =>
+  `This window is open in a tab of the browser it would record, so the recording would hold the window too. Close that tab, then open ${window} in another browser. ayme open --inspect starts a Session with this window already open beside its browser.`;
+
 export const windowAnswer = (address: string, name: string): SessionAnswer => ({
   ok: true,
   text: `The Inspector of the Session ${name} is at ${address}.\nOpen that address in a browser. It works until the Session ends.`,

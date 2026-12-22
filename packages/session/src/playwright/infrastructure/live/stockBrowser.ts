@@ -19,6 +19,7 @@ import {
   unappliedOnJoin,
 } from "../projectSettings";
 import { sessionStartError } from "../startErrors";
+import { openWindowBeside } from "./besideWindow";
 import { hostTabs, watchDialogs } from "./tabHost";
 
 const startFailed = (what: string) => (cause: unknown) =>
@@ -150,6 +151,14 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
           address,
           unapplied,
           gone: goneFrom(playwrightBrowser),
+          urls: Effect.sync(() =>
+            playwrightBrowser
+              .contexts()
+              .flatMap((context) => context.pages())
+              .map((page) => page.url())
+          ),
+          openWindow: (window) =>
+            openWindowBeside(found, playwrightBrowser, window),
           // The Session hands its Tabs the Page Objects the project's build
           // gave.
           host: (pageObjects, { window }) =>

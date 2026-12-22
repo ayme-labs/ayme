@@ -14,7 +14,15 @@ import type { BuiltPageObjects } from "./pageObjectsBuild";
 /** The browser a Session asks for: one ayme opens, at `url` when given, or
  * a running one it joins at the address of its DevTools protocol. */
 export type SessionBrowserRequest =
-  | { readonly open: { readonly url?: string; readonly headed: boolean } }
+  | {
+      readonly open: {
+        readonly url?: string;
+        readonly headed: boolean;
+        /** SPIKE (one window): the Session opens its own Inspector window
+         * too, so that one command gives a person the app and the window. */
+        readonly inspect?: true;
+      };
+    }
   | { readonly join: { readonly cdp: string } };
 
 /** A Tab the Session is the Host of. */
@@ -155,6 +163,16 @@ export interface HeldBrowser {
   readonly unapplied: readonly string[];
   /** Completes when the browser goes away. */
   readonly gone: Effect.Effect<void>;
+  /** SPIKE (one window): the URLs its tabs show now, those of the Inspector
+   * window among them, which are none of the Session's Tabs: a Recorder
+   * records them all. */
+  readonly urls: Effect.Effect<readonly string[]>;
+  /** SPIKE (one window): opens the Inspector window served at `window`
+   * beside this browser, in a browser of its own, since a Recorder records
+   * every page of this one. The scope closes it. */
+  readonly openWindow: (
+    window: string
+  ) => Effect.Effect<void, SessionStartError, Scope.Scope>;
   /**
    * Gets ready to be the Host of the browser's Tabs, on the runtime the
    * built `pageObjects` run on. It reads nothing of any page. A tab

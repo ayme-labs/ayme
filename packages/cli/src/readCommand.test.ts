@@ -258,6 +258,15 @@ describe("readCommand for a Session", () => {
     );
   });
 
+  // SPIKE (one window): a person inspects an app they can see.
+  it("starts a Session with a window, and the Inspector beside it, for `open --inspect`", () => {
+    expect(readCommand(["open", "--inspect"])).toEqual({
+      kind: "open",
+      open: { headed: true, inspect: true },
+      json: false,
+    });
+  });
+
   it("stops the Session for `close`", () => {
     expect(readCommand(["close"])).toEqual({
       kind: "ask",

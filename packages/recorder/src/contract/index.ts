@@ -269,6 +269,10 @@ export type RecorderState = RecorderPhase & {
    * those still open, as it is now, whether recording or not. Null while
    * no page is open. */
   readonly url: string | null;
+  /** SPIKE (one window): the time, in epoch milliseconds, at which an
+   * entry's `timestamp` is 0, so a window that lists steps beside a
+   * Session's Runs can order both by one clock. */
+  readonly clockOrigin?: number;
 };
 
 /** A Playwright newer than the recorder is verified on: the recorder

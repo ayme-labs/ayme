@@ -17,6 +17,7 @@ export function InspectorBodyView({
   runsDivider,
   sizes,
   bodyRef,
+  runsOnly = false,
 }: {
   layout: BodyLayout;
   navigator: ReactNode;
@@ -27,6 +28,8 @@ export function InspectorBodyView({
   /** The regions' sizes as the CSS variables their own styles read. */
   sizes: CSSProperties;
   bodyRef: Ref<HTMLDivElement>;
+  /** SPIKE (one window): the region below takes the whole body. */
+  runsOnly?: boolean;
 }) {
   return (
     <div
@@ -37,12 +40,16 @@ export function InspectorBodyView({
     >
       {/* Docked to the bottom, the navigator, its first child, grows no wider
           than `--navigator-max`. */}
-      <div className="flex min-h-0 min-w-0 flex-1 in-data-[layout=bottom]:[&>:first-child]:max-w-(--navigator-max)">
-        {navigator}
-        {navigatorDivider}
-        {detail}
-      </div>
-      {runsDivider}
+      {!runsOnly && (
+        <>
+          <div className="flex min-h-0 min-w-0 flex-1 in-data-[layout=bottom]:[&>:first-child]:max-w-(--navigator-max)">
+            {navigator}
+            {navigatorDivider}
+            {detail}
+          </div>
+          {runsDivider}
+        </>
+      )}
       {runs}
     </div>
   );
@@ -66,16 +73,23 @@ export function DetailPane({ children }: { children: ReactNode }) {
  */
 export function RunsRegion({
   collapsed = false,
+  label = "Runs",
+  maximized = false,
   children,
 }: {
   collapsed?: boolean;
+  /** SPIKE (one window): the region's name when it lists more than Runs. */
+  label?: string;
+  /** SPIKE (one window): it fills the body, which shows nothing else. */
+  maximized?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
-      aria-label="Runs"
+      aria-label={label}
       data-collapsed={collapsed || undefined}
-      className="flex h-runs max-h-(--runs-max) min-h-0 flex-none flex-col border-t bg-background data-collapsed:h-region-header in-data-[layout=bottom]:h-auto in-data-[layout=bottom]:max-h-none in-data-[layout=bottom]:w-runs-docked in-data-[layout=bottom]:max-w-(--runs-max) in-data-[layout=bottom]:border-t-0 in-data-[layout=bottom]:border-l in-data-[layout=bottom]:data-collapsed:w-runs-collapsed"
+      data-maximized={maximized || undefined}
+      className="flex h-runs max-h-(--runs-max) min-h-0 flex-none flex-col border-t bg-background data-maximized:h-auto data-maximized:max-h-none data-maximized:flex-1 data-maximized:border-t-0 data-collapsed:h-region-header in-data-[layout=bottom]:h-auto in-data-[layout=bottom]:max-h-none in-data-[layout=bottom]:w-runs-docked in-data-[layout=bottom]:max-w-(--runs-max) in-data-[layout=bottom]:border-t-0 in-data-[layout=bottom]:border-l in-data-[layout=bottom]:data-collapsed:w-runs-collapsed"
     >
       {children}
     </section>

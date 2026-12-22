@@ -25,6 +25,7 @@ export function InspectorBody({
   runs,
   regions,
   onRegionsChange,
+  runsOnly = false,
 }: {
   layout: BodyLayout;
   navigator: ReactNode;
@@ -32,6 +33,8 @@ export function InspectorBody({
   runs: ReactNode;
   regions: RegionSizes;
   onRegionsChange: (regions: RegionSizes) => void;
+  /** SPIKE (one window): the region below takes the whole body. */
+  runsOnly?: boolean;
 }) {
   const [body, measure] = useBodyMeasure(layout);
   const ranges = regionRanges(regions, measure, layout);
@@ -67,6 +70,7 @@ export function InspectorBody({
       detail={detail}
       runs={runs}
       bodyRef={body}
+      runsOnly={runsOnly}
       sizes={sizes as CSSProperties}
       navigatorDivider={
         <Divider

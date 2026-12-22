@@ -58,6 +58,12 @@ export const SCRIPTED_PAGE_OBJECTS: BuiltPageObjects = Object.freeze({
 export interface ScriptedBrowser extends ScriptedTab {
   /** Every browser the Session asked for, in order. */
   readonly asked: readonly SessionBrowserRequest[];
+  /** SPIKE (one window): the Inspector windows open beside the browser now,
+   * by their addresses. */
+  readonly windowsBeside: readonly string[];
+  /** SPIKE (one window): no Inspector window opens beside it from now on,
+   * for `reason`. */
+  refuseWindow(reason: string): void;
   /** Whether the Session has let its browser go, which closes a browser
    * ayme opened and only disconnects from a joined one. */
   readonly released: boolean;
@@ -585,6 +591,8 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
   let taken = 0;
   let unwatched: string | undefined;
   const gone = Deferred.makeUnsafe<void>();
+  const windowsBeside: string[] = [];
+  let windowRefused: SessionStartError | undefined;
   if (!held) Deferred.doneUnsafe(opened, Exit.void);
   if (!heldBuild)
     Deferred.doneUnsafe(builds[0]!, Exit.succeed(SCRIPTED_PAGE_OBJECTS));
@@ -645,6 +653,14 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
           unapplied: [],
           gone: Deferred.await(gone),
+          urls: Effect.sync(() => open.map((tab) => tab.url())),
+          openWindow: (window: string) =>
+            windowRefused
+              ? Effect.fail(windowRefused)
+              : Effect.acquireRelease(
+                  Effect.sync(() => void windowsBeside.push(window)),
+                  () => Effect.sync(() => void windowsBeside.pop())
+                ),
           host: (pageObjects: BuiltPageObjects) =>
             Effect.sync(() => {
               hostedWith.push(pageObjects);
@@ -660,6 +676,9 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
     browser: {
       asked,
       hostedWith,
+      windowsBeside,
+      refuseWindow: (reason) =>
+        void (windowRefused = new SessionStartError(reason)),
       get released() {
         return released;
       },

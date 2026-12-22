@@ -54,7 +54,12 @@ export type RecorderOptions = {
       };
   /** Serve the recorder window, whose built files are in `folder`. The
    * engine knows nothing else of the window: the caller says where it is. */
-  readonly window?: { readonly folder: string };
+  readonly window?: {
+    readonly folder: string;
+    /** SPIKE (one window): the origin of one more window that may open the
+     * recorder's channel, such as `http://127.0.0.1:53124`. */
+    readonly admits?: string;
+  };
   /** Put the in-page toolbar in every recorded page: `script` is the path
    * of its built script. The engine knows nothing else of the toolbar. */
   readonly toolbar?: { readonly script: string };
@@ -166,7 +171,7 @@ export async function startRecorder(
 ): Promise<Recorder> {
   const toolbar = await toolbarFor(options);
   const window = options.window
-    ? await serveWindow(options.window.folder)
+    ? await serveWindow(options.window.folder, options.window.admits)
     : undefined;
   const pageObjects = pageObjectsLogOf(options.pageObjects);
   const recorder = await startRecorderOn(

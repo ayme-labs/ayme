@@ -14,10 +14,13 @@ import type { Session } from "../../session/application";
 import type { InspectorEvent } from "../../session/domain";
 import { bringsToken, newToken, withToken } from "./inspectorToken";
 import { inspectorDocument } from "./inspectorDocument";
+import type { RecorderHost } from "./recorderHost";
 
 const PAGE_PATH = "/inspector";
 const SCRIPT_PATH = "/inspector/external.mjs";
 const SOCKET_PATH = "/inspector/ws";
+/** SPIKE (one window): GET says which Recorder runs, POST starts one. */
+const RECORDER_PATH = "/inspector/recorder";
 
 /** How long closing waits for the windows to take their last frames, and
  * for what else is open: a window that does not read its socket is not
@@ -127,10 +130,14 @@ export async function serveInspectorWindow({
   name,
   script,
   started,
+  recorder,
 }: {
   readonly name: string;
   readonly script: string;
   readonly started: Effect.Effect<Pick<Session, "ask" | "events">>;
+  /** SPIKE (one window): starts the Recorder the window records with,
+   * given the window's origin. Without it the window offers no recording. */
+  readonly recorder?: (origin: string) => RecorderHost;
 }): Promise<InspectorWindow> {
   const session = Effect.runPromise(started);
   const sockets = new WebSocketServer({
@@ -141,6 +148,11 @@ export async function serveInspectorWindow({
   let closing = false;
   // Set once the server listens, before it takes a request.
   let host = "";
+  // Filled once the server listens: the Recorder admits the window by the
+  // origin the server got.
+  const recorders: { host?: RecorderHost } = {};
+  const json = (response: ServerResponse, status: number, body: unknown) =>
+    send(response, status, "application/json", JSON.stringify(body));
   const server = createServer((request, response) => {
     const path = pathOf(request);
     if (closing) {
@@ -154,6 +166,24 @@ export async function serveInspectorWindow({
         "text/plain",
         "Not a request to this address."
       );
+    // SPIKE (one window): only the window's own page starts a Recorder: a
+    // POST from a page always names its origin, which `isOwn` checked.
+    if (path === RECORDER_PATH && recorders.host) {
+      const recording = recorders.host;
+      if (request.method === "GET")
+        return json(response, 200, { channel: recording.channel() });
+      if (
+        request.method === "POST" &&
+        request.headers.origin === `http://${host}`
+      )
+        return void recording.start().then(
+          (channel) => json(response, 200, { channel }),
+          (cause: unknown) =>
+            json(response, 500, {
+              error: cause instanceof Error ? cause.message : String(cause),
+            })
+        );
+    }
     if (request.method !== "GET" && request.method !== "HEAD")
       return send(response, 405, "text/plain", "Only GET is served here.");
     if (path === PAGE_PATH || path === `${PAGE_PATH}/`)
@@ -195,12 +225,15 @@ export async function serveInspectorWindow({
     server.listen(0, "127.0.0.1", () => resolve());
   });
   host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const recorderHost = recorder?.(`http://${host}`);
+  if (recorderHost) recorders.host = recorderHost;
   const address = `http://${host}${PAGE_PATH}`;
   return {
     address,
     agentAppSocket: withToken(`ws://${host}${SOCKET_PATH}`, token),
     close: async () => {
       closing = true;
+      recorders.host?.close();
       const closed = new Promise((resolve) => server.close(resolve));
       let timer: NodeJS.Timeout | undefined;
       await Promise.race([

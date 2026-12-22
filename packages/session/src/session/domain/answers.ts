@@ -165,11 +165,31 @@ export const pageObjectsAnswer = (
 
 /** The answer to the command that started the Session named `name` on a
  * browser ayme opened. */
-export const openedAnswer = (address: string, name: string): SessionAnswer => ({
+export const openedAnswer = (
+  address: string,
+  name: string,
+  window?: WindowOpened
+): SessionAnswer => ({
   ok: true,
-  text: `A Session started on a new browser at ${address}.\nConnect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
-  data: { address },
+  text: [
+    `A Session started on a new browser at ${address}.`,
+    ...(window ? [windowLine(window, name)] : []),
+    `Connect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
+  ].join("\n"),
+  data: { address, ...(window ? { window } : {}) },
 });
+
+/** SPIKE (one window): how `ayme open --inspect` opened the Inspector window
+ * at `address`, with `notOpened` saying why when it did not. */
+export type WindowOpened = {
+  readonly address: string;
+  readonly notOpened?: string;
+};
+
+const windowLine = ({ address, notOpened }: WindowOpened, name: string) =>
+  notOpened === undefined
+    ? `The ayme window opened beside it. If you close it, ${commandLine(name, "inspect")} prints its address.`
+    : `The ayme window did not open: ${notOpened} Open ${address} in another browser.`;
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
