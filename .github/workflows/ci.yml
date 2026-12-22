@@ -248,10 +248,19 @@ jobs:
       # verdict. Here, because this suite runs for a change to anything the
       # `ayme` command runs on, and its machine is idle once the tests end.
       - name: Measure one ayme call on a large page
+        id: measure
         if: matrix.name == 'mcp-fixture'
         continue-on-error: true
         timeout-minutes: 5
         run: pnpm --filter ${{ matrix.package }} measure
+      # The step above stays green when it breaks, so without this a missing
+      # table would be the only sign.
+      - name: Say that the measurement broke
+        if: steps.measure.outcome == 'failure'
+        run: |
+          message="The time of one ayme call on a large page was not measured; see the log of the step that measures it."
+          echo "::warning::$message"
+          echo "$message" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload browser test results
         if: always()
         uses: actions/upload-artifact@v7

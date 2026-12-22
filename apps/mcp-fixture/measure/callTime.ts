@@ -12,12 +12,13 @@ const CALLS = 12;
 
 const seconds = (ms: number) => (ms / 1_000).toFixed(2);
 
-/** The middle of an even number of times, and the shortest and longest. */
+/** The middle of the times, and the shortest and longest. */
 function summed(times: readonly number[]) {
   const sorted = times.toSorted((a, b) => a - b);
-  const half = sorted.length / 2;
   return {
-    median: (sorted[half - 1]! + sorted[half]!) / 2,
+    // The two middle times, which are one for an odd number of them.
+    median:
+      (sorted[(sorted.length - 1) >> 1]! + sorted[sorted.length >> 1]!) / 2,
     shortest: sorted[0]!,
     longest: sorted.at(-1)!,
   };
