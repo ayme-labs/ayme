@@ -22,7 +22,10 @@ const clearedKey = "ayme-inspector:runs-cleared";
 const NO_RUNS: readonly LogRun[] = Object.freeze([]);
 const NO_NOTES: ReadonlyMap<string, RunNotes> = new Map();
 
-/** A run the panel started and the log has not listed yet. */
+/**
+ * A run the panel asked for and has no answer to yet. The log lists it once
+ * the Tab starts it, since a Tab runs one tool at a time.
+ */
 type PendingRun = {
   toolName: string;
   /** Its input as JSON, which tells it from another run of the tool. */
@@ -38,8 +41,9 @@ type PendingRun = {
  * collection item its ref named when it started, and each Run's
  * Interactions. The rows shown are kept for the tab, so a reload still shows
  * them, as earlier page rows. `invoke` runs a
- * tool as the Inspector; a Run refused before it started, which the log
- * never lists, shows as failed with why.
+ * tool as the Inspector; until the log lists that Run it is in `waiting`. A
+ * Run refused before it started, which the log never lists, shows as failed
+ * with why.
  */
 export function useRuns({
   onSettled,
@@ -58,6 +62,12 @@ export function useRuns({
     notes: ReadonlyMap<string, RunNotes>;
   }>({ runs: NO_RUNS, notes: NO_NOTES });
   const pending = useRef<PendingRun[]>([]);
+  // The pending ones the log has not listed, as the panel shows them.
+  const [waiting, setWaiting] = useState<readonly PendingRun[]>([]);
+  const showWaiting = useCallback(
+    () => setWaiting(pending.current.filter((run) => !run.rowId)),
+    []
+  );
   // The panel's Runs refused before they started, newest first.
   const [refused, setRefused] = useState<readonly Run[]>([]);
 
@@ -109,6 +119,7 @@ export function useRuns({
           notes.set(rowId, { ...notes.get(rowId), ...runNotes });
         return { runs, notes };
       });
+      showWaiting();
     };
 
     // The Run log comes through the Inspector contract: its state lists the
@@ -123,7 +134,7 @@ export function useRuns({
     const unsubscribeFromLog = client.subscribe(follow);
     follow();
     return unsubscribeFromLog;
-  }, [itemOf]);
+  }, [itemOf, showWaiting]);
 
   const runs = useMemo(
     () =>
@@ -148,6 +159,7 @@ export function useRuns({
         ...(item ? { item } : {}),
       };
       pending.current.push(panelRun);
+      showWaiting();
       const startedAt = Date.now();
       try {
         // A failed Run is the log's to record, which the panel shows.
@@ -176,10 +188,11 @@ export function useRuns({
           ]);
       } finally {
         pending.current.splice(pending.current.indexOf(panelRun), 1);
+        showWaiting();
         onSettled();
       }
     },
-    [onSettled]
+    [onSettled, showWaiting]
   );
 
   const clear = useCallback(() => {
@@ -188,7 +201,7 @@ export function useRuns({
     setRefused([]);
   }, [setClearedAt]);
 
-  return { runs, invoke, clear };
+  return { runs, waiting, invoke, clear };
 }
 
 /** When Runs was last cleared, from its stored value; never by default. */

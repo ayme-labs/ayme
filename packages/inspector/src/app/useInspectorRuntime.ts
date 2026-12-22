@@ -53,7 +53,7 @@ export function useInspectorRuntime() {
       ).find((item) => item.id === id),
     []
   );
-  const { runs, invoke, clear } = useRuns({
+  const { runs, waiting, invoke, clear } = useRuns({
     onSettled: onRunSettled,
     itemOf,
   });
@@ -139,6 +139,8 @@ export function useInspectorRuntime() {
       itemsOf(toolName, members, structure, toolInstances.get(toolName)),
     /** The runs made from the panel, newest first. */
     runs,
+    /** The runs made from the panel that the Tab has not started yet. */
+    waiting,
     runTool: (...args: Parameters<typeof invoke>) => void invoke(...args),
     clearRuns: clear,
   };

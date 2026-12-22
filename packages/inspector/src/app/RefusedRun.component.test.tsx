@@ -17,9 +17,9 @@ import {
 } from "../shared/infrastructure";
 import { Inspector } from "../../testing";
 
-// Component tests: a Session's window whose Run the Session refuses before
-// it starts, over a transport the test drives. Such a Run never reaches the
-// page's Run log.
+// Component tests: a Session's window whose Run waits for the Tab's turn, or
+// is refused before it starts, over a transport the test drives. Neither is
+// in the page's Run log.
 
 const DIALOG_OPEN =
   'A confirm dialog is open on the tab: "Remove Milk from the basket?". Answer it with your browser automation, then run this command again.';
@@ -141,6 +141,41 @@ const logRun = (run: {
   input: {},
   interactions: [],
   ...run,
+});
+
+it("keeps Run off from the press until the Run ends, saying it waits for its turn until the Tab starts it", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+
+  await card.run();
+
+  await expect
+    .poll(() => card.lastResult.textContent())
+    .toBe("Waiting for its turn…");
+  expect(await card.runButton.isDisabled()).toBe(true);
+
+  const listed = logRun({ id: "1", tool: "mark_element" });
+  session.list([listed]);
+  await expect.poll(() => card.lastResult.textContent()).toBe("Running…");
+  expect(await card.runButton.isDisabled()).toBe(true);
+
+  session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
+  await expect.poll(() => card.lastResult.textContent()).toContain("Succeeded");
+  expect(await card.runButton.isDisabled()).toBe(false);
+});
+
+it("lets a Run be pressed again once the Session refused it while it waited", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  await card.run();
+  await expect.poll(() => card.runButton.isDisabled()).toBe(true);
+
+  session.refuse();
+
+  await expect.poll(() => card.runButton.isDisabled()).toBe(false);
+  expect(await card.lastResult.textContent()).toContain(DIALOG_OPEN);
 });
 
 it("leaves out a Run refused after Runs was cleared, which started before", async () => {

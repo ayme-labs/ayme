@@ -51,6 +51,7 @@ export function RunCardView({
   look,
   last,
   lastSuccess,
+  waiting,
   submit,
   toggleOpen,
   pickItem,
@@ -87,6 +88,8 @@ export function RunCardView({
   /** Its last run, and its last successful one. */
   last: Run | undefined;
   lastSuccess: Run | undefined;
+  /** Whether a run of it waits for its turn on the Tab. */
+  waiting: boolean;
   submit: (event: FormEvent) => void;
   toggleOpen: () => void;
   pickItem: (path: string) => void;
@@ -245,12 +248,16 @@ export function RunCardView({
         </>
       )}
 
-      {last && (
-        <LastResult
-          run={last}
-          lastSuccess={lastSuccess}
-          onShowRun={onShowRun}
-        />
+      {waiting ? (
+        <WaitingForTurn />
+      ) : (
+        last && (
+          <LastResult
+            run={last}
+            lastSuccess={lastSuccess}
+            onShowRun={onShowRun}
+          />
+        )
       )}
     </form>
   );
@@ -449,6 +456,23 @@ function LastResult({
       {run.status === "failed" && (
         <p className="m-0 font-mono text-xs wrap-anywhere">{run.error}</p>
       )}
+    </div>
+  );
+}
+
+/** In place of the last run's result, while the next run waits for the Tab. */
+function WaitingForTurn() {
+  return (
+    <div
+      role="status"
+      aria-label="Last result"
+      className={cn(
+        "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs",
+        statusStyle.running
+      )}
+    >
+      <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
+      Waiting for its turn…
     </div>
   );
 }

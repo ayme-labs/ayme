@@ -28,6 +28,8 @@ export type RunCardProps = {
   items?: readonly CollectionItem[];
   /** This tool's runs, newest first. */
   runs: readonly Run[];
+  /** This tool's runs that wait for their turn on the Tab, each on its item. */
+  waiting?: readonly { item?: CollectionItem }[];
   /**
    * How arguments break the tool's schema, as the runtime checks them. The
    * JSON editor lists them, and Run is off while there are any.

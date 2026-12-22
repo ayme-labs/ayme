@@ -33,6 +33,7 @@ export function useRunCard({
   item,
   items = [],
   runs,
+  waiting: waitingRuns = [],
   argumentViolations,
   schemaText,
   onRun,
@@ -84,7 +85,8 @@ export function useRunCard({
     : runs;
   const last = cardRuns[0];
   const lastSuccess = cardRuns.find((run) => run.status === "succeeded");
-  const running = last?.status === "running";
+  const waiting = waitingRuns.some((run) => run.item?.id === target?.id);
+  const running = waiting || last?.status === "running";
   const argumentsInvalid =
     invalid.size > 0 || json?.error !== undefined || violations.length > 0;
   const look = runCardLook({
@@ -128,6 +130,7 @@ export function useRunCard({
     look,
     last,
     lastSuccess,
+    waiting,
     setValidity,
     submit,
     toggleOpen: () => setOpen(!open),

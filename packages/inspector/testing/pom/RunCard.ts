@@ -92,7 +92,7 @@ export class RunCard extends PanelPart {
       .getByRole("radio");
   }
 
-  /** The last run's status, its duration, and its error. */
+  /** The last run's status, its duration, and its error, or that it waits for its turn. */
   @ayme.child
   get lastResult(): Locator {
     return this.root.getByRole("status", { name: "Last result" });

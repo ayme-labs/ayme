@@ -840,6 +840,28 @@ describe("a rooted action", () => {
     expect(onRun).not.toHaveBeenCalled();
   });
 
+  it("is off for the item a run waits for its turn on, and on for another", async () => {
+    const { card, onRun } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      waiting: [{ item: milk }],
+    });
+    await card.fill({ text: "Oat milk" });
+    await expect
+      .poll(() => card.lastResult.textContent())
+      .toBe("Waiting for its turn…");
+    expect(await card.runButton.isDisabled()).toBe(true);
+
+    await card.pickItem("Eggs");
+    await card.runButton.click();
+
+    expect(await card.lastResult.count()).toBe(0);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      eggs
+    );
+  });
+
   it("runs on the view's item without a picker", async () => {
     const { card, onRun } = renderCard({
       tool: rename,

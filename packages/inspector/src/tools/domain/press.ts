@@ -5,8 +5,8 @@ export type Press =
   /** Nothing: the tool's Page Object is not on the page. */
   | { kind: "absent" }
   /**
-   * Nothing: its last run is still running. Once it ends, the press opens the
-   * form if `opensForm`.
+   * Nothing: its last run waits for its turn or is still running. Once it
+   * ends, the press opens the form if `opensForm`.
    */
   | { kind: "busy"; opensForm: boolean }
   /** Opens the form, for the input the tool needs. */
@@ -27,6 +27,7 @@ export type Press =
  */
 export function press(card: {
   present: boolean;
+  /** Whether its last run waits for its turn or runs. */
   running: boolean;
   /** Whether the tool needs input the view doesn't give. */
   needsInput: boolean;
