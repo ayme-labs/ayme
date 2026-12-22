@@ -1386,6 +1386,27 @@ function untypedBindings(
   );
 }
 
+/** The schema of a destructured parameter's type, which must be an object that
+ * lists its properties. */
+function listedPropertiesSchema(
+  context: SchemaContext,
+  parameter: TypeScript.ParameterDeclaration,
+  type: TypeScript.Type
+): JsonSchema {
+  const schema = schemaForType(context, type, context.parameter);
+  // Only an object schema has them, closed unless its type has an index
+  // signature.
+  if (schema.additionalProperties)
+    throw new UnsupportedParameterError(
+      parameter,
+      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`,
+      `the type of parameter ${patternLabel(parameter)} has an index signature`
+    );
+  if (schema.additionalProperties === undefined)
+    throw unsupportedInputType(context, type, context.parameter);
+  return schema;
+}
+
 /**
  * An object pattern's fields: every property of its type, by property name,
  * whatever the pattern binds or renames, with the literal default of a
@@ -1413,17 +1434,7 @@ function objectPatternFields(
     });
     if (untyped.length) throw untypedBindings(context, parameter, untyped);
   }
-  const schema = schemaForType(context, type, context.parameter);
-  // Only an object schema has them, closed unless its type has an index
-  // signature.
-  if (schema.additionalProperties)
-    throw new UnsupportedParameterError(
-      parameter,
-      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`,
-      `the type of parameter ${patternLabel(parameter)} has an index signature`
-    );
-  if (schema.additionalProperties === undefined)
-    throw unsupportedInputType(context, type, context.parameter);
+  const schema = listedPropertiesSchema(context, parameter, type);
   const properties = schema.properties ?? {};
   const required = new Set(schema.required);
   const defaults = new Map<string, JsonPrimitive>();
