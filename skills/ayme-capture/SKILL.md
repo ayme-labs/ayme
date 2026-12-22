@@ -201,10 +201,12 @@ opens an editor. A `changeTree` that shows only the focus (`[active]`) moving
 is no such sign. Keep the step, too, when its target is a control, such as a
 button or a link: quick clicks on one built from a `div` select its words as
 well, and what it did may not be in the tree, as when it zooms a canvas. Keep
-one with a `dialog`. When its `incomplete` lists `changeTree`, or the page
-changed right after it, in a `kind: change` entry or a new visit, or a later
-step needs what it did, such as a file it downloaded, check in the trace or
-ask the user. The package does not say which text was selected.
+one with a `dialog`. Keep one, too, when a later step acts on the selected
+text, such as a click on a Bold button or a key pressed in an editor. When its
+`incomplete` lists `changeTree`, or the page changed right after it, in a
+`kind: change` entry or a new visit, or a later step needs what it did, such
+as a file it downloaded, check in the trace or ask the user. The package does
+not say which text was selected.
 
 A `click` with `pressOnly: true` is a press of the left button that the page
 acted on with no click on the pressed element after it: the page picked an
