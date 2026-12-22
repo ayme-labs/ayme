@@ -1047,6 +1047,30 @@ describe("a rooted action's picker", () => {
     expect(await press("a")).toEqual(["[2]Jam", true]);
   });
 
+  it("keeps the focus on the picked item when an earlier one leaves the page", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    await card.pickedItem.press("ArrowRight");
+
+    change({
+      items: [
+        { ...eggs, path: milk.path, name: milk.name },
+        { ...jam, path: eggs.path, name: eggs.name },
+      ],
+    });
+
+    await expect.poll(() => card.items.count()).toBe(2);
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Eggs");
+    expect(
+      await card.pickedItem.evaluate(
+        (item) => (item.getRootNode() as Document).activeElement === item
+      )
+    ).toBe(true);
+  });
+
   it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
     const { card } = renderCard({
       tool: rename,
