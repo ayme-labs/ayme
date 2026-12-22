@@ -1526,6 +1526,13 @@ async function openPage(
    */
   async function letGo(): Promise<void> {
     const frames = everyFrame();
+    const putBackEveryFrame = () =>
+      everyFrame().map((frame) =>
+        unlessDialog(
+          frame.page(),
+          frame.evaluate(putBackCalls()).catch(() => {})
+        )
+      );
     // A dialog can open while it lets go, as one a click passed on here
     // opens: the calls already sent to its page wait behind it.
     const behindDialogs: Promise<void>[] = [];
@@ -1538,14 +1545,13 @@ async function openPage(
       );
     held.clear();
     const putBack = Promise.all([
-      ...frames.map((frame) =>
-        unlessDialog(
-          frame.page(),
-          frame.evaluate(putBackCalls()).catch(() => {})
-        )
-      ),
+      ...putBackEveryFrame(),
       ...[...dialogsOpen].map(putBackBehindDialog),
-      ...[...passedOn].map(([page, last]) => unlessDialog(page, last)),
+      // An input passed on can load a document, which starts with the
+      // recorder's scripts, its toolbar among them.
+      ...[...passedOn].map(([page, last]) =>
+        unlessDialog(page, last).then(() => Promise.all(putBackEveryFrame()))
+      ),
       switchPlaywrightRecorderOff(frames),
     ]).then(() => Promise.all(behindDialogs));
     let timer: ReturnType<typeof setTimeout> | undefined;
