@@ -125,13 +125,11 @@ export type InPage = {
   mint(target: Locator): Promise<string[]>;
   /**
    * Each element `target` matches, by its Structural Ref, with Playwright's
-   * own aria snapshot of it: none for one in an excluded subtree or in an
-   * element `ignored` matches.
+   * own aria snapshot of it, and of each element inside it an agent does not
+   * see: one in an excluded subtree or that `ignored` matches. An element in
+   * one of those is no part of the answer.
    */
-  snapshots(
-    target: Locator,
-    ignored?: Locator
-  ): Promise<{ ref: string; yaml: string }[]>;
+  snapshots(target: Locator, ignored?: Locator): Promise<ElementSnapshot[]>;
   /**
    * The ref each of `refs` names its element by now, in the order given: one
    * a probe or a reach gave before a capture marked the element gives way to
@@ -163,6 +161,13 @@ export type InPage = {
    * call into the page.
    */
   begin(): Promise<InPageAction>;
+};
+
+/** An element by its Structural Ref, its aria snapshot, and those of what to leave out of it. */
+export type ElementSnapshot = {
+  ref: string;
+  yaml: string;
+  leftOut: readonly string[];
 };
 
 /** An action begun on a document. */
@@ -448,19 +453,31 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       mint: (target) => callOn<string[]>(target, "mint"),
       async snapshots(target, ignored) {
-        const inPageKey = "ignored";
-        if (ignored) await inPage.match(ignored, inPageKey);
-        const refs = await callOn<string[]>(target, "mint", {
-          leaveOut: ignored ? [{ matches: inPageKey }] : [],
-        });
+        const ignoredKey = "ignored";
+        if (ignored) await inPage.match(ignored, ignoredKey);
+        const seen = await callOn<{ ref: string; leftOut: string[] }[]>(
+          target,
+          "seen",
+          ignored ? [{ matches: ignoredKey }] : []
+        );
+        const snapshot = async (ref: string) => {
+          const element = page.locator(selectorForRef(ref));
+          const timeout = SNAPSHOT_TIMEOUT_MS;
+          return (
+            element
+              .ariaSnapshot({ mode: "ai", timeout })
+              // Playwright 1.59 to 1.61 look the element up outside the page's
+              // own world in this mode, where `ayme-ref` finds nothing.
+              .catch(() => element.ariaSnapshot({ timeout }))
+              // The element left since: the read goes on without it.
+              .catch(() => "")
+          );
+        };
         return Promise.all(
-          refs.map(async (ref) => ({
+          seen.map(async ({ ref, leftOut }) => ({
             ref,
-            // Empty for an element that left since: the read goes on without it.
-            yaml: await page
-              .locator(selectorForRef(ref))
-              .ariaSnapshot({ mode: "ai", timeout: SNAPSHOT_TIMEOUT_MS })
-              .catch(() => ""),
+            yaml: await snapshot(ref),
+            leftOut: await Promise.all(leftOut.map(snapshot)),
           }))
         );
       },

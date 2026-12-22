@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import type { RootState } from "../../shared";
+import type { ElementSnapshot } from "../domain/elementForest";
 
 /**
  * Package-internal: what reading Page Objects needs of the page they are
@@ -23,7 +24,7 @@ export type PageDriver = {
    * Each element `locator` resolves to now that the page shows an agent, with
    * Playwright's aria snapshot of it.
    */
-  snapshots(locator: Locator): Promise<{ ref: string; yaml: string }[]>;
+  snapshots(locator: Locator): Promise<ElementSnapshot[]>;
   /**
    * The Structural Ref each of `refs` names its element by now, in the order
    * given: a ref a probe gave before a capture marked the element gives way

@@ -118,16 +118,18 @@ export type Slot = {
     elements: readonly Element[],
     request: ProbeRequest
   ): RootState;
+  /** The Structural Ref of each of the elements, named where it has none. */
+  mint(host: HostKey, elements: readonly Element[]): string[];
   /**
-   * The Structural Ref of each of the elements, named where it has none.
-   * With `leaveOut`, of those an agent sees: none in an excluded subtree or
-   * under an element one of the filters keeps.
+   * The ref of each of the elements an agent sees, and of the elements inside
+   * it that an agent does not: those in an excluded subtree or that one of
+   * the filters `leaveOut` keeps, outermost alone.
    */
-  mint(
+  seen(
     host: HostKey,
     elements: readonly Element[],
-    asked?: { leaveOut?: readonly FilterData[] }
-  ): string[];
+    leaveOut: readonly FilterData[]
+  ): { ref: string; leftOut: string[] }[];
   /** Whether `ref`, now or before, names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
   /** `host`'s probe run `round` completed: its roots are the ones captures place now. */
@@ -288,23 +290,28 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       elements: readonly Element[],
       request: ProbeRequest
     ) => roots.probe(host, elements, request),
-    mint: (
+    mint: (_host: HostKey, elements: readonly Element[]) =>
+      elements.map(refs.nameOf),
+    seen(
       host: HostKey,
       elements: readonly Element[],
-      { leaveOut }: { leaveOut?: readonly FilterData[] } = {}
-    ) => {
-      if (!leaveOut) return elements.map(refs.nameOf);
+      leaveOut: readonly FilterData[]
+    ) {
       const filters = leaveOut.map((data) => filterOf(data, matches.of(host)));
+      const left = (element: Element) =>
+        element.matches(EXCLUDED_SUBTREE_SELECTOR) ||
+        filters.some((keeps) => keeps(element));
       return elements
-        .filter(
-          (element) =>
-            !ancestry(element).some(
-              (ancestor) =>
-                ancestor.matches(EXCLUDED_SUBTREE_SELECTOR) ||
-                filters.some((left) => left(ancestor))
+        .filter((element) => !ancestry(element).some(left))
+        .map((element) => ({
+          ref: refs.nameOf(element),
+          leftOut: [...element.querySelectorAll("*")]
+            .filter(
+              (inside) =>
+                left(inside) && !ancestry(inside.parentElement!).some(left)
             )
-        )
-        .map(refs.nameOf);
+            .map(refs.nameOf),
+        }));
     },
     names: (
       _host: HostKey,

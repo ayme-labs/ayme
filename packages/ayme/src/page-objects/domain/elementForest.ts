@@ -9,8 +9,15 @@ import {
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 
-/** An element of a declared child, by ayme's own ref, and its aria snapshot. */
-export type ElementSnapshot = { ref: string; yaml: string };
+/**
+ * An element of a declared child, by ayme's own ref, its aria snapshot, and
+ * those of the elements inside it to leave out.
+ */
+export type ElementSnapshot = {
+  ref: string;
+  yaml: string;
+  leftOut: readonly string[];
+};
 
 /** Mints the refs of nodes Playwright's snapshot gave none. */
 export type MintedRefs = { create(): AriaRef };
@@ -21,9 +28,39 @@ export function mintedRefs(): MintedRefs {
   return { create: () => syntheticRef(`tree${++count}`) };
 }
 
-/** `yaml`, the aria snapshot of the element ayme names `ref`, as a node of its own. */
+/** An element's aria snapshot as a node of its own, without what it leaves out. */
 function parsed(
-  { ref, yaml }: ElementSnapshot,
+  { ref, yaml, leftOut }: ElementSnapshot,
+  refs: MintedRefs
+): StructuralNode | undefined {
+  const node = nodeOf(ref, yaml, refs);
+  // An element keeps its ref from one snapshot to the next, so the refs of
+  // the snapshot of what to leave out are those it has in the element's.
+  const out = new Set(leftOut.flatMap((one) => refsIn(one)));
+  return node && out.size > 0 ? without(node, out) : node;
+}
+
+const refsIn = (yaml: string) =>
+  [...yaml.matchAll(/\[ref=(\w+)\]/g)].map(([, ref]) => ref!);
+
+function without(
+  node: StructuralNode,
+  out: ReadonlySet<string>
+): StructuralNode {
+  return node.copy({
+    children: node.children.flatMap((child): (StructuralNode | string)[] =>
+      typeof child === "string"
+        ? [child]
+        : out.has(child.ref)
+          ? []
+          : [without(child, out)]
+    ),
+  });
+}
+
+function nodeOf(
+  ref: string,
+  yaml: string,
   refs: MintedRefs
 ): StructuralNode | undefined {
   if (!yaml.trim()) return undefined;
