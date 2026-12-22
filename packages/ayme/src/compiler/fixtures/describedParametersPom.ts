@@ -14,6 +14,15 @@ type Invitation = {
   address?: Address;
 };
 
+type Archiving = {
+  /**
+   * Maps to a field of the old system.
+   *
+   * @internal
+   */
+  reason: string;
+};
+
 @ayme
 export class DescribedParametersPom {
   /**
@@ -45,5 +54,15 @@ export class DescribedParametersPom {
   @ayme.action
   resend(invitation: Invitation) {
     return invitation;
+  }
+
+  @ayme.action
+  rename({ name }: { /** The new name. */ name: string }) {
+    return name;
+  }
+
+  @ayme.action
+  archive({ reason }: Archiving) {
+    return reason;
   }
 }

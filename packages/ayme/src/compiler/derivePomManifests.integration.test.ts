@@ -1750,6 +1750,16 @@ describe("derivePomManifests", () => {
         });
       });
 
+      it("is none for a property's comment that follows other code on its line, which TypeScript ignores", () => {
+        expect(inputOf("rename")).toStrictEqual({ name: { type: "string" } });
+      });
+
+      it("leaves out a property's comment tagged @internal", () => {
+        expect(inputOf("archive")).toStrictEqual({
+          reason: { type: "string" },
+        });
+      });
+
       it("sits beside the descriptions of an object's own properties", () => {
         expect(inputOf("resend")).toStrictEqual({
           invitation: {

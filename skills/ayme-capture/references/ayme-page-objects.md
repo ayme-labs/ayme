@@ -138,7 +138,7 @@ await dialog.fillProjectForm({ name: "Q3 launch", owner: "Ada" });
 
 An object parameter with a default, such as `{ name, owner }: ProjectForm = blankForm`, is all or nothing: an agent may leave it out, but a call that gives `name` alone is refused with `Input property args.owner is required when name is given.`, or `owner` in place of `args.owner` for a page's action.
 
-Say in JSDoc what a parameter's name and type cannot, such as its unit or its format. The text becomes the parameter's description in the tool's input schema, which an agent reads in `ayme tools`. Write it as `@param` for a parameter with a name, and as a comment on the property of its type for a destructured one:
+Say in JSDoc what a parameter's name and type cannot, such as its unit or its format. The text becomes the parameter's description in the tool's input schema, which an agent reads in `ayme tools`. Write it as `@param` for a parameter with a name, and as a comment above the property in its type for a destructured one:
 
 ```ts
 type Invitation = {
@@ -164,7 +164,7 @@ export class InviteDialog extends AppComponent {
 }
 ```
 
-A `@param` for a destructured parameter as a whole reaches no agent, and an array pattern's elements have no description.
+Start a property's comment on a new line: TypeScript ignores one that follows other code on its line, as in `{ /** … */ email: string }`. These reach no agent either: a property's comment tagged `@internal`, a `@param` for a destructured parameter as a whole, and a comment on an array pattern's element.
 
 **`description`** tells an agent what its name and parameters cannot: what the action causes and who may do it. It states facts about the action and leaves the next step to the agent. An action whose description would only restate its name needs none.
 

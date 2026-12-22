@@ -1369,6 +1369,17 @@ function parameterComment(parameter: TypeScript.ParameterDeclaration) {
   return ts.getTextOfJSDocComment(tag?.comment)?.replace(/^-\s+/, "");
 }
 
+/** The text of a property's JSDoc comment, unless it is tagged `@internal`,
+ * which marks it as not for the tool's users. */
+function propertyComment(
+  checker: TypeScript.TypeChecker,
+  property: TypeScript.Symbol
+) {
+  if (property.getJsDocTags(checker).some(({ name }) => name === "internal"))
+    return undefined;
+  return ts.displayPartsToString(property.getDocumentationComment(checker));
+}
+
 /** `schema` with a JSDoc comment's text as its description, if it has any. */
 function described(
   schema: JsonSchema,
@@ -1673,7 +1684,7 @@ function objectSchemaForType(
     );
     schemaProperties[property.name] = described(
       schemaForType(context, propertyType, property.name),
-      ts.displayPartsToString(property.getDocumentationComment(checker))
+      propertyComment(checker, property)
     );
     if (
       !(property.flags & ts.SymbolFlags.Optional) &&
