@@ -25,6 +25,7 @@ const FOLDS_FROM = 3;
 /** Whether the only change a row says of its element is the cursor's. */
 export const cursorOnly = (row: ChangeRow): boolean =>
   row.kind === "changed" &&
+  !row.reordered &&
   (row.changed ?? []).length > 0 &&
   row.changed!.every((one) => one.property === "cursor");
 

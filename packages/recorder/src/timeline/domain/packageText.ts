@@ -156,8 +156,9 @@ const tree = (key: string, text: string) =>
     ? [`${key}: []`]
     : [`${key}:`, ...text.split("\n").map((line) => "  " + line)];
 
-/** Whether a node of a Change Tree was added, removed or changed itself,
- * and does not only lead to a change below it. */
+/** Whether a node of a Change Tree was added, removed or changed itself, or
+ * has its children in another order (#1562), and does not only lead to a
+ * change below it. */
 export const changedItself = (node: StructuralNode) => {
   // Only a node that was updated says whether it changed itself.
   const { kind, selfChanged } = {
@@ -165,9 +166,15 @@ export const changedItself = (node: StructuralNode) => {
     selfChanged: false,
     ...node.status,
   };
-  return kind === "added" || kind === "removed" || selfChanged;
+  return (
+    kind === "added" ||
+    kind === "removed" ||
+    selfChanged ||
+    node.childrenReordered
+  );
 };
-const isNode = (child: StructuralNode | string) => typeof child !== "string";
+const isNode = (child: StructuralNode | string): child is StructuralNode =>
+  typeof child !== "string";
 
 /** Whether a node of a Change Tree changed itself, or has a node below it
  * that did. */
@@ -191,18 +198,31 @@ export function wholeTreeText(structuralTree: StructuralTree): string {
 }
 
 /** A Change Tree's text: only the ways down to the nodes that were added,
- * removed or changed themselves. Empty when there is none. */
+ * removed or changed themselves. A node whose children changed order is
+ * marked, and lists each child in the new order. Empty when there is none. */
 export function changeText(change: StructuralTree): string {
+  /** The children of reordered nodes, listed for their place: by ref, since
+   * the forest copies a node it leaves something out of. */
+  const placed = new Set<StructuralNode["ref"]>();
+  change.walk((node) => {
+    if (!node.childrenReordered) return;
+    for (const child of node.children) if (isNode(child)) placed.add(child.ref);
+  });
   const forest = new StructuralNodeForest<StructuralNode>({
     roots: change.getRootNodes(),
     // A node that only leads to a change keeps no text of its own.
     children: (node) =>
-      changedItself(node) ? node.children : node.children.filter(isNode),
+      changedItself(node) || placed.has(node.ref)
+        ? node.children
+        : node.children.filter(isNode),
     structuralNode: (node) => node,
     withChildren: (node, children) => node.copy({ children: [...children] }),
-  }).filter(leadsToChange);
+  }).filter((node) => placed.has(node.ref) || leadsToChange(node));
   return renderCompactStructuralNodeForest(
-    projectStructuralNodeForest(forest, { structuralProperties: noProperties })
+    projectStructuralNodeForest(forest, {
+      structuralProperties: noProperties,
+      prefixes: (node) => (node.childrenReordered ? ["<reordered>"] : []),
+    })
   );
 }
 

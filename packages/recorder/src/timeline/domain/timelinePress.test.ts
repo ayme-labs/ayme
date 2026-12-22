@@ -533,6 +533,26 @@ describe("a press no click followed", () => {
     expect(step?.interaction.targetRef).toBe("e4");
   });
 
+  // Issue #1562.
+  it("is a step when all it did was change the order of a list, as a drag within it does", async () => {
+    const [milk, eggs] = [
+      `  - listitem [ref=e3]: Milk`,
+      `  - listitem [ref=e4]: Eggs`,
+    ];
+    const timeline = await pressed({
+      before: lines(`- list "Cart" [ref=e2]:`, milk!, eggs!),
+      after: lines(`- list "Cart" [ref=e2]:`, eggs!, milk!),
+      report: press([{ role: "listitem", name: "", text: "Milk" }]),
+    });
+
+    expect(interactionsOf(timeline)).toMatchObject([
+      {
+        interaction: { pressOnly: true },
+        changes: [{ element: 'list "Cart"', reordered: true }],
+      },
+    ]);
+  });
+
   it("is no step when it only moved the focus off the page's root", async () => {
     const timeline = await pressed({
       before: lines(

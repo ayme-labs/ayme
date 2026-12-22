@@ -123,6 +123,10 @@ export type ChangeRow = {
   /** For a changed element: each of its own properties that changed, in a
    * fixed order. Empty when what changed is none of these. */
   readonly changed?: readonly PropertyChange[];
+  /** For a changed element: the elements directly in it that stayed are now
+   * in another order. `changed` is empty when that is all. Absent when they
+   * are not. */
+  readonly reordered?: true;
   /** For an element that appeared or was removed: its own role, even when
    * `element` names it by an ancestor. Absent when the row names no
    * element. */
