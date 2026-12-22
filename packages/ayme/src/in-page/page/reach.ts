@@ -46,7 +46,15 @@ const styleOf = (element: Element) =>
 
 function establishesContainingBlock(style: CSSStyleDeclaration): boolean {
   return (
-    style.transform !== "none" ||
+    // A browser without one of these, such as an older Safari without
+    // `backdrop-filter`, reports undefined.
+    [
+      style.transform,
+      style.translate,
+      style.rotate,
+      style.scale,
+      style.backdropFilter,
+    ].some((value) => value && value !== "none") ||
     style.perspective !== "none" ||
     style.filter !== "none" ||
     /layout|paint|strict|content/.test(style.contain) ||
@@ -108,8 +116,12 @@ function viewportOverflow(document: Document, axis: Axis): string {
   return value === "visible" ? "auto" : value;
 }
 
+/** The viewport's box; in quirks mode the root element is as tall as the page. */
 function viewportOf(document: Document): Rect {
-  const { clientWidth, clientHeight } = document.documentElement;
+  const { clientWidth, clientHeight } =
+    document.compatMode === "BackCompat" && document.body
+      ? document.body
+      : document.documentElement;
   return { left: 0, top: 0, right: clientWidth, bottom: clientHeight };
 }
 
@@ -160,18 +172,25 @@ function scrollersOf(
  * Whether a cover from `from` to `to` leaves bare any point a click on a box
  * of `length` uses along one axis, from the box at the start of `view` to the
  * box at its end: the middle of what the viewport, `size` long, shows of it.
- * That middle stays put for a box as long as the viewport.
+ * That middle stays put for a box as long as the viewport, but for the
+ * scroller's scroll padding, `pad`, which the click's scroll keeps clear.
  */
 function leavesClickPointBare(
   length: number,
   view: readonly [start: number, end: number],
   size: number,
   from: number,
-  to: number
+  to: number,
+  pad: readonly [start: number, end: number]
 ): boolean {
   const middle = (start: number) =>
     (Math.max(0, start) + Math.min(size, start + length)) / 2;
-  const ends = [middle(view[0]), middle(view[1] - length)];
+  const ends = [
+    view[0],
+    view[0] + pad[0],
+    view[1] - length,
+    view[1] - length - pad[1],
+  ].map(middle);
   return from > Math.min(...ends) || to <= Math.max(...ends);
 }
 
@@ -180,7 +199,10 @@ function leavesClickPointBare(
  * bring the point a click on `element` uses out from under it.
  */
 function scrollMayClear(element: Element, cover: Element): boolean {
-  const [own] = element.getClientRects();
+  // An inline element around a block has empty boxes beside the block's.
+  const own = [...element.getClientRects()].find(
+    ({ width, height }) => width * height > 0.99
+  );
   // A click cannot scroll to an element with no box of its own.
   if (!own) return false;
   const document = element.ownerDocument;
@@ -195,6 +217,9 @@ function scrollMayClear(element: Element, cover: Element): boolean {
       ? viewport
       : clip(scrollport(scroller).port, viewport, true, true);
     if (!view || !scrollable(overflow)) return false;
+    const style = styleOf(scroller);
+    // `auto` is none; a percentage counts as less than it is.
+    const px = (length: string) => Number.parseFloat(length) || 0;
     return axis === "x"
       ? scroller.scrollWidth > scroller.clientWidth &&
           leavesClickPointBare(
@@ -202,7 +227,8 @@ function scrollMayClear(element: Element, cover: Element): boolean {
             [view.left, view.right],
             viewport.right,
             box.left,
-            box.right
+            box.right,
+            [px(style.scrollPaddingLeft), px(style.scrollPaddingRight)]
           )
       : scroller.scrollHeight > scroller.clientHeight &&
           leavesClickPointBare(
@@ -210,7 +236,8 @@ function scrollMayClear(element: Element, cover: Element): boolean {
             [view.top, view.bottom],
             viewport.bottom,
             box.top,
-            box.bottom
+            box.bottom,
+            [px(style.scrollPaddingTop), px(style.scrollPaddingBottom)]
           );
   };
   return (["x", "y"] as const).some((axis) => {

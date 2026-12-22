@@ -606,6 +606,9 @@ describe("what is in the way of a present root a click would not reach", () => {
   const cover = (style: string) =>
     `<div role="region" aria-label="cover" style="background:white;${style}"></div>`;
 
+  const scrolled = (selector: string, top: number) =>
+    `<script>document.querySelector("${selector}").scrollTop = ${top}</script>`;
+
   // A scroll the user can make may bring the root out from under each, as
   // Playwright's click tries: only the call can tell.
   it.each([
@@ -619,7 +622,7 @@ describe("what is in the way of a present root a click would not reach", () => {
     ],
     [
       "a stuck sticky header",
-      `<div style="height:300px;overflow:auto"><div style="position:sticky;top:0;height:0;z-index:1">${cover("height:240px")}</div>${rows}${target.replace("position:absolute", "position:relative;margin-top:-3000px")}</div>`,
+      `<div id="panel" style="height:300px;overflow:auto"><div style="position:sticky;top:0;height:0;z-index:1">${cover("height:240px")}</div>${rows}${target.replace("position:absolute;left:0;top:200px", "position:relative;margin-top:-3000px;top:300px")}</div>${scrolled("#panel", 100)}`,
     ],
     [
       "a bar outside the panel the root scrolls in",
@@ -627,11 +630,11 @@ describe("what is in the way of a present root a click would not reach", () => {
     ],
     [
       "a bar that is sticky itself, stuck in a panel",
-      `<div style="height:300px;overflow:auto">${cover("position:sticky;top:0;height:240px;z-index:1")}${rows}${target.replace("position:absolute", "position:relative;margin-top:-3240px")}</div>`,
+      `<div id="panel" style="height:300px;overflow:auto">${cover("position:sticky;top:0;height:240px;z-index:1")}${rows}${target.replace("position:absolute;left:0;top:200px", "position:relative;margin-top:-3240px;top:300px")}</div>${scrolled("#panel", 100)}`,
     ],
     [
       "a fixed sidebar as tall as the viewport, on a page that scrolls sideways",
-      `<div style="width:5000px;height:10px"></div>${target}${cover("position:fixed;left:0;top:0;bottom:0;width:300px")}`,
+      `<div style="width:5000px;height:10px"></div>${target.replace("left:0", "left:1000px")}${cover("position:fixed;right:0;top:0;bottom:0;width:300px")}`,
     ],
     [
       "a fixed bar with ayme's own Inspector over both",
@@ -656,6 +659,10 @@ describe("what is in the way of a present root a click would not reach", () => {
     [
       "a small fixed dialog, in a panel shorter than the root",
       `<div style="margin-top:300px;height:300px;overflow:auto"><section id="root" style="height:400px">Content</section>${rows}</div>${cover("position:fixed;left:0;right:0;top:420px;height:100px")}`,
+    ],
+    [
+      "a small fixed dialog when it is as tall as the viewport, on a page with scroll padding",
+      `<style>html { scroll-padding-top: 160px }</style><div style="height:1000px"></div><section id="root" style="height:3000px">Content</section>${cover("position:fixed;left:0;right:0;top:40%;height:20%")}${scrolled("html", 1500)}`,
     ],
   ])("offers a root under %s", async (_cover, body) => {
     const { observePomRoot: observeRoot } = await rootsOn(body);
@@ -714,6 +721,22 @@ describe("what is in the way of a present root a click would not reach", () => {
       `<section id="root" style="height:3000px">Content</section>${cover("position:fixed;left:0;right:0;top:40%;height:20%")}`,
     ],
     [
+      "a small dialog when the root is an inline element around a block as tall as the viewport",
+      `<my-app id="root"><div style="height:3000px">Content</div></my-app>${cover("position:fixed;left:0;right:0;top:40%;height:20%")}`,
+    ],
+    [
+      "a small dialog when the root is as wide as the viewport, on a page that scrolls sideways",
+      `<section id="root" style="width:5000px;height:40px">Content</section>${cover("position:fixed;left:40%;width:20%;top:0;height:80px")}`,
+    ],
+    [
+      "a fixed bar that a translated ancestor scrolls with the root",
+      `${rows}${target}<div style="position:absolute;top:0;width:300px;translate:0 1px">${cover("position:fixed;left:0;right:0;top:180px;height:80px")}</div>`,
+    ],
+    [
+      "a fixed bar that an ancestor with a backdrop filter scrolls with the root",
+      `${rows}${target}<div style="position:absolute;top:0;width:300px;backdrop-filter:blur(1px)">${cover("position:fixed;left:0;right:0;top:180px;height:80px")}</div>`,
+    ],
+    [
       "a sheet over the lower half when the root is as tall as the viewport",
       `<section id="root" style="height:3000px">Content</section>${cover("position:fixed;left:0;right:0;top:50%;bottom:0")}`,
     ],
@@ -729,6 +752,21 @@ describe("what is in the way of a present root a click would not reach", () => {
     const { observePomRoot: observeRoot } = await rootsOn(body);
 
     expect(await observeRoot()).toEqual({
+      present: true,
+      available: false,
+      inTheWay: 'region "cover"',
+    });
+  });
+
+  // Without a doctype the root element is as tall as the page.
+  it("does not offer a root under a full-screen dialog on a page in quirks mode", async () => {
+    const page = await pageShowing("");
+    await page.setContent(`${rows}${target}${cover("position:fixed;inset:0")}`);
+    expect(await page.evaluate(() => document.compatMode)).toBe("BackCompat");
+    const host = await hostOn(page, [rootedAt("Root", "#root")]);
+    await observePageObjects(host);
+
+    expect(rootFound(host, "Root")).toEqual({
       present: true,
       available: false,
       inTheWay: 'region "cover"',
