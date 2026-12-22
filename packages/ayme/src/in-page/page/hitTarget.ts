@@ -1,8 +1,8 @@
 // Stryker disable all
-// The element a click on `element` would hit, as the pinned Playwright's
+// The element a click on `element` would hit, as Playwright's
 // `expectHitTarget(hitPoint, targetElement)` computes it before it decides
-// whether the hit reaches the target. The pinned InjectedScript only returns
-// a description of that element, so this carries its computation step by
+// whether the hit reaches the target. Playwright only returns a description
+// of that element, and only from inside a click, so this carries its computation step by
 // step, as Playwright Lite's own hit test does: the enclosing shadow roots of
 // the target out to the document, then, from the document inwards,
 // `elementsFromPoint` on each root while the hit stays the next root's host.

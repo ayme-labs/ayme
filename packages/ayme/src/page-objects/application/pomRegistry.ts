@@ -58,6 +58,7 @@ import {
   type PageObjectRoot,
 } from "./pageObjectIds";
 import { readPageObjectTree as readTree } from "./pageObjectTree";
+import { heldByAbsent } from "../domain/pomTree";
 import { mintedRefs } from "../domain/elementForest";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
@@ -103,12 +104,6 @@ export type RegisteredPom = {
   tools: readonly RegisteredPomTool[];
 };
 
-export type RegisteredPomRoot = {
-  mark: string;
-  /** The Structural Ref the root's element has now. */
-  ref: string;
-};
-
 type ObservedRegisteredPom = Omit<RegisteredPom, "tools"> & {
   pomClass: object;
   /**
@@ -133,23 +128,6 @@ export type RootedToolInstance = {
 } & ToolAvailability;
 
 /**
- * What a runtime session adds to the registry of its page, which reads the
- * page by Structural Ref and Locator alone: how it tells the session's
- * captures to wait for the probe.
- */
-export type PomPageStates = {
-  /**
-   * What the page's captures wait for before they read it, set while the
-   * registry observes it; cleared when it stops.
-   */
-  providePageObjectProbe(probe: (() => Promise<void>) | undefined): void;
-};
-
-const noPageStates: PomPageStates = {
-  providePageObjectProbe: () => {},
-};
-
-/**
  * Package-internal: a registry of the Page Objects on one page, which it
  * reads through `driver` and watches while any is registered. Its Page
  * Object ids come from `pageObjectIdSource` when its Host gives one, and
@@ -157,7 +135,6 @@ const noPageStates: PomPageStates = {
  */
 export function createPomRegistry(
   driver: PageDriver,
-  pageStates: PomPageStates = noPageStates,
   pageObjectIdSource?: PageObjectIdSource,
   projectDir?: string
 ) {
@@ -282,14 +259,11 @@ export function createPomRegistry(
 
   function startObservingPage() {
     stopWatchingPage = driver.watch(probeRegistrations);
-    // A capture waits for the roots of a completed probe run.
-    pageStates.providePageObjectProbe(probeRegisteredPomMembers);
   }
 
   function stopObservingPage() {
     stopWatchingPage?.();
     stopWatchingPage = undefined;
-    pageStates.providePageObjectProbe(undefined);
   }
 
   /**
@@ -410,26 +384,6 @@ export function createPomRegistry(
   }
 
   /**
-   * Each present Page Object Root the registered Page Objects found, with
-   * the mark its Page Object gives it and the Structural Ref its element has
-   * now. A root that is not on the page has none.
-   */
-  async function listRegisteredPomRoots(): Promise<RegisteredPomRoot[]> {
-    await probeRegisteredPomMembers();
-    const found = [...registeredPoms].flatMap((registration) =>
-      (registration.instances ?? []).flatMap(({ className, root, present }) =>
-        present && root?.present && root.ref
-          ? [{ mark: className, ref: root.ref }]
-          : []
-      )
-    );
-    const current = await driver.currentRefs(found.map(({ ref }) => ref));
-    return found.flatMap(({ mark }, index) =>
-      current[index] ? [{ mark, ref: current[index]! }] : []
-    );
-  }
-
-  /**
    * Package-internal: the Page Object id of each Page Object `roots` name
    * by its class and the Structural Ref of its root, in the order given. A
    * Page Object read for the first time gets the next id; one whose
@@ -486,10 +440,16 @@ export function createPomRegistry(
    */
   async function listRegisteredPomTargets(): Promise<RegisteredPomTarget[]> {
     await driver.probed();
-    return resolveTargets(
-      driver,
-      [...registeredPoms].flatMap((registration) => registration.targetSources)
+    const targets = await Promise.all(
+      [...registeredPoms].map(async ({ id, instances = [], targetSources }) =>
+        (await resolveTargets(driver, targetSources)).map((target) =>
+          heldByAbsent(id, target.path, instances)
+            ? { ...target, absent: true as const }
+            : target
+        )
+      )
     );
+    return targets.flat();
   }
 
   /**
@@ -661,7 +621,6 @@ export function createPomRegistry(
     inOneChange,
     listAvailablePomTools,
     listRootedToolInstances,
-    listRegisteredPomRoots,
     listRegisteredPomTargets,
     listRegisteredPomTools,
     listRegisteredPoms,

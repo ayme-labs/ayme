@@ -25,10 +25,9 @@ export function inPageDriver(
         )
       );
     },
-    probe: (root, label) => inPageOf().probe(root, label),
+    probe: (root) => inPageOf().probe(root),
     refs: (locator) => inPageOf().mint(locator),
     snapshots: (locator) => inPageOf().snapshots(locator, ignored()),
-    currentRefs: (refs) => inPageOf().currentRefs(refs),
     elementKeys: (refs) => inPageOf().elementKeys(refs),
     keyedRefs: (keys) => inPageOf().keyedRefs(keys),
     names: (locator, ref) => inPageOf().names(locator, ref),

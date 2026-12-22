@@ -3,12 +3,7 @@
 // Page's, so two pages in one process share nothing.
 import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
-import {
-  ignoredOn,
-  pageStateOf,
-  playwrightPageHost,
-  providePageObjectProbeOf,
-} from "../page-state/infrastructure";
+import { ignoredOn, pageStateSessionOf } from "../page-state/infrastructure";
 import { pomRegistryOf } from "../page-objects/infrastructure";
 import type {
   PageObjectConstructor,
@@ -141,14 +136,8 @@ function playwrightTarget(
   actionCalls: ActionCalls | undefined,
   projectDir: string | undefined
 ): SessionTarget {
-  const host = playwrightPageHost(page);
-  const pageState = () => pageStateOf(page, host);
   const registry = () =>
     pomRegistryOf(page, {
-      pageStates: {
-        providePageObjectProbe: (probe) =>
-          providePageObjectProbeOf(page, probe),
-      },
       ignored: () => ignoredOn(page),
       pageObjectIds,
       projectDir,
@@ -156,7 +145,7 @@ function playwrightTarget(
   return {
     projectDir,
     page,
-    pageState,
+    pageStateSession: () => pageStateSessionOf(page),
     registry,
     prepare: prepared,
     ...(actionCalls ? { actionCalls } : {}),

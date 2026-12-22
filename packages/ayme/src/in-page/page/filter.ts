@@ -1,7 +1,7 @@
 // Stryker disable all
-// An element filter in the document: a selector matches as the capture runs;
-// a Locator's matches are the elements its host handed the module before the
-// capture, kept per host under the filter's key. Self-contained, like the
+// An element filter in the document: a selector matches as it is asked;
+// a Locator's matches are the elements its host handed the module before,
+// kept per host under the filter's key. Self-contained, like the
 // rest of the page part: the install function closes over nothing.
 import type { FilterData } from "../../shared";
 
@@ -28,9 +28,8 @@ export function filterOf(
 
 /**
  * Each host's Locator matches, by key: the latest elements a host handed
- * under a key replace those before, until the host forgets the key. Held
- * weakly, so an element the page lets go of is not kept for a host that
- * stopped capturing.
+ * under a key replace those before. Held weakly, so an element the
+ * page lets go of is not kept.
  */
 export function createMatches() {
   const byHost = new Map<HostKey, Map<string, WeakSet<Element>>>();
@@ -41,14 +40,7 @@ export function createMatches() {
       if (!keys) byHost.set(host, (keys = new Map()));
       keys.set(key, new WeakSet(elements));
     },
-    /** Drops `host`'s matches of `keys`, and the host with them once it has none left. */
-    forget(host: HostKey, keys: readonly string[]): void {
-      const kept = byHost.get(host);
-      if (!kept) return;
-      for (const key of keys) kept.delete(key);
-      if (kept.size === 0) byHost.delete(host);
-    },
-    /** What `host`'s captures read its matches through. */
+    /** What `host`'s filters read its matches through. */
     of(host: HostKey): Matched {
       return (key) => byHost.get(host)?.get(key);
     },

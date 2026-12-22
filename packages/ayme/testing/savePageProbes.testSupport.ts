@@ -36,7 +36,9 @@ export async function savePageProbes() {
   });
   const host = await hostOn(page, [SavePage]);
   await observePageObjects(host);
-  const ref = /\b(e\d+) button "Save"/.exec((await lookAtPage(host)).text)?.[1];
+  const ref = (await lookAtPage(host)).look.targets.find(
+    ({ path }) => path === "SavePage.button"
+  )?.ref;
   expect(ref).toBeDefined();
   /**
    * The probes run so far, once the page's activity watcher has no probe

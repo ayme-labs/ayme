@@ -1,10 +1,5 @@
 export { browserMonotonicClock } from "./browserMonotonicClock";
-export type {
-  ActionOutcome,
-  Capture,
-  CapturedRoot,
-  DocumentToken,
-} from "./capture";
+export type { ActionOutcome, DocumentToken } from "./action";
 export { callers } from "./callers";
 export { checkFilter } from "./filter";
 export type {

@@ -4,16 +4,8 @@
 // `installInPage` (build/inPageModule.ts), which a host runs in the page:
 // Playwright Lite calls it, real Playwright sends its source. Nothing here may
 // rely on state outside that function.
-import { captureAriaSnapshot } from "virtual:ayme-aria-snapshot";
-
 import { checkFilter, EXCLUDED_SUBTREE_SELECTOR } from "../../shared";
-import type {
-  Capture,
-  FilterCheck,
-  FilterData,
-  DocumentToken,
-  ReachMeasurement,
-} from "../../shared";
+import type { FilterCheck, FilterData, DocumentToken } from "../../shared";
 import {
   createActions,
   type Begun,
@@ -22,22 +14,15 @@ import {
 } from "./actions";
 import { watchActivity } from "./activity";
 import { createElementKeys } from "./elementKeys";
-import {
-  ancestry,
-  createRefWorld,
-  type CaptureAsk,
-  type ElementInputs,
-} from "./capture";
+import { ancestry, createRefWorld } from "./refs";
 import { createMatches, filterOf } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
-import { createReach } from "./reach";
+import { createReach, type MeasuredReach } from "./reach";
 import { isRendered, labelOf } from "./visibility";
-import { createRoots, type ProbeRequest, type RootState } from "./roots";
+import { probeRoot, type ProbedRoot } from "./roots";
 
-export type { Capture, DocumentToken, ReachMeasurement };
-export type { CaptureAsk, ElementInputs } from "./capture";
+export type { DocumentToken, MeasuredReach, ProbedRoot };
 export type { Begun, Settled } from "./actions";
-export type { ProbeRequest, RootState } from "./roots";
 
 /** One host, a side that drives the page through Playwright's Page. */
 export type HostKey = string;
@@ -84,7 +69,7 @@ export type ReachRequest = {
 
 /** The module's answer to a `ReachRequest`; `gone` when the ref names no connected element. */
 export type ReachAnswer =
-  | { kind: "measured"; measurement: ReachMeasurement | "scroll" }
+  | { kind: "measured"; measurement: MeasuredReach | "scroll" }
   | { kind: "gone" };
 
 /** The one module of a document, under a well-known symbol on its global. */
@@ -93,32 +78,16 @@ export type Slot = {
   readonly token: DocumentToken;
   readonly installedBy: HostKey;
   bind(host: HostKey, binding: string): Bound;
-  /**
-   * A capture of the document for `host`: its roots are the ones its latest
-   * completed probe run found, and `inputs` say what it leaves out. `ask`
-   * says what else it carries.
-   */
-  capture(host: HostKey, inputs?: ElementInputs, ask?: CaptureAsk): Capture;
-  /** Checks a selector filter as a registration does, before a capture matches it. */
+  /** Checks a selector filter as a registration does. */
   check(host: HostKey, filter: { selector: string }): FilterCheck;
   /**
    * Keeps the elements a Locator filter of `host` matched, under `key`: the
-   * filter data `{ matches: key }` reads them in `host`'s captures from now
-   * on, until it hands that key's matches again or forgets the key.
+   * filter data `{ matches: key }` of `host` names them from now on, until
+   * it hands that key's matches again.
    */
   match(host: HostKey, elements: readonly Element[], key: string): void;
-  /** Drops the matches `host` handed under `keys`, which its filters name no more. */
-  forget(host: HostKey, keys: readonly string[]): void;
-  /**
-   * Probes the Page Object Root the elements a Locator matched are, for
-   * `host`, never scrolling or sending input. With a `round`, the probe
-   * labels the root in `host`'s captures once the round ends.
-   */
-  probe(
-    host: HostKey,
-    elements: readonly Element[],
-    request: ProbeRequest
-  ): RootState;
+  /** Probes the Page Object Root the elements a Locator matched are, never scrolling or sending input. */
+  probe(host: HostKey, elements: readonly Element[]): ProbedRoot;
   /** The Structural Ref of each of the elements, named where it has none. */
   mint(host: HostKey, elements: readonly Element[]): string[];
   /**
@@ -143,8 +112,6 @@ export type Slot = {
   ): (string | undefined)[];
   /** Whether `ref`, now or before, names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
-  /** `host`'s probe run `round` completed: its roots are the ones captures place now. */
-  endRound(host: HostKey, round: number): void;
   /**
    * Whether `host` hears of changes through its binding, from now on, and
    * where the document's changes stand.
@@ -157,13 +124,6 @@ export type Slot = {
   begin(host: HostKey): Begun;
   /** The Settled Page after `host`'s `action`, or the load that ended it. */
   settle(host: HostKey, action: number): Promise<Settled>;
-  /**
-   * The ref each of `refs` names its element by now, in the order given: a
-   * ref a probe or a reach gave before a capture marked the element gives way
-   * to the capture's. None for a ref whose element is no longer in the
-   * document.
-   */
-  currentRefs(host: HostKey, refs: readonly string[]): (string | undefined)[];
   /**
    * The key of the element each of `refs`, now or before, names, and the ref
    * it has now; none for one whose element is no longer in the document.
@@ -209,37 +169,12 @@ function createSlot(version: string, installedBy: HostKey): Slot {
   const token = mintToken();
   // Each bound host's binding, through which the module calls it.
   const bindings = new Map<HostKey, string>();
-  // The document's one ref world: its marks, counters and ref map.
-  const refs = createRefWorld(captureAriaSnapshot);
+  const refs = createRefWorld();
   // Each Page Object Root's element by a key no rename retires.
   const elementKeys = createElementKeys(token);
-  /**
-   * The ref `element` has now, while it is in the document: one moved into
-   * a frame's document stays connected, and is in this document no longer.
-   */
-  const refNow = (element: Element | undefined) =>
-    element?.isConnected && element.ownerDocument === document
-      ? refs.lastRefOf(element)
-      : undefined;
-  const reach = createReach();
-  const roots = createRoots({ measure: reach.measure, nameOf: refs.nameOf });
+  const reach = createReach(refs.nameOf);
   // Each host's Locator filters' matches, as it handed them last.
   const matches = createMatches();
-  const capture = (
-    host: HostKey,
-    inputs?: ElementInputs,
-    ask?: CaptureAsk
-  ): Capture => ({
-    document: token,
-    url: location.href,
-    ...refs.capture(
-      // A document that is not HTML, such as an SVG image, has no body.
-      document.body ?? document.documentElement,
-      { ...inputs, ...roots.labelled(host), matched: matches.of(host) },
-      ask
-    ),
-  });
-
   /** What an agent of `host` does not see: an excluded subtree's root, or an element one of `filters` keeps. */
   function leavingOut(host: HostKey, filters: readonly FilterData[]) {
     const kept = filters.map((data) => filterOf(data, matches.of(host)));
@@ -297,18 +232,12 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       bindings.set(host, binding);
       return { document: token, version, installedBy, host };
     },
-    capture,
     check: (_host: HostKey, filter: { selector: string }) =>
       checkFilter(filter, document.documentElement),
     match: (host: HostKey, elements: readonly Element[], key: string) =>
       matches.keep(host, key, elements),
-    forget: (host: HostKey, keys: readonly string[]) =>
-      matches.forget(host, keys),
-    probe: (
-      host: HostKey,
-      elements: readonly Element[],
-      request: ProbeRequest
-    ) => roots.probe(host, elements, request),
+    probe: (_host: HostKey, elements: readonly Element[]) =>
+      probeRoot(elements, { measure: reach.measure, nameOf: refs.nameOf }),
     mint: (_host: HostKey, elements: readonly Element[]) =>
       elements.map(refs.nameOf),
     labels(
@@ -319,9 +248,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       const left = leavingOut(host, leaveOut);
       return asked.map((ref) => {
         const element = refs.elementOf(ref);
-        return element?.isConnected &&
-          isRendered(element) &&
-          !ancestry(element).some(left)
+        return element && isRendered(element) && !ancestry(element).some(left)
           ? labelOf(element)
           : undefined;
       });
@@ -349,8 +276,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       [element, ...others]: readonly Element[],
       ref: string
     ) =>
-      element !== undefined && !others.length && refs.everNamed(element, ref),
-    endRound: (host: HostKey, round: number) => roots.endRound(host, round),
+      element !== undefined && !others.length && refs.nameOf(element) === ref,
     watch(host: HostKey, { binding, on }: { binding: string; on: boolean }) {
       if (on) {
         bindings.set(host, binding);
@@ -364,7 +290,6 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       } else {
         watching.delete(host);
         told.delete(host);
-        roots.forget(host);
       }
       return stateOf();
     },
@@ -385,18 +310,18 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     begin: actions.begin,
     settle: actions.settle,
     queryRef: refs.queryRef,
-    currentRefs: (_host: HostKey, asked: readonly string[]) =>
-      asked.map(refs.currentRefOf),
     elementKeys: (_host: HostKey, asked: readonly string[]) =>
       asked.map((ref) => {
-        const element = refs.elementEverNamed(ref);
-        const now = refNow(element);
-        return now === undefined
-          ? undefined
-          : { key: elementKeys.keyOf(element!), ref: now };
+        const element = refs.elementOf(ref);
+        return element && { key: elementKeys.keyOf(element), ref };
       }),
     keyedRefs: (_host: HostKey, keys: readonly string[]) =>
-      keys.map((key) => refNow(elementKeys.elementOf(key))),
+      keys.map((key) => {
+        const element = elementKeys.elementOf(key);
+        return element && refs.elementOf(refs.nameOf(element))
+          ? refs.nameOf(element)
+          : undefined;
+      }),
   });
 }
 

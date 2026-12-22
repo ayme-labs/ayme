@@ -122,8 +122,6 @@ export function standInPageDriver(deps: {
         yaml: "",
         leftOut: [],
       })),
-    // A stand-in ref never changes name: a capture has marked nothing.
-    currentRefs: async (refs) => [...refs],
     // Nor does a stand-in element change ref: its ref is its key.
     elementKeys: async (refs) => refs.map((ref) => ({ key: ref, ref })),
     keyedRefs: async (keys) => [...keys],

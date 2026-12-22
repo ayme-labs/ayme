@@ -10,15 +10,17 @@ import {
   parentElement,
   type ReachMeasurement,
 } from "../../shared";
-import {
-  getAriaRole,
-  getElementAccessibleName,
-  isElementHiddenForAria,
-  normalizeWhiteSpace,
-} from "virtual:ayme-aria-snapshot";
 import { hitTargetOf, type HitTarget } from "./hitTarget";
 
-/** `ReachMeasurement` before its elements are named. */
+/**
+ * `ReachMeasurement` with what is in the way as refs: the elements a host
+ * names it by, the first Playwright's snapshot gives a role.
+ */
+export type MeasuredReach = Omit<ReachMeasurement, "inTheWay"> & {
+  inTheWay?: string[];
+};
+
+/** A `MeasuredReach` before its elements are named. */
 type Measured = {
   present: boolean;
   available: boolean;
@@ -149,45 +151,38 @@ function takesPointerEvents(element: Element): boolean {
 }
 
 /**
- * What an Availability Reason names `element` by when it is in the way: its
- * role and accessible name as Playwright's snapshot prints them, or its role
- * alone when the snapshot prints no name, as for one longer than 900
- * characters; undefined for an element whose role is generic, none or
- * presentation, which says nothing an agent could find it by, and for one no
- * snapshot shows: one in an excluded subtree or hidden from the
- * accessibility tree, or the document element, whose role is `document`.
+ * Whether `element` may have a role that says what it is: one it declares, or
+ * one its tag has, as every tag but the plain containers may. A host asks
+ * Playwright's snapshot for the role and name themselves.
  */
-function describe(element: Element): string | undefined {
+function mayHaveRole(element: Element): boolean {
   if (
     element === element.ownerDocument.documentElement ||
-    excludedSubtreeOf(element) ||
-    isElementHiddenForAria(element)
+    // Hidden from assistive technology, so from every snapshot of the page.
+    element.closest('[aria-hidden="true"]') ||
+    excludedSubtreeOf(element)
   )
-    return undefined;
-  const role = getAriaRole(element);
-  if (!role || role === "generic" || role === "none" || role === "presentation")
-    return undefined;
-  const name = normalizeWhiteSpace(
-    getElementAccessibleName(element, false).text
-  );
-  return name && name.length <= 900 ? `${role} ${JSON.stringify(name)}` : role;
+    return false;
+  const role = element.getAttribute("role")?.trim().split(/\s+/)[0];
+  if (role) return !["generic", "none", "presentation"].includes(role);
+  return !["div", "span", "body", "b", "i"].includes(element.localName);
 }
 
 /**
  * The reach of this document's elements. Each measurement takes an element
  * as shown: a caller that needs it visible checks that first.
  */
-export function createReach() {
-  const named = (measured: Measured, element: Element): ReachMeasurement => {
+export function createReach(nameOf: (element: Element) => string) {
+  const named = (measured: Measured, element: Element): MeasuredReach => {
     const { present, available, blocker, hit } = measured;
     // The blocker stands alone; else the nearest that can be named.
-    const inTheWay = blocker
-      ? describe(blocker)
-      : hit && firstDescribed(walkedUp(hit, element));
+    const inTheWay = (
+      blocker ? [blocker] : hit ? walkedUp(hit, element) : []
+    ).filter(mayHaveRole);
     return {
       present,
       available,
-      ...(inTheWay !== undefined ? { inTheWay } : {}),
+      ...(inTheWay.length > 0 ? { inTheWay: inTheWay.map(nameOf) } : {}),
     };
   };
 
@@ -196,7 +191,7 @@ export function createReach() {
      * Measures `element` for offering it, see `ReachMeasurement`: the hit
      * test is at the point a click on it would use.
      */
-    measure(element: Element): ReachMeasurement {
+    measure(element: Element): MeasuredReach {
       return named(measureCurrent(element), element);
     },
     /**
@@ -206,7 +201,7 @@ export function createReach() {
      * moves an element only partly shown, too, until its nearest edge shows,
      * and the click's point moves with it.
      */
-    measureBeforeScroll(element: Element): ReachMeasurement | "scroll" {
+    measureBeforeScroll(element: Element): MeasuredReach | "scroll" {
       const shown = shownParts(element, "current");
       if (!isPresent(element, shown)) return named(absent, element);
       const blocker =
@@ -221,7 +216,7 @@ export function createReach() {
      * point is final, so it is tested wherever it lies, in a part the
      * clipping takes out as well.
      */
-    measureAfterScroll(element: Element): ReachMeasurement {
+    measureAfterScroll(element: Element): MeasuredReach {
       return named(inTheWay(element, hitTargetOf(element)), element);
     },
   };
@@ -271,15 +266,6 @@ function inTheWay(element: Element, target: HitTarget | undefined): Measured {
   const host = hit && excludedSubtreeOf(hit);
   if (host) hit = withoutHitTesting(host, () => hitTargetOf(element))?.hit;
   return hit ? { present: true, available: false, hit } : reached;
-}
-
-/** The description of the first of `elements` that has one. */
-function firstDescribed(elements: readonly Element[]): string | undefined {
-  for (const element of elements) {
-    const described = describe(element);
-    if (described !== undefined) return described;
-  }
-  return undefined;
 }
 
 /**

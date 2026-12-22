@@ -17,7 +17,7 @@ export type PageDriver = {
    * its ref. Inside a probe run of `watch`, it also labels the root in later
    * captures.
    */
-  probe(root: Locator, label: string): Promise<RootState>;
+  probe(root: Locator): Promise<RootState>;
   /** The Structural Ref of each element `locator` resolves to now. */
   refs(locator: Locator): Promise<string[]>;
   /**
@@ -26,15 +26,9 @@ export type PageDriver = {
    */
   snapshots(locator: Locator): Promise<ElementSnapshot[]>;
   /**
-   * The Structural Ref each of `refs` names its element by now, in the order
-   * given: a ref a probe gave before a capture marked the element gives way
-   * to the capture's. Undefined for one whose element left the page.
-   */
-  currentRefs(refs: readonly string[]): Promise<(string | undefined)[]>;
-  /**
    * The key of the element each of `refs`, now or before, names, and the
    * Structural Ref it has now, in the order given: a key names its element
-   * for as long as it lives, however often captures rename it, and never an
+   * for as long as it lives, and never an
    * element of another document. Undefined for one whose element left.
    */
   elementKeys(

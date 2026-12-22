@@ -1,4 +1,3 @@
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import type { Locator, Page } from "@playwright/test";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -167,12 +166,10 @@ it("#966 targets a shared portaled collection child's own root and refuses a row
     "RenameDialog.confirm",
   ]);
   const state = (await lookAtPage(host)).look;
-  const text = renderCompactStructuralNodeForest(state.projected);
   const tree = await pageObjectTree(host);
   const dialogId = tree.match(/RenameDialog (po\d+)/)?.[1];
   expect(dialogId, tree).toBeDefined();
-  expect(text.match(/RenameDialog/g)).toHaveLength(1);
-  expect(text).not.toContain("renameDialog");
+  expect(new Set(tree.match(/RenameDialog po\d+/g)).size).toBe(1);
 
   // Five separate children resolve to one dialog instance.
   expect(state.rootedInstances["RenameDialog.confirm"]).toMatchObject([{}]);

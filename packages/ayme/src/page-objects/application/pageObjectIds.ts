@@ -26,7 +26,7 @@ export function createPageObjectIdSource(): PageObjectIdSource {
  * Package-internal: the Page Object ids of one page. An id belongs to one
  * Page Object: a class on the element of its root. It is given when that
  * Page Object is first read, in the order the Page Objects are read, kept
- * while the element stays on the page, however often captures rename it,
+ * while the element stays on the page
  * and never given to another Page Object. Two classes rooted at one element
  * are two Page Objects, each with its own id; two instances of one class
  * rooted at one element are one. The ids come from `source`, the page's

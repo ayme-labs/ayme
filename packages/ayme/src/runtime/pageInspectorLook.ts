@@ -41,7 +41,7 @@ export async function lookAtInspectorStateOf({
   ]);
   const held = [
     ...new Set([
-      ...targets.map(({ ref }) => ref),
+      ...targets.flatMap(({ ref, absent }) => (absent ? [] : [ref])),
       ...[...rooted.values()].flat().map(({ ref }) => ref),
     ]),
   ];
@@ -57,8 +57,8 @@ export async function lookAtInspectorStateOf({
     inLook.has(ref) ? ref : undefined;
 
   const plainTargets: InspectorTarget[] = targets.map(
-    ({ ref, path, locator }) => {
-      const named = refOf(ref);
+    ({ ref, path, locator, absent }) => {
+      const named = absent ? undefined : refOf(ref);
       return {
         path,
         locator,
@@ -99,8 +99,6 @@ export async function lookAtInspectorStateOf({
 const elementNode = ({ ref, label }: { ref: string; label: string }) =>
   ({
     ref: ref as AriaRef,
-    identityToken: undefined,
-    status: undefined,
     prefixes: [],
     role: "generic",
     name: label,
@@ -109,7 +107,7 @@ const elementNode = ({ ref, label }: { ref: string; label: string }) =>
     properties: [],
     children: [],
     compact: false,
-  }) satisfies ProjectedStructuralNode;
+  }) as unknown as ProjectedStructuralNode;
 
 /** The Page Objects registered in `registry` as plain data: no instance, and sets as lists. */
 export function registeredPageObjects(

@@ -9,7 +9,6 @@
 import type { Page, Selectors } from "@playwright/test";
 import { pomRegistryOf } from "../src/page-objects/infrastructure";
 import type { Reach } from "../src/page-state/application";
-import { providePageObjectProbeOf } from "../src/page-state/infrastructure";
 import { createNodeHost, measureReachWith } from "../src/runtime";
 
 /** Selectors that take an engine and register it nowhere, for a stand-in page. */
@@ -20,11 +19,7 @@ const standInSelectors = { register: async () => {} } as unknown as Selectors;
  * registers in: made on first use as a Host makes it.
  */
 export function pageRegistry(page: Page) {
-  return pomRegistryOf(page, {
-    pageStates: {
-      providePageObjectProbe: (probe) => providePageObjectProbeOf(page, probe),
-    },
-  });
+  return pomRegistryOf(page, {});
 }
 
 /**

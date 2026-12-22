@@ -1,13 +1,12 @@
 // Stryker disable all
 // The document's element keys: what names a Page Object Root's element for
 // the Page Object id store, and the element a Run's Interaction acted on for
-// the Inspector's highlight, whatever refs captures give it.
+// the Inspector's highlight.
 
 /**
  * The keys of one document's elements, each `<document>:<n>`: a key names
- * its element for as long as the element lives, however often captures
- * rename it, and never an element of another document. A key is no ref:
- * no capture prints it and nothing acts on it.
+ * its element for as long as the element lives, and never an element of
+ * another document. A key is no ref: nothing acts on it.
  */
 export function createElementKeys(document: string) {
   const keys = new WeakMap<Element, string>();
