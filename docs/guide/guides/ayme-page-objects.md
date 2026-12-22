@@ -38,6 +38,7 @@ export abstract class AppPage {
   readonly page: Page;
   // Below a field: see Errors, "Playwright tests do not load".
   abstract readonly path: string;
+  // One element only this page renders, by a test id or CSS that matches it alone.
   abstract get landmark(): Locator;
 
   constructor(page: Page) {
@@ -56,7 +57,7 @@ export class ProjectsPage extends AppPage {
 
 The landmark tells the page from another screen the app shows at the same URL, such as "You have no access to this workspace" or an error screen. If `present` checked the URL alone, the page's tools would stay listed there, and a call would wait for controls that screen does not have.
 
-Pick an element the page shows in all its states, such as its main heading, and locate it by a test id or CSS. A role locator such as `getByRole("heading")` stops matching while an open dialog sets `aria-hidden` on the rest of the page, as Radix and reka-ui dialogs do, and the page would then be absent together with the dialog it holds.
+Pick an element the page shows in all its states, such as its main heading, and locate it by a test id or by CSS that matches it alone: with two matches `isVisible()` throws, and the page is absent. A role locator such as `getByRole("heading")` stops matching while an open dialog sets `aria-hidden` on the rest of the page, as Radix and reka-ui dialogs do, and the page would then be absent together with the dialog it holds.
 
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
 
