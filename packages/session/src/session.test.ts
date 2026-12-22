@@ -537,14 +537,15 @@ it("a Session joins the browser it is asked to and answers its start with that b
 });
 
 it("a Run on a joined browser that does not get the config's baseURL, failed as the browser refused a URL, is answered with why after the error", async () => {
+  const refused =
+    "page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL";
   const { session, browser } = await startScriptedSession({
     ...joining,
     unapplied: ["baseURL"],
+    refusedUrlIn: (error) => error === refused,
   });
-  const refused =
-    "page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL";
   browser.answerRuns(async () => {
-    throw new RunError(refused, undefined, undefined, undefined, true);
+    throw new RunError(refused);
   });
 
   expect(

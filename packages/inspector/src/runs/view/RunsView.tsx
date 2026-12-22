@@ -31,6 +31,7 @@ import {
   QualifiedName,
   rowFocusRing,
   rowPress,
+  RunNote,
 } from "../../shared/view";
 import { formatDuration } from "../domain/duration";
 import { readableResult } from "../domain/readableResult";
@@ -521,6 +522,7 @@ function RunEntryCard({
               {run.error}
             </p>
           )}
+          <RunNote note={run.note} className="mx-2.5 mt-0 mb-2" />
           {run.cause && (
             <p
               role="note"

@@ -296,6 +296,9 @@ export type ScriptedOptions = {
   /** The settings of the project's Playwright config the browser does not
    * get: none when not given. */
   readonly unapplied?: readonly string[];
+  /** Which Run errors are the browser refusing a URL that is not a whole
+   * one: none when not given. */
+  readonly refusedUrlIn?: (error: string) => boolean;
 };
 
 export type ScriptedSessionOptions = SessionBrowserRequest &
@@ -544,6 +547,7 @@ export function scriptedBrowser({
   held,
   heldBuild,
   unapplied = [],
+  refusedUrlIn = () => false,
 }: ScriptedOptions = {}): {
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>;
   browser: ScriptedBrowser;
@@ -649,6 +653,7 @@ export function scriptedBrowser({
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
           unapplied,
+          refusedUrlIn,
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
             Effect.sync(() => {
@@ -735,6 +740,7 @@ export async function startScriptedSession(
     held,
     heldBuild,
     unapplied,
+    refusedUrlIn,
     name = "default",
     inspector,
     agentApp,
@@ -744,6 +750,7 @@ export async function startScriptedSession(
     ...(held ? { held } : {}),
     ...(heldBuild ? { heldBuild } : {}),
     ...(unapplied ? { unapplied } : {}),
+    ...(refusedUrlIn ? { refusedUrlIn } : {}),
   });
   const scope = Effect.runSync(Scope.make());
   onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
