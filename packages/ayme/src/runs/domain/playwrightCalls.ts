@@ -244,10 +244,8 @@ export const playwrightCalls: Record<
   CallSubject,
   Readonly<Record<string, CallKind>>
 > = {
-  // The two libraries agree on what a name they share does, so one table
-  // serves both, and Playwright's own word stands.
-  locator: { ...e2eCalls.locator, ...locatorCalls },
-  page: { ...e2eCalls.page, ...pageCalls },
+  locator: locatorCalls,
+  page: pageCalls,
   keyboard: keyboardCalls,
   mouse: mouseCalls,
 };
@@ -340,7 +338,7 @@ export function mayHold(
   method: string | symbol
 ): boolean {
   return (
-    Object.hasOwn(playwrightCalls[subject], method) &&
+    kindOf(subject, method) !== undefined &&
     !Object.hasOwn(atOnce[subject], method) &&
     !e2eAtOnce.has(method as string)
   );
@@ -351,9 +349,11 @@ export function kindOf(
   subject: CallSubject,
   method: string | symbol
 ): CallKind | undefined {
-  const table: Readonly<Record<PropertyKey, CallKind>> =
-    playwrightCalls[subject];
-  return Object.hasOwn(table, method) ? table[method] : undefined;
+  // The two libraries agree on what a name they share does, so no caller
+  // says whose call it is.
+  for (const { [subject]: table } of [playwrightCalls, e2eCalls])
+    if (Object.hasOwn(table, method)) return table[method as string];
+  return undefined;
 }
 
 /** Whether a call of this kind is an Interaction: an input a Run gave the page. */
