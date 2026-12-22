@@ -193,6 +193,15 @@ click, as on a link to open it in a new tab. A middle click on a checkbox or
 a radio is a `click` with `button: middle`, not a `check`: it checks nothing.
 Its `clickCount` is 2 for a double click.
 
+A `click` with `selectedText: true` is a double click that selected a word
+on the page, or a triple click that selected a paragraph. The user may have
+meant only that, such as to copy it, so leave the step out of the test,
+unless its `changeTree` shows the app acted on it too, as when a double click
+opens an editor. A `changeTree` that shows only the focus (`[active]`) moving
+is no such sign. When the page changed right after it, in a `kind: change`
+entry or a new visit, or a later step needs what it did, check in the trace
+or ask the user. The package does not say which text was selected.
+
 A `click` with `pressOnly: true` is a press of the left button that the page
 acted on with no click on the pressed element after it: the page picked an
 option, removed the pressed element or left on the press itself, so the
