@@ -744,8 +744,9 @@ function createTool(
   async function judge(input: unknown, context: RunContext) {
     let args = input;
     let targetName = tool.name;
-    // The session refused what breaks the schema before it asked whether the
-    // tool is available, so this refuses what only the action can tell.
+    // Checks the input again as a whole. The Session refused what breaks the
+    // schema before it asked whether the tool is available, so in a Run only
+    // the pattern's rule can refuse here.
     refuseViolations(
       actionInputViolations(
         {
