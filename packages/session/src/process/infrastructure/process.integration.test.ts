@@ -37,6 +37,23 @@ vi.mock("node:child_process", async (actual) => {
   };
 });
 
+// A hook a test runs once a start's claim is written, before the claim is
+// sent to the process: to choose what the process does in between.
+const afterClaim = vi.hoisted(() => ({
+  run: undefined as ((pid: number) => void) | undefined,
+}));
+vi.mock("./record", async (actual) => {
+  const real = await actual<typeof import("./record")>();
+  return {
+    ...real,
+    claimRecord: ((...args: Parameters<typeof real.claimRecord>) => {
+      const claim = real.claimRecord(...args);
+      afterClaim.run?.(args[1].pid);
+      return claim;
+    }) as typeof real.claimRecord,
+  };
+});
+
 import { scriptedBrowser } from "../../../testing";
 import { serveProcess, serveSession, type Opener } from "./background";
 import {
@@ -520,6 +537,86 @@ it("a process that ends before it answers is answered with what it printed", asy
   });
 
   expect(answer).toEqual({ ok: false, text: "Cannot find module ayme" });
+});
+
+/** Holds each start, once its claim is written and before the claim is sent
+ * to its process, until its process is gone or `released` says so, as a
+ * parent that stalls there does. The hold blocks the thread, so ending with
+ * the process keeps a broken one from hanging the test past its timeout. */
+function holdOnceClaimed(released: () => boolean = () => false) {
+  afterClaim.run = (pid) => {
+    while (processStart(pid) !== undefined && !released())
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+  };
+  onTestFinished(() => void (afterClaim.run = undefined));
+}
+
+it("a process that ends after its claim is written, before it is sent the claim, is answered by its end", async () => {
+  holdOnceClaimed();
+  // Waits so that the process still runs when its start is read.
+  const ends = "setTimeout(() => process.exit(1), 300)";
+
+  const answers = [
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: ["-e", ends],
+    }),
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: [
+        "-e",
+        `console.error('Cannot find module ayme'); ${ends}`,
+      ],
+    }),
+  ];
+
+  expect(answers).toEqual([
+    {
+      ok: false,
+      text: "The Session's process ended before the Session started.",
+    },
+    { ok: false, text: "Cannot find module ayme" },
+  ]);
+});
+
+it("a process that closes its IPC channel after its claim is written, and goes on, is ended and answered so", async () => {
+  const closed = join(folder("closed"), "closed");
+  holdOnceClaimed(() => existsSync(closed));
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: [
+      "-e",
+      `process.disconnect(); require("node:fs").writeFileSync(${JSON.stringify(closed)}, ""); ${WAITS}`,
+    ],
+  });
+
+  expect(answer).toEqual({
+    ok: false,
+    text: "The Session's process ended before the Session started.",
+  });
+  expect(await endOf(sessionProcesses()[0]!)).toBe("SIGTERM");
+});
+
+it("a process that cannot spawn is answered with why", async () => {
+  const node = process.execPath;
+  const missing = join(projectDir, "node");
+  process.execPath = missing;
+  onTestFinished(() => void (process.execPath = node));
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: ["-e", WAITS],
+  });
+
+  expect(answer).toEqual({
+    ok: false,
+    text: `The Session's process could not start: spawn ${missing} ENOENT`,
+  });
 });
 
 it("a socket path of the most bytes a local socket's path has is listened on", async () => {
