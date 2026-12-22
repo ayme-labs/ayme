@@ -1,5 +1,5 @@
 import { useCallback, useId, type ComponentType } from "react";
-import { XIcon } from "lucide-react";
+import { ChevronDownIcon, XIcon } from "lucide-react";
 
 import type { JsonValue } from "@ayme-dev/ayme/inspector";
 import { cn } from "@ayme-dev/design-system/lib/utils";
@@ -446,35 +446,41 @@ function ScalarControl({
     case "choice": {
       const index = field.options.findIndex((option) => option === value);
       return (
-        <select
-          {...shared}
-          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-          className={cn(inputClass, "text-ellipsis")}
-          value={index === -1 ? "" : String(index)}
-          onChange={(event) =>
-            onChange(
-              event.target.value === ""
-                ? undefined
-                : field.options[Number(event.target.value)]
-            )
-          }
-        >
-          {(field.optional || index === -1) && (
-            <option value="">
-              {/* The JSON editor can hold a value that is no option, and Run sends it. */}
-              {index === -1 && value !== undefined
-                ? `Not an option: ${JSON.stringify(value)}`
-                : "Not set"}
-            </option>
-          )}
-          {field.options.map((option, at) => (
-            <option key={at} value={String(at)}>
-              {String(option)}
-              {/* The way back; while it is chosen, the label says so. */}
-              {option === field.default && at !== index && " (default)"}
-            </option>
-          ))}
-        </select>
+        <div className="relative w-full min-w-0">
+          <select
+            {...shared}
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            className={cn(inputClass, "appearance-none pr-7 text-ellipsis")}
+            value={index === -1 ? "" : String(index)}
+            onChange={(event) =>
+              onChange(
+                event.target.value === ""
+                  ? undefined
+                  : field.options[Number(event.target.value)]
+              )
+            }
+          >
+            {(field.optional || index === -1) && (
+              <option value="">
+                {/* The JSON editor can hold a value that is no option, and Run sends it. */}
+                {index === -1 && value !== undefined
+                  ? `Not an option: ${JSON.stringify(value)}`
+                  : "Not set"}
+              </option>
+            )}
+            {field.options.map((option, at) => (
+              <option key={at} value={String(at)}>
+                {String(option)}
+                {/* The way back; while it is chosen, the label says so. */}
+                {option === field.default && at !== index && " (default)"}
+              </option>
+            ))}
+          </select>
+          {/* The browser's own arrow keeps to the border, whatever the padding. */}
+          <span className="pointer-events-none absolute inset-y-0 right-1.75 grid place-items-center text-muted-foreground">
+            <ChevronDownIcon className="size-3.5" aria-hidden />
+          </span>
+        </div>
       );
     }
     default:

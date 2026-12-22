@@ -573,6 +573,20 @@ describe("choices and defaults", () => {
     expect(await description(card.field("size"))).toBe("optional");
   });
 
+  it("opens a dropdown from its arrow too", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+    await expect.poll(() => card.field("size").count()).toBe(1);
+
+    // What a click on the arrow lands on, at the field's right end.
+    const hit = await card.field("size").evaluate((select) => {
+      const { right, top, height } = select.getBoundingClientRect();
+      const root = select.getRootNode() as ShadowRoot;
+      return root.elementFromPoint(right - 14, top + height / 2) === select;
+    });
+
+    expect(hit).toBe(true);
+  });
+
   it("starts on the stated defaults, marked as such, and runs with what it shows", async () => {
     const { card, onRun } = renderCard({ tool: order, head: false });
 
