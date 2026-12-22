@@ -124,18 +124,21 @@ function sticksAlong(element: Element, axis: Axis): boolean {
 
 /**
  * The scroll containers whose scroll along `axis` moves `element`, the
- * document's scrolling element standing for the viewport. A sticky box is
- * taken as held by its nearest one: over another element it is stuck, since
- * unstuck it lies in the flow beside it.
+ * document's scrolling element standing for the viewport. A box that is
+ * `stuck` does not move with its nearest one.
  */
-function scrollersOf(element: Element, axis: Axis): Element[] {
+function scrollersOf(
+  element: Element,
+  axis: Axis,
+  stuck: (box: Element) => boolean
+): Element[] {
   const document = element.ownerDocument;
   const { ancestors, fixedToViewport } = layoutAncestors(element);
   const bodyScrollsViewport = overflowsVisibly(
     styleOf(document.documentElement)
   );
   const scrollers: Element[] = [];
-  let held = sticksAlong(element, axis);
+  let held = stuck(element);
   const add = (scroller: Element) => {
     if (!held) scrollers.push(scroller);
     held = false;
@@ -146,7 +149,7 @@ function scrollersOf(element: Element, axis: Axis): Element[] {
     const style = styleOf(ancestor);
     if (!isBoxless(style) && !/visible|clip/.test(overflowOf(style, axis)))
       add(ancestor);
-    held ||= sticksAlong(ancestor, axis);
+    held ||= stuck(ancestor);
   }
   if (!fixedToViewport && document.scrollingElement)
     add(document.scrollingElement);
@@ -154,11 +157,32 @@ function scrollersOf(element: Element, axis: Axis): Element[] {
 }
 
 /**
- * Whether a scroll the user can make moves `element` and not `cover`, and
- * `cover` leaves some of what that scroll shows bare, so the scroll may bring
- * `element` out from under it.
+ * Whether a cover from `from` to `to` leaves bare any point a click on a box
+ * of `length` uses along one axis, from the box at the start of `view` to the
+ * box at its end: the middle of what the viewport, `size` long, shows of it.
+ * That middle stays put for a box as long as the viewport.
+ */
+function leavesClickPointBare(
+  length: number,
+  view: readonly [start: number, end: number],
+  size: number,
+  from: number,
+  to: number
+): boolean {
+  const middle = (start: number) =>
+    (Math.max(0, start) + Math.min(size, start + length)) / 2;
+  const ends = [middle(view[0]), middle(view[1] - length)];
+  return from > Math.min(...ends) || to <= Math.max(...ends);
+}
+
+/**
+ * Whether a scroll the user can make moves `element` and not `cover`, and may
+ * bring the point a click on `element` uses out from under it.
  */
 function scrollMayClear(element: Element, cover: Element): boolean {
+  const [own] = element.getClientRects();
+  // A click cannot scroll to an element with no box of its own.
+  if (!own) return false;
   const document = element.ownerDocument;
   const viewport = viewportOf(document);
   const box = cover.getBoundingClientRect();
@@ -171,16 +195,34 @@ function scrollMayClear(element: Element, cover: Element): boolean {
       ? viewport
       : clip(scrollport(scroller).port, viewport, true, true);
     if (!view || !scrollable(overflow)) return false;
-    // Boxes land on fractions of a pixel.
     return axis === "x"
       ? scroller.scrollWidth > scroller.clientWidth &&
-          (box.left > view.left + 1 || box.right < view.right - 1)
+          leavesClickPointBare(
+            own.width,
+            [view.left, view.right],
+            viewport.right,
+            box.left,
+            box.right
+          )
       : scroller.scrollHeight > scroller.clientHeight &&
-          (box.top > view.top + 1 || box.bottom < view.bottom - 1);
+          leavesClickPointBare(
+            own.height,
+            [view.top, view.bottom],
+            viewport.bottom,
+            box.top,
+            box.bottom
+          );
   };
   return (["x", "y"] as const).some((axis) => {
-    const movingCover = scrollersOf(cover, axis);
-    return scrollersOf(element, axis).some(
+    // A sticky box over `element` is stuck, since unstuck it lies in the flow
+    // beside it. One that holds both moves both, and whether one that holds
+    // only `element` is stuck shows at the call.
+    const movingCover = scrollersOf(
+      cover,
+      axis,
+      (box) => sticksAlong(box, axis) && !contains(box, element)
+    );
+    return scrollersOf(element, axis, () => false).some(
       (scroller) => !movingCover.includes(scroller) && clears(scroller, axis)
     );
   });
@@ -204,11 +246,19 @@ function elementsAt(
  * Whether everything over `element` at `point` is something a scroll may
  * bring it out from under, such as a fixed footer or a stuck header: then the
  * hit test waits for the call, as it does for an element out of view. A
- * layer behind the topmost one counts too, such as a dialog's backdrop.
+ * layer behind the topmost one counts too, such as a dialog's backdrop. The
+ * excluded subtrees step aside for the click, but not the one `hit`, what the
+ * click would hit, is in.
  */
-function waitsForScroll(element: Element, point: HitTarget["point"]): boolean {
+function waitsForScroll(
+  element: Element,
+  point: HitTarget["point"],
+  hit: Element
+): boolean {
+  const staying = excludedSubtreeOf(hit);
   for (const over of elementsAt(element.ownerDocument, point)) {
-    if (excludedSubtreeOf(over)) continue;
+    const excluded = excludedSubtreeOf(over);
+    if (excluded && excluded !== staying) continue;
     if (contains(element, over)) return true;
     if (!scrollMayClear(element, over)) return false;
   }
@@ -337,7 +387,7 @@ export function createReach() {
     /**
      * The first part of measuring `element` for a call that clicks it: what
      * can be told before the call's own scroll, or `"scroll"` when the
-     * click scrolls first and `measureAfterScroll` is to follow. The scroll
+     * click scrolls first and `measureAcrossScrolls` is to follow. The scroll
      * moves an element only partly shown, too, until its nearest edge shows,
      * and the click's point moves with it.
      */
@@ -389,7 +439,7 @@ function measureCurrent(element: Element): Measured {
   const layer = target ? undefined : hiddenBehindLayer(element);
   if (layer) return { present: true, available: false, blocker: layer };
   const measured = inTheWay(element, target);
-  return measured.hit && waitsForScroll(element, target!.point)
+  return measured.hit && waitsForScroll(element, target!.point, measured.hit)
     ? reached
     : measured;
 }

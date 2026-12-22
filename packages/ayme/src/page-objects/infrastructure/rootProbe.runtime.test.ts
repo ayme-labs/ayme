@@ -635,7 +635,27 @@ describe("what is in the way of a present root a click would not reach", () => {
     ],
     [
       "a fixed bar with ayme's own Inspector over both",
-      `${rows}${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}<div data-ayme-exclude style="position:fixed;inset:0"></div>`,
+      `${rows}${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}<div data-ayme-exclude style="position:fixed;inset:0"><style>[data-ayme-hit-test-through] { pointer-events: none !important }</style></div>`,
+    ],
+    [
+      "a fixed bar in an excluded subtree that does not step aside",
+      `${rows}${target}<div data-ayme-exclude>${cover("position:fixed;left:0;right:0;top:180px;height:80px")}</div>`,
+    ],
+    [
+      "a stuck sticky footer on a page whose body hides what overflows sideways",
+      `<style>body { overflow-x: hidden }</style>${target.replace("top:200px", "top:600px")}${rows}${cover("position:sticky;bottom:0;height:240px")}`,
+    ],
+    [
+      "a fixed bar, sticky itself and not stuck yet",
+      `<div style="height:200px"></div><section id="root" style="position:sticky;top:0;width:200px;height:40px">Content</section>${rows}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a fixed bar, in a sticky sidebar that is not stuck yet",
+      `<div style="height:200px"></div><div style="position:sticky;top:0;width:200px"><section id="root" style="height:40px">Content</section></div>${rows}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a small fixed dialog, in a panel shorter than the root",
+      `<div style="margin-top:300px;height:300px;overflow:auto"><section id="root" style="height:400px">Content</section>${rows}</div>${cover("position:fixed;left:0;right:0;top:420px;height:100px")}`,
     ],
   ])("offers a root under %s", async (_cover, body) => {
     const { observePomRoot: observeRoot } = await rootsOn(body);
@@ -678,6 +698,30 @@ describe("what is in the way of a present root a click would not reach", () => {
       `<div style="height:300px;overflow:auto">${cover("position:sticky;top:0;height:240px;z-index:1")}<section id="root" style="margin-top:-100px;height:40px">Content</section></div>${rows}`,
     ],
     [
+      "a full-screen dialog half a pixel short",
+      `${rows}${target}${cover("position:fixed;inset:0 0 0.5px")}`,
+    ],
+    [
+      "a bar that sticks to the top only, in a panel that scrolls sideways only",
+      `<div style="height:300px;overflow:auto">${cover("position:sticky;top:0;width:300px;height:240px;z-index:1")}<section id="root" style="margin-top:-100px;width:200px;height:40px">Content</section><div style="width:5000px;height:10px"></div></div>`,
+    ],
+    [
+      "a cover in the sticky sidebar the root is in",
+      `<div style="position:sticky;top:0;width:200px"><section id="root" style="height:40px">Content</section>${cover("position:absolute;inset:0")}</div>${rows}`,
+    ],
+    [
+      "a small dialog when the root is as tall as the viewport",
+      `<section id="root" style="height:3000px">Content</section>${cover("position:fixed;left:0;right:0;top:40%;height:20%")}`,
+    ],
+    [
+      "a sheet over the lower half when the root is as tall as the viewport",
+      `<section id="root" style="height:3000px">Content</section>${cover("position:fixed;left:0;right:0;top:50%;bottom:0")}`,
+    ],
+    [
+      "a fixed bar when the root has no box of its own",
+      `${rows}<div id="root" style="display:contents">${target.replace(' id="root"', "")}</div>${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
       "a cover as tall as the viewport, in a panel taller than it",
       `<div style="height:2000px;overflow:auto"><div style="height:200px"></div><section id="root" style="height:40px">Content</section>${rows}</div>${cover("position:fixed;inset:0")}`,
     ],
@@ -690,6 +734,21 @@ describe("what is in the way of a present root a click would not reach", () => {
       inTheWay: 'region "cover"',
     });
   });
+
+  // No snapshot shows an excluded subtree, so the reason names nothing.
+  it.each([
+    ["a page that does not scroll", ""],
+    ["a page that scrolls", rows],
+  ])(
+    "does not offer a root under an excluded subtree that does not step aside, on %s",
+    async (_page, content) => {
+      const { observePomRoot: observeRoot } = await rootsOn(
+        `${content}${target}<div data-ayme-exclude style="position:fixed;inset:0"></div>`
+      );
+
+      expect(await observeRoot()).toEqual({ present: true, available: false });
+    }
+  );
 
   it("does not offer a root painted behind the panel it scrolls in", async () => {
     const { observePomRoot: observeRoot } = await rootsOn(
