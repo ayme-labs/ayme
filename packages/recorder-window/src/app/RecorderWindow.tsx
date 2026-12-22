@@ -1,3 +1,4 @@
+import { TooltipProvider } from "@ayme-dev/design-system/components/tooltip";
 import { useEffect, useRef } from "react";
 
 import { useRecorder, type RecorderChannel } from "../channel";
@@ -5,6 +6,7 @@ import { ControlsView, useTheme } from "../controls";
 import {
   TimelineView,
   timelineOf,
+  useArriving,
   useFollowEnd,
   windowTitle,
 } from "../timeline";
@@ -20,6 +22,7 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+  const arriving = useArriving(state);
   const title = windowTitle(state?.url ?? null);
   useEffect(() => {
     const before = document.title;
@@ -31,21 +34,24 @@ export function RecorderWindow({ channel }: { channel: RecorderChannel }) {
   const content = useRef<HTMLDivElement>(null);
   useFollowEnd(content);
   return (
-    <div
-      ref={content}
-      className="flex min-h-dvh flex-col bg-linear-to-br from-background to-muted/40"
-    >
-      <ControlsView
-        state={state}
-        onCommand={send}
-        theme={{ preference, onChange: choose }}
-      />
-      <TimelineView
-        visits={visits}
-        commands={commands}
-        setup={setup}
-        onCommand={ask}
-      />
-    </div>
+    <TooltipProvider>
+      <div
+        ref={content}
+        className="flex min-h-dvh flex-col text-sm antialiased"
+      >
+        <ControlsView
+          state={state}
+          onCommand={send}
+          theme={{ preference, onChange: choose }}
+        />
+        <TimelineView
+          visits={visits}
+          commands={commands}
+          setup={setup}
+          arriving={arriving}
+          onCommand={ask}
+        />
+      </div>
+    </TooltipProvider>
   );
 }
