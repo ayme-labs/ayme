@@ -153,12 +153,35 @@ export type PomDefinitionsResult = {
   definitions: readonly PomDefinition[];
 };
 
+export function isJsonValue(
+  value: unknown,
+  ancestors: WeakSet<object> = new WeakSet()
+): value is JsonValue {
+  if (isJsonPrimitive(value)) return true;
+  if (typeof value !== "object" || value === null) return false;
+  if (ancestors.has(value)) return false;
+  ancestors.add(value);
+  let valid: boolean;
+  if (Array.isArray(value)) {
+    valid = value.every((v) => isJsonValue(v, ancestors));
+  } else {
+    // Reject non-plain objects (DOM nodes, class instances, etc.)
+    const proto = Object.getPrototypeOf(value);
+    valid =
+      (proto === Object.prototype || proto === null) &&
+      Object.values(value).every((v) => isJsonValue(v, ancestors));
+  }
+  ancestors.delete(value);
+  return valid;
+}
+
 /**
  * What keeps `value` from being written as JSON, and the path it is at, `""`
  * for `value` itself. An undefined field or item keeps nothing from it, since
  * JSON leaves such a field out and writes such an item as null. A page
  * element or class instance does, since what JSON would write of its insides
- * means nothing to a reader.
+ * means nothing to a reader. Apart from {@link isJsonValue}, which refuses
+ * undefined: its type, {@link JsonValue}, has none.
  */
 export function notJson(
   value: unknown,
@@ -201,11 +224,6 @@ function instanceText(proto: object): string {
   if (typeof name !== "string" || !name) return "a class instance";
   // esbuild, which bundles Playwright, renames its Locator to _Locator.
   return `an instance of ${name.replace(/^_/, "")}`;
-}
-
-/** Whether `value` can be written as JSON; see {@link notJson}. */
-export function isJsonValue(value: unknown): value is JsonValue {
-  return value !== undefined && notJson(value) === undefined;
 }
 
 /** A tool as an agent reads it, apart from its input schema. */

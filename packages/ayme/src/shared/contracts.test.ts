@@ -12,9 +12,10 @@ describe("isJsonValue", () => {
     expect(isJsonValue({ n: NaN })).toBe(false);
   });
 
-  it("accepts undefined fields, which JSON leaves out, and no undefined value", () => {
-    expect(isJsonValue({ a: 1, b: undefined })).toBe(true);
+  it("rejects undefined, in a field and an item too, since its type has none", () => {
     expect(isJsonValue(undefined)).toBe(false);
+    expect(isJsonValue({ a: 1, b: undefined })).toBe(false);
+    expect(isJsonValue([1, undefined])).toBe(false);
   });
 
   it("accepts an object without a prototype", () => {
@@ -71,6 +72,11 @@ describe("notJson", () => {
       expect(notJson(value)).toEqual(found);
     }
   );
+
+  it("finds nothing in the way of an undefined field or item, which JSON leaves out or writes as null", () => {
+    expect(notJson({ a: 1, b: undefined })).toBeUndefined();
+    expect(notJson([1, undefined])).toBeUndefined();
+  });
 
   it("ignores what JSON does not write of an array, such as a match's groups", () => {
     const list = Object.assign([1], { read: () => {} });
