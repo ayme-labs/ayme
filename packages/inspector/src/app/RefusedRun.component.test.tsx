@@ -47,6 +47,13 @@ const state: InspectorState = {
       group: "pageObject",
       available: true,
     },
+    {
+      name: "count_elements",
+      agentDescription: "Count the elements on the page.",
+      inputSchema: { type: "object" },
+      group: "pageObject",
+      available: true,
+    },
   ],
 };
 
@@ -163,6 +170,19 @@ it("keeps Run off from the press until the Run ends, saying it waits for its tur
   session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
   await expect.poll(() => card.lastResult.textContent()).toContain("Succeeded");
   expect(await card.runButton.isDisabled()).toBe(false);
+});
+
+it("leaves Run on for another tool while one waits for its turn", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const waiting = await inspector.tool("mark_element");
+  await waiting.run();
+  await expect.poll(() => waiting.runButton.isDisabled()).toBe(true);
+
+  const other = await inspector.tool("count_elements");
+
+  await expect.poll(() => other.runButton.isDisabled()).toBe(false);
+  expect(await other.lastResult.count()).toBe(0);
 });
 
 it("lets a Run be pressed again once the Session refused it while it waited", async () => {

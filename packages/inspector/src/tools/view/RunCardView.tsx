@@ -1,4 +1,10 @@
-import { useId, useRef, type FormEvent, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  type ComponentProps,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   BanIcon,
   CheckIcon,
@@ -251,13 +257,11 @@ export function RunCardView({
       {waiting ? (
         <WaitingForTurn />
       ) : (
-        last && (
-          <LastResult
-            run={last}
-            lastSuccess={lastSuccess}
-            onShowRun={onShowRun}
-          />
-        )
+        <LastResult
+          run={last}
+          lastSuccess={lastSuccess}
+          onShowRun={onShowRun}
+        />
       )}
     </form>
   );
@@ -393,12 +397,20 @@ const statusStyle = {
   failed: "bg-destructive/10 text-destructive",
 } as const;
 
+/** The last run's result, once there is one. */
+function LastResult({
+  run,
+  ...rest
+}: Omit<ComponentProps<typeof RunResult>, "run"> & { run: Run | undefined }) {
+  return run && <RunResult run={run} {...rest} />;
+}
+
 /**
  * The last run's status, its duration, how many Interactions it and the
  * runs nested under it performed, and its error.
  * Its result shows in Runs, which the link opens.
  */
-function LastResult({
+function RunResult({
   run,
   lastSuccess,
   onShowRun,
@@ -467,6 +479,7 @@ function WaitingForTurn() {
       role="status"
       aria-label="Last result"
       className={cn(
+        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs",
         statusStyle.running
       )}
