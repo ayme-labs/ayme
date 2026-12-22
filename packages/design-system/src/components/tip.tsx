@@ -14,7 +14,7 @@ import {
  * `description`, when given, is what assistive technology reads while it
  * shows, in place of the shorter label.
  */
-export function Tip({
+function Tip({
   label,
   description,
   off = false,
@@ -32,3 +32,5 @@ export function Tip({
     </Tooltip>
   );
 }
+
+export { Tip };

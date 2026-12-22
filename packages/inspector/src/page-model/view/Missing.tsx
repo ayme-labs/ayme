@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { Tip } from "../../shared/view";
+import { Tip } from "@ayme-dev/design-system/components/tip";
 
 /** What a row not on the page says: that, and why when Page Object Code threw. */
 export function notPresent(threw?: string) {
