@@ -128,9 +128,11 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
+    toolbar,
     fullBuild = false,
   }: {
     startRecording?: boolean;
+    toolbar?: { script: string; answer: () => Promise<unknown> };
     /** Attaches to Chromium's own build, as a person's browser is, not its
      * headless shell, which answers a dialog with Cancel as soon as the
      * recorder's connection closes. */
@@ -173,6 +175,7 @@ async function onStockPlaywright(
       ? stockBrowser({
           projectDir,
           cdpEndpoint: `http://127.0.0.1:${debugPort}`,
+          ...(toolbar ? { toolbar } : {}),
         })
       : stockBrowser({
           projectDir,
@@ -1472,23 +1475,29 @@ it.runIf(attaching)(
   }
 );
 
+/** A page that notes its presses and clicks, with itself in a frame. */
+const WITH_FRAME = `${NOTING}
+  <script>
+    if (location.search !== "?frame")
+      document.write('<iframe src="?frame"></iframe>');
+  </script>`;
+
+async function pageAndFrame(browser: Harness) {
+  await expect.poll(() => browser.page.frames().length).toBe(2);
+  const [page, frame] = browser.page.frames();
+  await frame!.locator("#third").waitFor();
+  return [page!, frame!] as const;
+}
+
 // The page and its frames share one mouse.
 it.runIf(attaching)(
   "passes on a click held in the page and one held in its frame one after the other when it lets go, so that each gets its click",
   { meta: { compatProjects: ["attach"] } },
   async () => {
-    const browser = await onStockPlaywright(`${NOTING}
-      <script>
-        if (location.search !== "?frame")
-          document.write('<iframe src="?frame"></iframe>');
-      </script>`);
-    const documents = () => [
-      browser.page.mainFrame(),
-      browser.page.frames()[1]!,
-    ];
-    await expect.poll(() => browser.page.frames().length).toBe(2);
+    const browser = await onStockPlaywright(WITH_FRAME);
+    const documents = await pageAndFrame(browser);
     await holding(browser);
-    for (const document of documents())
+    for (const document of documents)
       await browser.click(document.locator("#third"));
     await expect
       .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
@@ -1496,13 +1505,122 @@ it.runIf(attaching)(
 
     await browser.letGo();
 
-    for (const document of documents())
+    for (const document of documents)
       expect(
         (await document.evaluate<string[]>("window.events")).filter((event) =>
           event.startsWith("click")
         )
       ).toEqual(["click third"]);
-    for (const document of documents()) await clicksReach(browser, document);
+    for (const document of documents) await clicksReach(browser, document);
+  }
+);
+
+/** A page that says so on the console as it takes a click, and is then busy
+ * for a while: what comes meanwhile waits behind it. */
+const BUSY_ON_CLICK = `${NOTING}
+  <script>
+    window.busyFor = 400;
+    document.addEventListener("click", () => {
+      console.log("busy");
+      for (const end = Date.now() + window.busyFor; Date.now() < end; );
+    });
+  </script>`;
+
+// Nothing is left to pass on what a gate holds from then on, and a gate that
+// still waits for a held input would go on holding every click.
+it.runIf(attaching)(
+  "leaves a click the person gives while it lets go to the page, which takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK);
+    await holding(browser);
+    for (const id of ["#first", "#second", "#first", "#second"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(4);
+    const at = (await browser.page.locator("#third").boundingBox())!;
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    await browser.page.mouse.click(at.x + 5, at.y + 5);
+    await letGo;
+
+    const events = await browser.page.evaluate<string[]>("window.events");
+    expect(events.filter((event) => event.startsWith("click")).sort()).toEqual([
+      "click first",
+      "click first",
+      "click second",
+      "click second",
+      "click third",
+    ]);
+    await browser.page.evaluate("window.busyFor = 0");
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// The click on the frame gives it the focus, so a key held in the page before
+// it is passed on to the frame, whose gate holds it as a key of the person's.
+it.runIf(attaching)(
+  "lets go of a page and its frame that both take clicks again after a key held in the page and a click held in the frame",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(WITH_FRAME);
+    const [page, frame] = await pageAndFrame(browser);
+    await holding(browser);
+    const held = () =>
+      browser.told.filter(({ kind }) => kind === "inputHeld").length;
+    await browser.click(page.locator("#third"));
+    await expect.poll(held).toBe(1);
+    await browser.page.keyboard.press("Escape");
+    await expect.poll(held).toBe(2);
+    await browser.click(frame.locator("#third"));
+    await expect.poll(held).toBe(3);
+
+    await browser.letGo();
+
+    for (const document of [page, frame]) await clicksReach(browser, document);
+  }
+);
+
+// The document starts with the recorder's scripts, as the first ones were
+// taken out before the click was passed on.
+it.runIf(attaching)(
+  "takes its toolbar out of a page that a click passed on as it lets go loaded",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(
+      `${BUTTONS}<a id="next" href="?next">Next</a>`,
+      {
+        toolbar: {
+          script: `(() => {
+            const host = document.createElement("ayme-recorder-toolbar");
+            host.addEventListener("ayme-recorder-toolbar:remove", () => host.remove());
+            const place = () => document.documentElement?.append(host);
+            place();
+            if (!host.isConnected) new MutationObserver((_, seen) => {
+              seen.disconnect();
+              place();
+            }).observe(document, { childList: true });
+          })()`,
+          answer: async () => {},
+        },
+      }
+    );
+    const toolbar = browser.page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(1);
+    await holding(browser);
+    for (const id of ["#first", "#second", "#next"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(3);
+
+    await browser.letGo();
+
+    await browser.page.waitForURL("**/?next");
+    expect(await toolbar.count()).toBe(0);
   }
 );
 

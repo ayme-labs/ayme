@@ -94,9 +94,16 @@ export function boxesIn(
 }
 
 /** Switches the gate, the activity watch and the target watch off, for a
- * browser the adapter lets go of. */
+ * browser the adapter lets go of. The gate stops holding what follows also
+ * while an input it held waits: nothing would pass on what it held from now
+ * on, and it would go on holding for good. What waits is passed on all the
+ * same. */
 export function stopGateAndWatch(): void {
-  window.__aymeRecorderGate?.set(false);
+  const gate = window.__aymeRecorderGate;
+  if (gate) {
+    gate.set(false);
+    gate.letThrough(Infinity);
+  }
   window.__aymeRecorderActivity?.watch(false);
   window.__aymeRecorderTargetWatch?.stop();
 }
