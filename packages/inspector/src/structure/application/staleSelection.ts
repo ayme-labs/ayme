@@ -6,12 +6,11 @@ import type { Selection } from "../../navigation/domain";
  * Whether a selection is stale, so the app sends it back to the page.
  * - The page is never stale.
  * - A member, judged only once the page state has been read, is stale when
- *   the page model knows it and no lens shows it, or when the page model
- *   doesn't know it and its path no longer resolves on the page. A known
- *   one's view says whether it is on the page. A model's child an earlier
- *   Inspector stored without its model is known, but no lens shows it, and
- *   so is a page's child while its page is gone: a page's id is its class
- *   name, so its child's path is the model's child's.
+ *   the page model doesn't know it and its path no longer resolves on the
+ *   page. A known one stays, on the page or not, but for a model's child an
+ *   earlier Inspector stored without its model: no lens shows it. No lens
+ *   shows a page's child either while its page is gone, but that one stays,
+ *   since the page can come back.
  * - Anything else is stale when no lens can show it any more, e.g. a tool
  *   that is no longer live.
  */
@@ -23,6 +22,7 @@ export function isStaleSelection(
     pageStateRead,
     within,
     known,
+    ofPage,
   }: {
     /** Whether some lens shows a view of the selection. */
     hasView: boolean;
@@ -32,6 +32,8 @@ export function isStaleSelection(
     within: (path: string) => ReadonlySet<string>;
     /** Whether the page model knows a member, on the page or not. */
     known: (path: string) => boolean;
+    /** Whether a member path starts at a registered page, on the page or not. */
+    ofPage: (path: string) => boolean;
   }
 ) {
   if (selection.kind === "page") return false;
@@ -39,7 +41,7 @@ export function isStaleSelection(
     return (
       pageStateRead &&
       (known(selection.path)
-        ? !hasView
+        ? !hasView && !ofPage(selection.path)
         : !memberResolves(structure, within(selection.path)))
     );
   return !hasView;
