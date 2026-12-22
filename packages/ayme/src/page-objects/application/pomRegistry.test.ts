@@ -1,10 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  StructuralTree,
-  SyntheticAriaRefFactory,
-} from "@ayme-dev/core/structural-observation";
-import {
   nameElement,
   standInPageDriver,
 } from "../../../testing/pageDriver.testSupport";
@@ -290,15 +286,7 @@ describe("Page Object registry", () => {
     registerCompiled(FirstDialog, manifest());
     registerCompiled(SecondDialog, manifest());
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const read = async () =>
-      (
-        await registry.readPageObjectTree(async () => ({
-          tree: StructuralTree.fromAriaSnapshotYaml(
-            "",
-            new SyntheticAriaRefFactory()
-          ),
-        }))
-      ).threw;
+    const read = async () => (await registry.readPageObjectTree()).threw;
     expect(await read()).toEqual([]);
 
     register(FirstDialog);

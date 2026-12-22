@@ -98,6 +98,15 @@ export function configurePageStateIgnoreOf(
   reconfigure(page, { ignore });
 }
 
+/** Package-internal: the elements the session on `page` leaves out, as a Locator of them. */
+export function ignoredOn(page: Page): Locator | undefined {
+  const ignore = sourcesOf(page).ignore;
+  if (!ignore) return undefined;
+  return "locator" in ignore
+    ? ignore.locator
+    : page.locator(`css=${ignore.selector}`);
+}
+
 /** One page's Page State Session and the captures it makes. */
 export type PageStateStore = {
   readonly session: PageStateSession;

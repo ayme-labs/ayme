@@ -6,10 +6,11 @@
 // rely on state outside that function.
 import { captureAriaSnapshot } from "virtual:ayme-aria-snapshot";
 
-import { checkFilter } from "../../shared";
+import { checkFilter, EXCLUDED_SUBTREE_SELECTOR } from "../../shared";
 import type {
   Capture,
   FilterCheck,
+  FilterData,
   DocumentToken,
   ReachMeasurement,
 } from "../../shared";
@@ -21,8 +22,13 @@ import {
 } from "./actions";
 import { watchActivity } from "./activity";
 import { createElementKeys } from "./elementKeys";
-import { createRefWorld, type CaptureAsk, type ElementInputs } from "./capture";
-import { createMatches } from "./filter";
+import {
+  ancestry,
+  createRefWorld,
+  type CaptureAsk,
+  type ElementInputs,
+} from "./capture";
+import { createMatches, filterOf } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
 import { createReach } from "./reach";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
@@ -112,8 +118,16 @@ export type Slot = {
     elements: readonly Element[],
     request: ProbeRequest
   ): RootState;
-  /** The Structural Ref of each of the elements, named where it has none. */
-  mint(host: HostKey, elements: readonly Element[]): string[];
+  /**
+   * The Structural Ref of each of the elements, named where it has none.
+   * With `leaveOut`, of those an agent sees: none in an excluded subtree or
+   * under an element one of the filters keeps.
+   */
+  mint(
+    host: HostKey,
+    elements: readonly Element[],
+    asked?: { leaveOut?: readonly FilterData[] }
+  ): string[];
   /** Whether `ref`, now or before, names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
   /** `host`'s probe run `round` completed: its roots are the ones captures place now. */
@@ -274,8 +288,24 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       elements: readonly Element[],
       request: ProbeRequest
     ) => roots.probe(host, elements, request),
-    mint: (_host: HostKey, elements: readonly Element[]) =>
-      elements.map(refs.nameOf),
+    mint: (
+      host: HostKey,
+      elements: readonly Element[],
+      { leaveOut }: { leaveOut?: readonly FilterData[] } = {}
+    ) => {
+      if (!leaveOut) return elements.map(refs.nameOf);
+      const filters = leaveOut.map((data) => filterOf(data, matches.of(host)));
+      return elements
+        .filter(
+          (element) =>
+            !ancestry(element).some(
+              (ancestor) =>
+                ancestor.matches(EXCLUDED_SUBTREE_SELECTOR) ||
+                filters.some((left) => left(ancestor))
+            )
+        )
+        .map(refs.nameOf);
+    },
     names: (
       _host: HostKey,
       [element, ...others]: readonly Element[],

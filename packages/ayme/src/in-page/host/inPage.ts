@@ -42,6 +42,9 @@ export type {
   RootState,
 } from "../page/install";
 
+/** How long a read waits for an element that left between its two calls. */
+const SNAPSHOT_TIMEOUT_MS = 1_000;
+
 const gone: ReachMeasurement = { present: false, available: false };
 const reached: ReachMeasurement = { present: true, available: true };
 
@@ -120,6 +123,15 @@ export type InPage = {
    * not named yet named now.
    */
   mint(target: Locator): Promise<string[]>;
+  /**
+   * Each element `target` matches, by its Structural Ref, with Playwright's
+   * own aria snapshot of it: none for one in an excluded subtree or in an
+   * element `ignored` matches.
+   */
+  snapshots(
+    target: Locator,
+    ignored?: Locator
+  ): Promise<{ ref: string; yaml: string }[]>;
   /**
    * The ref each of `refs` names its element by now, in the order given: one
    * a probe or a reach gave before a capture marked the element gives way to
@@ -435,6 +447,23 @@ export function createInPageHost(version = packageVersion): InPageHost {
         return callOn<RootState>(root, "probe", request);
       },
       mint: (target) => callOn<string[]>(target, "mint"),
+      async snapshots(target, ignored) {
+        const inPageKey = "ignored";
+        if (ignored) await inPage.match(ignored, inPageKey);
+        const refs = await callOn<string[]>(target, "mint", {
+          leaveOut: ignored ? [{ matches: inPageKey }] : [],
+        });
+        return Promise.all(
+          refs.map(async (ref) => ({
+            ref,
+            // Empty for an element that left since: the read goes on without it.
+            yaml: await page
+              .locator(selectorForRef(ref))
+              .ariaSnapshot({ mode: "ai", timeout: SNAPSHOT_TIMEOUT_MS })
+              .catch(() => ""),
+          }))
+        );
+      },
       async currentRefs(refs) {
         if (refs.length === 0) return [];
         return call<(string | undefined)[]>("currentRefs", [refs]);

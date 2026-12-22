@@ -4,6 +4,7 @@
 import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
 import {
+  ignoredOn,
   pageStateOf,
   playwrightPageHost,
   providePageObjectProbeOf,
@@ -148,6 +149,7 @@ function playwrightTarget(
         providePageObjectProbe: (probe) =>
           providePageObjectProbeOf(page, probe),
       },
+      ignored: () => ignoredOn(page),
       pageObjectIds,
       projectDir,
     });

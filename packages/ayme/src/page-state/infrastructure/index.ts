@@ -1,6 +1,7 @@
 export { elementKeyOfLocator } from "./elementReach";
 export {
   configurePageStateIgnoreOf,
+  ignoredOn,
   pageStateOf,
   providePageObjectProbeOf,
 } from "./pageStates";

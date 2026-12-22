@@ -20,6 +20,11 @@ export type PageDriver = {
   /** The Structural Ref of each element `locator` resolves to now. */
   refs(locator: Locator): Promise<string[]>;
   /**
+   * Each element `locator` resolves to now that the page shows an agent, with
+   * Playwright's aria snapshot of it.
+   */
+  snapshots(locator: Locator): Promise<{ ref: string; yaml: string }[]>;
+  /**
    * The Structural Ref each of `refs` names its element by now, in the order
    * given: a ref a probe gave before a capture marked the element gives way
    * to the capture's. Undefined for one whose element left the page.

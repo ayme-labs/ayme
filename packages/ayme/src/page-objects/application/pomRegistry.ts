@@ -12,7 +12,6 @@ import {
   assertAvailable,
   unavailableError,
   type ActionResult,
-  type PageStateCapture,
   type ToolAvailability,
 } from "../../page-state/domain";
 import { assertReachable } from "../../page-state/application";
@@ -59,6 +58,7 @@ import {
   type PageObjectRoot,
 } from "./pageObjectIds";
 import { readPageObjectTree as readTree } from "./pageObjectTree";
+import { mintedRefs } from "../domain/elementForest";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
@@ -174,6 +174,7 @@ export function createPomRegistry(
   // The ids of this page's Page Objects, which outlive a registration: an id
   // is never given to another Page Object.
   const pageObjectIds = createPageObjectIds(driver, pageObjectIdSource);
+  const treeRefs = mintedRefs();
 
   /**
    * Package-internal: unregisters every Page Object, as a runtime session
@@ -444,21 +445,16 @@ export function createPomRegistry(
    * Package-internal: the Page Object Tree of the page now, after a probe
    * run that began after this call: each present Page Object, nested as
    * the models nest, with the Page Object id of each one with a root, and
-   * its element children read from the capture `capture` takes after it,
-   * which keeps the elements `keep` names as nodes of their own.
+   * its element children as they are now.
    */
-  async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>
-  ): Promise<PageObjectTreeRead> {
+  async function readPageObjectTree(): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
-    // Read before the capture, which may commit a newer observation, as the
-    // failures are.
     const clashes = sameNamedClashes();
     const read = await readTree(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture
+      treeRefs
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }

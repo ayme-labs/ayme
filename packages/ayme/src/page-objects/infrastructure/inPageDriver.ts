@@ -10,7 +10,10 @@ const locatorMethods = ["evaluateAll", "count", "nth", "last", "locator"];
  * `inPageOf` answers, whichever runtime drives it: the registry reads Page
  * Objects the same through Playwright Lite and through Playwright.
  */
-export function inPageDriver(inPageOf: () => InPage): PageDriver {
+export function inPageDriver(
+  inPageOf: () => InPage,
+  ignored: () => Locator | undefined = () => undefined
+): PageDriver {
   return {
     isLocator(value): value is Locator {
       return (
@@ -24,6 +27,7 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
     },
     probe: (root, label) => inPageOf().probe(root, label),
     refs: (locator) => inPageOf().mint(locator),
+    snapshots: (locator) => inPageOf().snapshots(locator, ignored()),
     currentRefs: (refs) => inPageOf().currentRefs(refs),
     elementKeys: (refs) => inPageOf().elementKeys(refs),
     keyedRefs: (keys) => inPageOf().keyedRefs(keys),

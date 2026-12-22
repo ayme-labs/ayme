@@ -282,7 +282,7 @@ export function createRefWorld(
 }
 
 /** `element` and its ancestors, across slots and shadow roots. */
-function ancestry(element: Element): Element[] {
+export function ancestry(element: Element): Element[] {
   const elements: Element[] = [];
   for (let ancestor: Element | null = element; ancestor;) {
     elements.push(ancestor);

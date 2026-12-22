@@ -1461,11 +1461,7 @@ export function inPageContract(lane: InPageLane) {
      * capture that holds no element: only the ids are read.
      */
     const idsOn = async (registry: ReturnType<typeof createPomRegistry>) =>
-      (
-        await registry.readPageObjectTree(async () => ({
-          tree: { hasNode: () => false, getNode: () => null } as never,
-        }))
-      ).objects.map(({ id }) => id);
+      (await registry.readPageObjectTree()).objects.map(({ id }) => id);
 
     it("keeps a root's id however often its name changes between two reads", async () => {
       const page = await lane.newPage();

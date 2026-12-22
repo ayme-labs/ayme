@@ -384,14 +384,9 @@ export function createAymeOn(
         readonly failures: readonly PageObjectCodeFailure[];
       }
     | undefined;
-  /**
-   * The Page Object Tree now, its element children read from one capture
-   * of the page that keeps each of them as a node.
-   */
+  /** The Page Object Tree now. */
   const readPageObjectTreeNow = async () => {
-    const read = await target
-      .registry()
-      .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+    const read = await target.registry().readPageObjectTree();
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   function stop() {
