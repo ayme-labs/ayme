@@ -131,6 +131,57 @@ it("marks only the tool whose page is open as the current one", async () => {
   ).toBeNull();
 });
 
+it("says under a tool's name why it can't run, or on how many items it can", async () => {
+  const archive: LiveTool = {
+    name: "ListItem.archive",
+    inputSchema: { type: "object", properties: {} },
+    group: "pageObject",
+    className: "ListItem",
+    available: true,
+  };
+  const refused = { available: false, reason: "Archived" };
+  const other = { available: false, reason: "Covered" };
+  renderTools({
+    tools: [
+      { ...addItem, ...refused },
+      { ...archive, items: [{}, {}] },
+      { ...archive, name: "ListItem.mark", ...refused, items: [refused, {}] },
+      { ...archive, name: "ListItem.move", items: [refused, other] },
+      {
+        ...archive,
+        name: "ListItem.remove",
+        destructive: true,
+        items: [refused, refused],
+      },
+    ],
+  });
+  const row = async (name: string) => {
+    const tool = navigator.tools.tool(name);
+    return [
+      await tool.textContent(),
+      await tool.getAttribute("aria-description"),
+    ];
+  };
+
+  await expect
+    .poll(() => row("ListPage.addItem"))
+    .toEqual(["ListPage.addItemArchived", "Can't run: Archived"]);
+  expect(await row("ListItem.archive")).toEqual(["ListItem.archive", null]);
+  // The items are the later news, as the card shows them.
+  expect(await row("ListItem.mark")).toEqual([
+    "ListItem.markCan run on 1 of 2 items",
+    "Can run on 1 of 2 items",
+  ]);
+  expect(await row("ListItem.move")).toEqual([
+    "ListItem.moveCan't run on any of 2 items, for 2 reasons",
+    "Can't run on any of 2 items, for 2 reasons",
+  ]);
+  expect(await row("ListItem.remove")).toEqual([
+    "ListItem.removeArchived",
+    "Destructive. Can't run on any of 2 items: Archived",
+  ]);
+});
+
 it("marks a destructive tool on its page only, with the destructive mark beside its name", async () => {
   const removeItem: LiveTool = {
     name: "ListItem.remove",

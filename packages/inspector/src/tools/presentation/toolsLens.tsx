@@ -1,13 +1,12 @@
 import { GlobeIcon, WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
 
-import { DestructiveMark, ModelLink, QualifiedName } from "../../shared/view";
+import { DestructiveMark, ModelLink } from "../../shared/view";
 import { WhatTheModelSees } from "../../shared/presentation";
 import {
   type Lens,
   type RenderRun,
   type Selection,
 } from "../../navigation/domain";
-import { NavItem } from "../../navigation/view";
 import {
   listedGroup,
   listTools,
@@ -15,6 +14,7 @@ import {
   type ListedGroup,
   type LiveTool,
 } from "../domain/toolGroups";
+import { ToolRow } from "../view/ToolRow";
 
 /** Each group's icon, once on its title rather than on every row. */
 const groupIcons: Record<ListedGroup, LucideIcon> = {
@@ -66,23 +66,13 @@ export function toolsLens({
               <ul aria-label={label}>
                 {tools.map((tool) => (
                   <li key={tool.name} className="relative">
-                    <NavItem
-                      // Named by the name whole: its two parts would read apart.
-                      aria-label={tool.name}
-                      // Shown on its page only; assistive technology hears it in the list too.
-                      aria-description={
-                        tool.destructive ? "Destructive" : undefined
-                      }
+                    <ToolRow
+                      tool={tool}
                       selected={tool.name === selectedTool}
                       onClick={() =>
                         onSelect({ kind: "tool", name: tool.name })
                       }
-                    >
-                      <QualifiedName
-                        name={tool.name}
-                        className="font-mono text-xs"
-                      />
-                    </NavItem>
+                    />
                   </li>
                 ))}
               </ul>

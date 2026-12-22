@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState, type FormEvent } from "react";
 import type { ToolArguments } from "../../runs/domain";
 import { needsInput } from "../application/needsInput";
 import { runCardLook } from "../domain/press";
+import { filterItems } from "../domain/itemFilter";
 import { sameItem } from "../domain/sameItem";
 import {
   argumentsFromJson,
@@ -72,6 +73,7 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const { pick, setPick, target, onViewItem, goneItem } = usePick(
     item,
     items,
@@ -136,6 +138,11 @@ export function useRunCard({
     picking,
     target,
     goneItem,
+    itemFilter: {
+      query,
+      setQuery,
+      filtered: filterItems(items, query, target),
+    },
     look,
     last,
     lastSuccess,

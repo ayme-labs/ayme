@@ -43,7 +43,11 @@ export class ToolsLens extends LensPart {
       const name = await list.getAttribute("aria-label");
       const label = groupLabels.find((candidate) => candidate === name);
       if (!label) continue;
-      const names = await list.getByRole("button").allTextContents();
+      const names = await list
+        .getByRole("button")
+        .evaluateAll((tools) =>
+          tools.map((tool) => tool.getAttribute("aria-label")!)
+        );
       if (names.length > 0) listed[label] = names;
     }
     return listed;

@@ -35,6 +35,8 @@ import {
   type Run,
 } from "../../runs/domain";
 import type { Field, FieldGroup } from "../domain/fields";
+import { whyNot } from "../domain/availability";
+import type { FilteredItems } from "../domain/itemFilter";
 import type { RunCardLook } from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
 import { ItemPicker } from "./ItemPicker";
@@ -56,6 +58,7 @@ export function RunCardView({
   picking,
   target,
   goneItem,
+  itemFilter,
   look,
   last,
   lastSuccess,
@@ -92,6 +95,12 @@ export function RunCardView({
   target: CollectionItem | undefined;
   /** The item it ran on, once that one left the page while others are there. */
   goneItem: CollectionItem | undefined;
+  /** The filter over the items to pick from. */
+  itemFilter: {
+    query: string;
+    setQuery: (query: string) => void;
+    filtered: FilteredItems;
+  };
   /** What pressing Run does, whether Run is off, and whether the form shows. */
   look: RunCardLook;
   /** Its last run, and its last successful one. */
@@ -115,7 +124,10 @@ export function RunCardView({
       className="font-mono text-xs font-semibold"
     />
   );
-  const reasonLine = <WhyUnavailable tool={tool} />;
+  // The picker says why its items can't run, while it lists any.
+  const reasonLine = (
+    <WhyUnavailable tool={tool} items={items} picking={picking && showBody} />
+  );
 
   return (
     <form
@@ -192,6 +204,7 @@ export function RunCardView({
           {picking && (
             <ItemPicker
               items={items}
+              {...itemFilter}
               target={target}
               goneItem={goneItem}
               onPick={pickItem}
@@ -459,9 +472,19 @@ function RunButton({ look }: { look: RunCardLook }) {
   );
 }
 
-/** Why the session would refuse a call, or that nobody said why. */
-function WhyUnavailable({ tool }: { tool: RunnableTool }) {
+/** Why the session would refuse a call, unless the picker already says it. */
+function WhyUnavailable({
+  tool,
+  items,
+  picking,
+}: {
+  tool: RunnableTool;
+  items: readonly CollectionItem[];
+  /** Whether the picker shows. */
+  picking: boolean;
+}) {
   if (!tool.present || tool.available) return null;
+  if (picking && items.length) return null;
   return (
     <p
       role="note"
@@ -469,7 +492,7 @@ function WhyUnavailable({ tool }: { tool: RunnableTool }) {
       className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground"
     >
       <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
-      <span className="wrap-anywhere">{tool.reason || "No reason given."}</span>
+      <span className="wrap-anywhere">{whyNot(tool)}</span>
     </p>
   );
 }
