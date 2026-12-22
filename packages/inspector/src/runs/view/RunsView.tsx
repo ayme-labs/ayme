@@ -1,5 +1,9 @@
 import { useId, type ReactNode, type RefObject } from "react";
-import type { BuiltInCaller, Caller } from "@ayme-dev/ayme/inspector";
+import {
+  isCollectionElement,
+  type BuiltInCaller,
+  type Caller,
+} from "@ayme-dev/ayme/inspector";
 import {
   AppWindowIcon,
   BotIcon,
@@ -823,7 +827,7 @@ function highlightOf(
 ): HighlightTarget | undefined {
   const candidate = !member
     ? undefined
-    : !/\[\d+\]/.test(member)
+    : !isCollectionElement(member)
       ? { path: member }
       : elementKey === undefined
         ? undefined

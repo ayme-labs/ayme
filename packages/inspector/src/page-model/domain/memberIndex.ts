@@ -1,3 +1,5 @@
+import { itemPath, pathBelow } from "@ayme-dev/ayme/inspector";
+
 import type { ObjectMember, PageModel, PageObjectNode } from "./pageModel";
 
 /**
@@ -180,15 +182,7 @@ export function indexMembers(
  * "items[0].tags[1]".
  */
 export function pathBelowPage(node: PageObjectNode, index: MemberIndex) {
-  return index
-    .ancestors(node)
-    .filter(({ kind }) => kind !== "page")
-    .reverse()
-    .reduce(
-      (path, { kind, name }) =>
-        kind === "item" || !path ? `${path}${name}` : `${path}.${name}`,
-      ""
-    );
+  return pathBelow(index.ancestors(node).at(-1)!.path, node.path);
 }
 
 /** A node's path and its members' and descendants' paths. */
@@ -206,9 +200,8 @@ function* subtreePaths(node: PageObjectNode): Generator<string> {
  * e.g. "RunsTable.rows[1]"; none for any other member.
  */
 function elementPaths(member: ObjectMember): string[] {
-  return Array.from(
-    { length: member.elementCount ?? 0 },
-    (_, index) => `${member.path}[${index}]`
+  return Array.from({ length: member.elementCount ?? 0 }, (_, index) =>
+    itemPath(member.path, index)
   );
 }
 

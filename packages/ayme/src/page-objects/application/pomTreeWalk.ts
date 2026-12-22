@@ -12,7 +12,13 @@ import {
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
 } from "../domain/pageObjectCodeFailure";
-import { RuntimeStateError } from "../../shared";
+import {
+  itemPath,
+  joinPath,
+  rootObservationPath,
+  rootTargetPath,
+  RuntimeStateError,
+} from "../../shared";
 import { noteMemberRead, noteRegisteredPageObject } from "../../runs/domain";
 import {
   absentPomRoot,
@@ -28,7 +34,6 @@ import {
 import type { PageDriver } from "./pageDriver";
 import {
   componentsOf,
-  rootTargetPath,
   type PageObjectObservation,
   type PomTargetSource,
   type RegisteredPomTarget,
@@ -60,7 +65,7 @@ export async function resolveTargets(
       if (root && isRootRef(refs, await refsOf(root))) return [];
       if (collection)
         return refs.map((ref, index) => ({
-          path: `${path}[${index}]`,
+          path: itemPath(path, index),
           ref,
           locator: locator.nth(index).toString(),
         }));
@@ -165,7 +170,7 @@ async function observeInstance(
     predicates: new Map(),
   };
   const label = instanceLabel(place.className, walk.label, place.path);
-  const at = place.path ? `${walk.label}.${place.path}` : walk.label;
+  const at = joinPath(walk.label, place.path);
   const presence = await askPresent(instance, label, walk.projectDir);
   if (presence.failure || presence.value === false) {
     observed.threw = presence.failure;
@@ -192,7 +197,7 @@ async function observeInstance(
     }
     if (!page) {
       walk.memberObservations.push({
-        memberName: `${place.path}.root`,
+        memberName: rootObservationPath(place.path),
         kind: "component-root",
         count: root.count,
       });
@@ -226,7 +231,7 @@ function rootObservation(
   diagnostic = true
 ): PomMemberObservation {
   return {
-    memberName: path ? `${path}.root` : "root",
+    memberName: rootObservationPath(path),
     kind: "component-root",
     count: 0,
     error,
@@ -371,7 +376,7 @@ async function walkComponentMember(
       count: values.length,
     });
   for (const [index, component] of values.entries()) {
-    const path = member.collection ? `${memberPath}[${index}]` : memberPath;
+    const path = member.collection ? itemPath(memberPath, index) : memberPath;
     if (!isRecord(component)) {
       walk.memberObservations.push(
         rootObservation(
@@ -403,7 +408,7 @@ function failedObservation(
     diagnostic,
     memberName:
       member.kind === "component" && !member.collection
-        ? `${memberPath}.root`
+        ? rootObservationPath(memberPath)
         : memberPath,
     kind:
       member.kind === "locator"
@@ -457,10 +462,6 @@ async function observeRoot(
     ...(inTheWay !== undefined ? { inTheWay } : {}),
   };
   return { root, count, locator };
-}
-
-function joinPath(prefix: string, name: string) {
-  return prefix ? `${prefix}.${name}` : name;
 }
 
 function asComponents(value: unknown): unknown[] {

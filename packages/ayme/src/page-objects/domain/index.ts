@@ -33,6 +33,5 @@ export type {
   PageObjectTreeNode,
   PageObjectTreeRead,
 } from "./pageObjectTreeText";
-export { rootTargetPath } from "./pomTree";
 export type { RegisteredPomTarget } from "./pomTree";
 export { rootlessClassRefusals } from "./pomClasses";
