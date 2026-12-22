@@ -416,21 +416,9 @@ function rejectUnsupportedMemberDeclarations(
   declaration: TypeScript.ClassDeclaration
 ) {
   for (const member of declaration.members) {
-    const publicAction =
-      hasMemberMarker(member, ["action"]) && !nonPublicVisibility(member);
-    if (publicAction && !ts.isIdentifier(member.name!))
-      throw pomCompileErrorAt(
-        member,
-        `Page Object Action ${declaration.name?.text}.${markedMemberName(member)} is not named by an identifier; only a method with an identifier name can be a Page Object Action.`
-      );
-    if (!hasMemberMarker(member, ["child", "collection"])) {
-      if (publicAction && isOverloaded(checker, member))
-        throw pomCompileErrorAt(
-          member,
-          `Page Object Action ${declaration.name?.text}.${markedMemberName(member)} is overloaded; only a method without overloads can be a Page Object Action.`
-        );
-      continue;
-    }
+    if (hasMemberMarker(member, ["action"]) && !nonPublicVisibility(member))
+      rejectUnsupportedAction(checker, declaration, member);
+    if (!hasMemberMarker(member, ["child", "collection"])) continue;
     const visibility = nonPublicVisibility(member);
     const owner = `Page Object Child ${declaration.name?.text}.${markedMemberName(member)}`;
     if (visibility)
@@ -451,6 +439,29 @@ function rejectUnsupportedMemberDeclarations(
   }
   for (const base of baseClassDeclarations(checker, declaration))
     rejectUnsupportedMemberDeclarations(checker, base);
+}
+
+/** Fails the build for a public action declaration that can be no tool. */
+function rejectUnsupportedAction(
+  checker: TypeScript.TypeChecker,
+  declaration: TypeScript.ClassDeclaration,
+  member: TypeScript.ClassElement
+) {
+  const owner = `Page Object Action ${declaration.name?.text}.${markedMemberName(member)}`;
+  if (!ts.isIdentifier(member.name!))
+    throw pomCompileErrorAt(
+      member,
+      `${owner} is not named by an identifier; only a method with an identifier name can be a Page Object Action.`
+    );
+  // One that is marked as a child too fails for that, overloaded or not.
+  if (
+    !hasMemberMarker(member, ["child", "collection"]) &&
+    isOverloaded(checker, member)
+  )
+    throw pomCompileErrorAt(
+      member,
+      `${owner} is overloaded; only a method without overloads can be a Page Object Action.`
+    );
 }
 
 /** Whether a member is marked with one of `@ayme.<marker>`. */
