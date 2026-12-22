@@ -105,6 +105,12 @@ export function ArgumentsFormView({
 const holdsDefault = (field: Field, value: JsonValue | undefined) =>
   value !== undefined && value === field.default;
 
+/** What a field's label adds to its type: "optional", "default", both or nothing. */
+const noteOf = (field: Field, value: JsonValue | undefined) =>
+  [field.optional && "optional", holdsDefault(field, value) && "default"]
+    .filter(Boolean)
+    .join(" · ");
+
 /**
  * What an empty optional field says of the default its schema states: it is
  * left out, so the tool uses that.
@@ -118,18 +124,15 @@ function FieldLabel({
   field,
   htmlFor,
   noteId,
-  atDefault = false,
+  note = noteOf(field, undefined),
 }: {
   field: Field;
   htmlFor?: string;
   /** The id of its note, by which its control is described. */
   noteId?: string;
-  atDefault?: boolean;
+  note?: string;
 }) {
   const Tag = htmlFor ? "label" : "span";
-  const note = [field.optional && "optional", atDefault && "default"].filter(
-    Boolean
-  );
   return (
     <Tag
       htmlFor={htmlFor}
@@ -142,16 +145,16 @@ function FieldLabel({
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere",
             // A list of many choices: its first row's dropdown shows them all.
-            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            // Stryker disable next-line all: Tailwind classes are styling, which no test reads.
             field.kind === "list" && "line-clamp-2"
           )}
         >
           {field.typeLabel}
         </span>
       )}
-      {note.length > 0 && (
+      {note && (
         <span id={noteId} className="text-xs font-medium text-muted-foreground">
-          {note.join(" · ")}
+          {note}
         </span>
       )}
     </Tag>
@@ -183,47 +186,16 @@ function FieldRow({
     [onValidity, name]
   );
 
-  if (field.kind === "boolean") {
-    // A box looks the same unticked and left out, so its note tells them apart.
-    const note =
-      value === undefined
-        ? leftOutNote(field)
-        : holdsDefault(field, value) && "default";
+  if (field.kind === "boolean")
     return (
-      <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
-        <input
-          type="checkbox"
-          aria-label={name}
-          aria-describedby={note ? noteId : undefined}
-          checked={value === true}
-          onChange={(event) =>
-            set(
-              event.target.checked ||
-                !field.optional ||
-                field.default !== undefined
-                ? event.target.checked
-                : undefined
-            )
-          }
-        />
-        {/* The name and its type wrap beside the box. */}
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 wrap-anywhere">{field.name}</span>
-          <span className="font-mono text-xs font-medium text-muted-foreground">
-            boolean
-          </span>
-          {note && (
-            <span
-              id={noteId}
-              className="text-xs font-medium text-muted-foreground"
-            >
-              {note}
-            </span>
-          )}
-        </span>
-      </label>
+      <BooleanRow
+        field={field}
+        name={name}
+        noteId={noteId}
+        value={value}
+        onChange={set}
+      />
     );
-  }
 
   if (field.kind === "map") {
     const { map: MapControl } = controls;
@@ -346,25 +318,70 @@ function FieldRow({
     );
   }
 
-  const atDefault = holdsDefault(field, value);
+  const note = noteOf(field, value);
   return (
     <div className="flex flex-col gap-1">
-      <FieldLabel
-        field={field}
-        htmlFor={id}
-        noteId={noteId}
-        atDefault={atDefault}
-      />
+      <FieldLabel field={field} htmlFor={id} noteId={noteId} note={note} />
       <ScalarControl
         field={field}
         id={id}
-        describedBy={field.optional || atDefault ? noteId : undefined}
+        describedBy={note ? noteId : undefined}
         name={name}
         value={value}
         onChange={set}
         controls={controls}
       />
     </div>
+  );
+}
+
+/** A checkbox with its name and type beside it. */
+function BooleanRow({
+  field,
+  name,
+  noteId,
+  value,
+  onChange,
+}: {
+  field: Field;
+  name: string;
+  noteId: string;
+  value: JsonValue | undefined;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  // A box looks the same unticked and left out, so its note tells them apart.
+  const note =
+    value === undefined
+      ? leftOutNote(field)
+      : holdsDefault(field, value) && "default";
+  // Left out, the tool would take an unticked box as its default.
+  const unticked =
+    field.optional && field.default === undefined ? undefined : false;
+  return (
+    <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
+      <input
+        type="checkbox"
+        aria-label={name}
+        aria-describedby={note ? noteId : undefined}
+        checked={value === true}
+        onChange={(event) => onChange(event.target.checked || unticked)}
+      />
+      {/* The name and its type wrap beside the box. */}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="min-w-0 wrap-anywhere">{field.name}</span>
+        <span className="font-mono text-xs font-medium text-muted-foreground">
+          boolean
+        </span>
+        {note && (
+          <span
+            id={noteId}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {note}
+          </span>
+        )}
+      </span>
+    </label>
   );
 }
 

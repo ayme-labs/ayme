@@ -556,7 +556,7 @@ describe("choices and defaults", () => {
       const id = control.getAttribute("aria-describedby");
       // The card's root is a shadow root, which keeps its ids to itself.
       const root = control.getRootNode() as ShadowRoot;
-      return id === null ? undefined : root.getElementById(id)?.textContent;
+      return id && (root.getElementById(id)?.textContent ?? "nothing");
     });
 
   it("leaves a dropdown's options out of its label, and says when nothing is chosen", async () => {
@@ -607,7 +607,7 @@ describe("choices and defaults", () => {
     expect(await card.field("count").getAttribute("placeholder")).toBe(
       "Default: 2"
     );
-    expect(await description(card.field("sliced"))).toBeUndefined();
+    expect(await description(card.field("sliced"))).toBeNull();
 
     await card.runButton.click();
     // An emptied field is left out; an unticked box is not, since the tool would take it as ticked.
@@ -646,6 +646,55 @@ describe("choices and defaults", () => {
     await expect.poll(() => card.field("note").inputValue()).toBe("none");
     expect(await card.field("note").getAttribute("placeholder")).toBeNull();
     expect(await description(card.field("note"))).toBe("default");
+  });
+
+  it("asks a required choice for one of its options, and has no note without a default", async () => {
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: {
+          type: "object",
+          properties: {
+            size: { type: "string", enum: ["Small", "Large"] },
+            count: { type: "integer" },
+            agreed: { type: "boolean" },
+            gift: { type: "boolean" },
+            tags: { type: "array", items: { type: "string" } },
+          },
+          required: ["size", "agreed"],
+        },
+      },
+      head: false,
+    });
+
+    await expect
+      .poll(() => optionsOf(card.field("size")))
+      .toEqual(["Small", "Large"]);
+    expect(await description(card.field("size"))).toBeNull();
+    expect(await description(card.field("gift"))).toBeNull();
+    expect(await card.field("count").getAttribute("placeholder")).toBeNull();
+
+    for (const box of ["agreed", "gift"]) {
+      await card.field(box).check();
+      await card.field(box).uncheck();
+    }
+    await card.root
+      .getByRole("button", { name: "Add to tags", exact: true })
+      .click();
+    expect(await card.root.textContent()).toContain("tagsstring[]optional");
+    await card.runButton.click();
+    // Without a default, an unticked optional box is left out.
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      size: "Small",
+      agreed: false,
+      tags: [""],
+    });
+
+    await card.fillJson("{}");
+    await card.formSwitch.click();
+    await expect
+      .poll(() => optionsOf(card.field("size")))
+      .toEqual(["Not set", "Small", "Large"]);
   });
 
   it("shows what the JSON editor left out or got wrong as it will be sent", async () => {
@@ -702,13 +751,13 @@ describe("choices and defaults", () => {
 
     await expect
       .poll(() => card.root.textContent())
-      .toContain("extras(Ham | Corn)[]optional");
+      .toContain("extras(Ham | Corn)[]optional+ Add");
     await card.root
       .getByRole("button", { name: "Add to extras", exact: true })
       .click();
 
     await expect.poll(() => chosen(card.field("extras 1"))).toBe("Corn");
-    expect(await card.root.textContent()).not.toContain("Ham | Corn");
+    expect(await card.root.textContent()).toContain("extrasoptionalHam");
   });
 });
 

@@ -170,6 +170,21 @@ describe("schema to fields", () => {
     expect(initialValues(fieldsOf(addItem))).toEqual({ priority: "low" });
   });
 
+  it("starts a required box unticked and a required list empty", () => {
+    expect(
+      initialValues(
+        fieldsOf({
+          type: "object",
+          properties: {
+            sliced: { type: "boolean" },
+            tags: { type: "array", items: { type: "string" } },
+          },
+          required: ["sliced", "tags"],
+        })
+      )
+    ).toEqual({ sliced: false, tags: [] });
+  });
+
   it("labels a list of choices with its options, which no dropdown shows yet", () => {
     const [toppings] = fieldsOf({
       type: "object",

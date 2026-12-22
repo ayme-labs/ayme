@@ -141,14 +141,16 @@ function fieldOf(
   typeOf: SchemaText["type"] | undefined
 ): Field {
   const base = { name, optional };
-  if (schema.enum?.length)
+  if (schema.enum?.length) {
+    const options: readonly (JsonPrimitive | undefined)[] = schema.enum;
     return {
       ...base,
       kind: "choice",
       options: schema.enum,
       typeLabel: "",
-      ...statedDefault(schema, (value) => schema.enum!.includes(value)),
+      ...statedDefault(schema, (value) => options.includes(value)),
     };
+  }
   switch (schema.type) {
     case "string":
       return {
@@ -185,10 +187,7 @@ function fieldOf(
           ...base,
           kind: "list",
           item,
-          typeLabel:
-            item.kind === "choice"
-              ? `(${item.options.map(String).join(" | ")})[]`
-              : `${item.typeLabel}[]`,
+          typeLabel: listLabel(item),
         };
       break;
     }
@@ -222,12 +221,19 @@ function fieldOf(
   };
 }
 
+/** A list's type, e.g. "string[]", or "(low | high)[]" for a list of choices. */
+function listLabel(item: Field) {
+  return item.kind === "choice"
+    ? `(${item.options.map(String).join(" | ")})[]`
+    : `${item.typeLabel}[]`;
+}
+
 /** The default a schema states, when the field's control can show it. */
 function statedDefault(
   { default: stated }: Schema,
-  shows: (value: JsonPrimitive) => boolean
+  shows: (value: JsonPrimitive | undefined) => boolean
 ): Pick<Field, "default"> {
-  return stated !== undefined && shows(stated) ? { default: stated } : {};
+  return shows(stated) ? { default: stated } : {};
 }
 
 /**
