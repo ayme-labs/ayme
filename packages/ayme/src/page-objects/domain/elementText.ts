@@ -194,13 +194,12 @@ function changedLine(
   };
 }
 
-/** Whether nothing in the subtree of `node` came, went or changed but
- * where the focus is. */
+/** Whether nothing in the subtree of `node` came, and what stayed changed
+ * no more than where the focus is. */
 function focusOnly(node: StructuralNode): boolean {
   return (
     // Stryker disable next-line OptionalChaining: every node of a Change Tree has a status
     node.status?.kind !== "added" &&
-    node.status?.kind !== "removed" &&
     selfChangesOf(node).every(({ property }) => property === "active") &&
     node.children.every(
       (child) => typeof child === "string" || focusOnly(child)
@@ -291,8 +290,9 @@ export type ChildElement = {
 export type ElementChanges = {
   readonly head: string | undefined;
   readonly lines: readonly string[];
-  /** Whether `head` and `lines` say no more than where the focus is, which
-   * a click moves whatever else it does. */
+  /** Whether nothing came, and what stayed changed no more than where the
+   * focus is, which a click moves whatever else it does. What only went is
+   * not looked for: the child's text lacks its lines then. */
   readonly focusOnly?: boolean;
 };
 
@@ -358,10 +358,7 @@ export function elementChanges(
   return {
     head,
     lines: [...left, ...changes],
-    focusOnly:
-      left.length === 0 &&
-      pairs.length === after.length &&
-      pairs.every(focusOnly),
+    focusOnly: pairs.length === after.length && pairs.every(focusOnly),
   };
 }
 

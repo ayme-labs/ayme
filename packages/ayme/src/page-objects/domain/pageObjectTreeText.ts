@@ -269,9 +269,11 @@ function removedChild(child: PageObjectTreeChild): string {
 /**
  * Whether two reads of a child list the same lines in another order, the
  * focus aside. Read from each element in full, since the tree cuts a long
- * child.
+ * child. Several elements of a child that is no collection are its Locator's
+ * mistake, so their order says nothing.
  */
 function sameLinesReordered(before: ElementsChild, after: ElementsChild) {
+  if (!after.collection && after.elements.length > 1) return false;
   const [old, now] = [before, after].map(({ elements }) =>
     elements.flatMap(({ text }) => text.replaceAll(" [active]", "").split("\n"))
   ) as [string[], string[]];
@@ -354,13 +356,7 @@ class TreeChanges {
       one
     );
     const unchanged = head === undefined && lines.length === 0;
-    // Several elements of a child that is no collection are its Locator's
-    // mistake, so their order says nothing.
-    if (
-      (unchanged || focusOnly) &&
-      (one || after.collection) &&
-      sameLinesReordered(before, after)
-    )
+    if ((unchanged || focusOnly) && sameLinesReordered(before, after))
       return reorderedLines(after);
     if (unchanged) {
       // A child that came to hold nothing, or something again.

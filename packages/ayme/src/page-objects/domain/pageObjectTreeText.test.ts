@@ -579,6 +579,63 @@ describe("renderPageObjectTreeChanges", () => {
       ).toBe(["ShoppingList", "  list:", "    + - listitem: Eggs"].join("\n"));
     });
 
+    // Core pairs an element the page made anew by its content, which two
+    // that read alike do not tell apart.
+    it("lists items that read alike as gone and new when the page made them anew, in a collection too", () => {
+      const [old, now] = [
+        [milk!, bread!, ["e4", "Milk"]],
+        [
+          ["e5", "Bread"],
+          ["e6", "Milk"],
+          ["e7", "Milk"],
+        ],
+      ] satisfies [string, string][][];
+      const lines = [
+        "    - listitem: Milk (removed)",
+        "    - listitem: Milk (removed)",
+        "    + - listitem: Milk",
+        "    + - listitem: Milk",
+      ];
+      const sorted = (changes: string | undefined) =>
+        changes!.split("\n").sort();
+      expect(
+        sorted(renderPageObjectTreeChanges(list(...old!), list(...now!)))
+      ).toEqual(["ShoppingList", "  list:", ...lines].sort());
+      expect(
+        sorted(
+          renderPageObjectTreeChanges(shoppingList(old!), shoppingList(now!))
+        )
+      ).toEqual(["ShoppingList", "  items:", ...lines].sort());
+    });
+
+    it("lists what changed in elements of a collection, though others did not change and the same lines then stand in another order", () => {
+      const rows = (...checked: string[]) =>
+        treeRead(
+          ["e1", "e2", "e3"]
+            .flatMap((ref) => [
+              `- row "${ref}" [ref=${ref}]:`,
+              `  - checkbox${checked.includes(ref) ? " [checked]" : ""} [ref=${ref}1]`,
+            ])
+            .join("\n"),
+          (elements) => [
+            {
+              className: "Table",
+              children: [elements("rows", ["e1", "e2", "e3"])],
+            },
+          ]
+        );
+      expect(renderPageObjectTreeChanges(rows("e1"), rows("e2"))).toBe(
+        [
+          "Table",
+          "  rows:",
+          `    - row "e1":`,
+          "      - checkbox [checked] → checkbox",
+          `    - row "e2":`,
+          "      - checkbox → checkbox [checked]",
+        ].join("\n")
+      );
+    });
+
     // A click on a sort button in the element moves the focus to it.
     describe("when its table is sorted by a button in it", () => {
       const table = (
