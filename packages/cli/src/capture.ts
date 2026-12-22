@@ -223,22 +223,24 @@ export function sessionPageObjects(
       if (none) return null;
       const answer = await ask({ pageObjectRead: { tab: url } });
       if (!answer.ok) {
+        if (/too many Page Objects/.test(answer.text)) return "tooMany";
         // A Tab that could not be read may be readable next time.
         none = / is open in /.test(answer.text);
         return null;
       }
-      const { address, id, tab, tree, actions } = answer.data as {
+      const { address, id, tab, tree, actions, phases } = answer.data as {
         address: string;
         id: string;
         tab: string;
         tree: string;
         actions: Record<string, readonly string[]>;
+        phases?: Record<string, number>;
       };
       if (!sameBrowser(address, cdp)) {
         none = true;
         return null;
       }
-      return { id, tab, tree, actions };
+      return { id, tab, tree, actions, ...(phases ? { phases } : {}) };
     },
     async changes(tab, before, after) {
       const answer = await ask({ pageObjectChanges: { tab, before, after } });
@@ -383,5 +385,9 @@ export async function capture(target: CaptureTarget): Promise<number> {
   const browser = browserOf(target, process.env);
   const recorder = await start(browser);
   if (!recorder) return 1;
-  return runUntilEnd(recorder, browser, process);
+  const code = await runUntilEnd(recorder, browser, process);
+  // SPIKE (recorder Page Objects): a read the Session has not answered yet
+  // holds a socket open, and the command would wait for it after the save.
+  if ("attach" in browser) process.stdout.write("", () => process.exit(code));
+  return code;
 }

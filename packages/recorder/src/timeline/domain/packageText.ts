@@ -43,7 +43,9 @@ export type PackageHeader = {
   /** SPIKE (recorder Page Objects): a Session read the project's Page
    * Objects beside this recording. Absent when none did: the package is
    * then the same as without them. */
-  readonly pageObjects?: true;
+  readonly pageObjects?: "read" | "tooSlow" | "readUntilTooSlow";
+  /** SPIKE: the Page Object Actions of each class the package names. */
+  readonly pageObjectActions?: Readonly<Record<string, readonly string[]>>;
 };
 
 /**
@@ -293,6 +295,14 @@ const keptLines = (
   ];
 };
 
+// SPIKE (recorder Page Objects): what the package says of the reads.
+const PAGE_OBJECTS = {
+  read: "read",
+  tooSlow: "not read: the page is too large to read them beside a recording",
+  readUntilTooSlow:
+    "read until the page was too large to read them beside a recording",
+} as const;
+
 /** The package's text, for a recording with a Visit at least. Its `url` is
  * the first Visit's. */
 export function renderPackage(
@@ -317,8 +327,19 @@ export function renderPackage(
         : {}),
       // SPIKE (recorder Page Objects): a step that lists no
       // pageObjectChanges changed none.
-      ...(header.pageObjects ? { pageObjects: "read" } : {}),
+      ...(header.pageObjects
+        ? { pageObjects: PAGE_OBJECTS[header.pageObjects] }
+        : {}),
     }),
+    // SPIKE: what each class named below can already do, to reuse.
+    ...(header.pageObjectActions
+      ? [
+          "pageObjectActions:",
+          ...Object.entries(header.pageObjectActions).map(
+            ([className, actions]) => `  ${className}: [${actions.join(", ")}]`
+          ),
+        ]
+      : []),
     ...list(
       "visits",
       visits.map((visit) => [

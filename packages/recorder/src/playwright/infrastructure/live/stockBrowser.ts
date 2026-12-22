@@ -189,16 +189,26 @@ type Attach = {
 export type PageObjectsTap = {
   readonly reading: (snapshot: SnapshotId, page: PageId, url: string) => void;
   readonly overtake: () => void;
+  /** The adapter's own read found a page too large to ask about. */
+  readonly tooLarge: () => void;
 };
+
+// A page whose own read has more lines than this is not asked about: a
+// Session's read of its Page Objects takes minutes and cannot be stopped,
+// and while it runs the page answers the gate late, so clicks are held
+// longer (0.8 s for 0.6 s on the spike's 5000-row page).
+const LARGE_PAGE_LINES = 1_500;
+
+const linesOf = (tree: string) => tree.split("\n").length;
 
 /** What reaches a page, or moves it, as the adapter tells or is asked it:
  * a read of the Page Objects under way then may show either side of it. */
+// Not a report of an Interaction: it comes after the page settled, when the
+// read of the page after it is already under way, and would drop that read.
 const OVERTAKES: ReadonlySet<string> = new Set([
   "inputHeld",
   "inputPassedOn",
   "inputGone",
-  "interactionReported",
-  "interactionRevised",
   "pageNavigated",
   "dialogOpened",
 ]);
@@ -1197,6 +1207,9 @@ async function openPage(
     }
   }
 
+  /** SPIKE (recorder Page Objects): each page's size at its last read. */
+  const pageLines = new Map<PageId, number>();
+
   async function takeSnapshot(request: Asked<"takeSnapshot">) {
     const open = pages.get(request.page);
     if (!open) return;
@@ -1206,9 +1219,19 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const trace = marked;
-    // SPIKE (recorder Page Objects): read beside this read, never waited for.
-    pageObjects?.reading(request.snapshot, request.page, url);
+    // SPIKE (recorder Page Objects): read beside this read, never waited
+    // for, and only on a page the last read found small enough. A page not
+    // read yet is asked about once this read says how large it is.
+    const lines = pageLines.get(request.page);
+    if (lines !== undefined && lines <= LARGE_PAGE_LINES)
+      pageObjects?.reading(request.snapshot, request.page, url);
     const tree = await unlessDialog(open, open.ariaSnapshot({ mode: "ai" }));
+    if (tree !== undefined && pageObjects) {
+      pageLines.set(request.page, linesOf(tree));
+      if (linesOf(tree) > LARGE_PAGE_LINES) pageObjects.tooLarge();
+      else if (lines === undefined)
+        pageObjects.reading(request.snapshot, request.page, url);
+    }
     if (tree === undefined)
       throw new Error(
         "The page has a dialog open: it can be read once the dialog is answered."

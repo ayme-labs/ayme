@@ -17,13 +17,21 @@ export type PageObjectsRead = {
   readonly tree: string;
   /** Each class's Page Object Actions on the page, by class name. */
   readonly actions: Readonly<Record<string, readonly string[]>>;
+  /** How long each part of the read took: the spike's measurements. */
+  readonly phases?: Readonly<Record<string, number>>;
 };
+
+/** A Session's answer that the page has more Page Objects than it reads
+ * beside a recording. */
+export const TOO_MANY = "tooMany";
 
 /** Whoever reads a page's Page Objects for the Recorder: a Session. */
 export type PageObjectsReader = {
   /** The Page Objects of the page that shows `url` now; null when there is
    * nobody to read them, or the read failed or ran out of time. */
-  readonly read: (url: string) => Promise<PageObjectsRead | null>;
+  readonly read: (
+    url: string
+  ) => Promise<PageObjectsRead | typeof TOO_MANY | null>;
   /** How the tree changed between two reads of the Tab, in the notation of
    * a Page Object Tool's `changes`: "" for nothing, null when not known. */
   readonly changes: (
@@ -37,7 +45,21 @@ export type PageObjectsReader = {
 export type PageObjectsTiming = {
   readonly snapshot: SnapshotId;
   readonly ms: number;
-  readonly outcome: "kept" | "overtaken" | "none";
+  readonly outcome:
+    "kept" | "overtaken" | "none" | "skipped" | "gaveUp" | typeof TOO_MANY;
+  readonly phases?: Readonly<Record<string, number>>;
+};
+
+// A read that takes longer than this cannot keep up with a person's steps:
+// the page has too many Page Objects for a Session to read beside a
+// recording. The log then asks for no more, so a slow page is loaded by one
+// read at most, never by one per step.
+export const SLOW_READ_MS = 2_000;
+
+type Asked = {
+  readonly snapshot: SnapshotId;
+  readonly url: string;
+  readonly state: { overtaken: boolean };
 };
 
 const pairOf = (from: SnapshotId, to: SnapshotId) => `${from}>${to}`;
@@ -51,6 +73,16 @@ export class PageObjectsLog {
   private readonly comparing = new Set<string>();
   private readonly waits = new Set<Promise<unknown>>();
   private readonly listeners = new Set<() => void>();
+  /** One read at a time: a Session reads a page's Page Objects with many
+   * small questions to the page, and two reads at once only slow both. */
+  private flying = false;
+  /** The newest read asked for while one was under way. */
+  private queued: Asked | undefined;
+  /** How long the read took that was too slow, once one was. */
+  private slow: number | undefined;
+  /** Whether a page was too large to ask about: its own reads go on being
+   * checked, so a smaller page later in the recording is read. */
+  private large = false;
   /** Each read's time, in the order they ended. */
   readonly timings: PageObjectsTiming[] = [];
 
@@ -78,28 +110,87 @@ export class PageObjectsLog {
   /** The Recorder starts its read `snapshot` of the page at `url`: the Page
    * Objects are read beside it. Returns at once. */
   reading(snapshot: SnapshotId, _page: PageId, url: string): void {
-    const state = { overtaken: false };
-    this.underWay.set(snapshot, state);
+    if (this.slow !== undefined) {
+      this.timings.push({ snapshot, ms: 0, outcome: "gaveUp" });
+      return;
+    }
+    const asked: Asked = { snapshot, url, state: { overtaken: false } };
+    this.underWay.set(snapshot, asked.state);
+    if (!this.flying) return this.start(asked);
+    // Only the newest waits: an older one would show a page long gone.
+    if (this.queued) this.drop(this.queued, "skipped");
+    this.queued = asked;
+  }
+
+  private drop({ snapshot }: Asked, outcome: PageObjectsTiming["outcome"]) {
+    this.underWay.delete(snapshot);
+    this.timings.push({ snapshot, ms: 0, outcome });
+  }
+
+  private start({ snapshot, url, state }: Asked): void {
+    this.flying = true;
     const started = this.now();
     void this.wait(
-      this.reader.read(url).then(
-        (read) => read,
-        () => null
-      )
-    ).then((read) => {
-      this.underWay.delete(snapshot);
-      const outcome = !read ? "none" : state.overtaken ? "overtaken" : "kept";
-      this.timings.push({ snapshot, ms: this.now() - started, outcome });
-      if (outcome !== "kept") return;
-      this.kept.set(snapshot, read!);
-      this.news();
-    });
+      this.reader
+        .read(url)
+        .then(
+          (read) => read,
+          () => null
+        )
+        .then((read) => {
+          this.flying = false;
+          this.underWay.delete(snapshot);
+          const ms = this.now() - started;
+          const outcome = !read
+            ? "none"
+            : read === TOO_MANY
+              ? TOO_MANY
+              : state.overtaken
+                ? "overtaken"
+                : "kept";
+          const phases = typeof read === "object" ? read?.phases : undefined;
+          this.timings.push({
+            snapshot,
+            ms,
+            outcome,
+            ...(phases ? { phases } : {}),
+          });
+          if (read && read !== TOO_MANY && outcome === "kept")
+            this.kept.set(snapshot, read);
+          if (ms > SLOW_READ_MS || read === TOO_MANY) this.slow = ms;
+          const next = this.queued;
+          this.queued = undefined;
+          if (next && this.slow !== undefined) this.drop(next, "gaveUp");
+          else if (next?.state.overtaken) this.drop(next, "overtaken");
+          else if (next) this.start(next);
+          this.news();
+        })
+    );
+  }
+
+  /** The Recorder's own read found the page too large to ask about. */
+  tooLarge(): void {
+    this.large = true;
+  }
+
+  /** How long the read took after which the log asked for no more, in
+   * milliseconds; undefined while reads keep up. */
+  tooSlow(): number | undefined {
+    return this.slow ?? (this.large ? 0 : undefined);
   }
 
   /** The person's input reached a page, or the page went elsewhere: a read
    * under way may show the page on either side of that, so it is dropped. */
   overtake(): void {
     for (const state of this.underWay.values()) state.overtaken = true;
+  }
+
+  /** Each class's Page Object Actions, by class name, as the kept reads
+   * listed them. */
+  actions(): Readonly<Record<string, readonly string[]>> {
+    const all: Record<string, readonly string[]> = {};
+    for (const { actions } of this.kept.values()) Object.assign(all, actions);
+    return all;
   }
 
   /** Whether any read was kept: without one, a recording says nothing of
