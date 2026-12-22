@@ -171,7 +171,10 @@ it("names the item of an agent's Run on an item just added, once a look has it",
   startedAyme.runs
     .start("ListItem.archive", { id: "po4", args: {} }, "webmcp")
     .succeed();
-  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 1");
+  // Two that name no item: a tool no item has, and a Run without an input.
+  startedAyme.runs.start("ListItem.inspect", { id: "po4" }, "webmcp").succeed();
+  startedAyme.runs.start("place-order", undefined, "webmcp").succeed();
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 3");
 
   const bread = document.createElement("li");
   bread.textContent = "Bread";

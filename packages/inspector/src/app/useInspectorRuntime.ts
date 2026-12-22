@@ -42,19 +42,19 @@ export function useInspectorRuntime() {
   useEffect(() => {
     latestCollectionItems.current = toolInstances;
   }, [toolInstances]);
-  const itemOf = useCallback((toolName: string, id: string) => {
-    const verdicts = latestCollectionItems.current.get(toolName);
-    // Each look asks again for the items that left the page, and matching
-    // every item of a long list to the page is slow.
-    if (!latestMembers.current || !verdicts?.some((item) => item.id === id))
-      return undefined;
-    return itemsOf(
-      toolName,
-      latestMembers.current,
-      latestStructure.current,
-      verdicts
-    ).find((item) => item.id === id);
-  }, []);
+  const itemOf = useCallback(
+    (toolName: string, id: string) =>
+      latestMembers.current &&
+      itemsOf(
+        toolName,
+        latestMembers.current,
+        latestStructure.current,
+        latestCollectionItems.current
+          .get(toolName)
+          ?.filter((item) => item.id === id)
+      )[0],
+    []
+  );
   const { runs, invoke, clear, nameItems } = useRuns({
     onSettled: onRunSettled,
     itemOf,
