@@ -844,11 +844,9 @@ function createTool(
 
 /**
  * The Page Object id a rooted tool's input gives. Refused as wrong input
- * when it gives none, or one that is not written as an id.
+ * when it is not written as an id.
  */
 function givenPageObjectId(id: unknown): PageObjectId {
-  if (id === undefined)
-    throw new ToolInputError("Input property id is required.");
   const parsed = parsePageObjectId(id);
   if (parsed === undefined)
     throw new ToolInputError(
