@@ -675,12 +675,10 @@ function RunResult({
           {copied ? "Copied" : ""}
         </span>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="xs"
           data-control="copy"
           aria-describedby={asideId}
-          // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
-          className="text-muted-foreground"
           onClick={() => onCopy(text)}
         >
           {copied ? (
