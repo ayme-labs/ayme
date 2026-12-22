@@ -269,7 +269,7 @@ For a Page Object Tool, `run` resolves once its action has returned and the page
 }
 ```
 
-`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a collection whose items only changed order reads `(reordered)` after its name, with its items below in their new order. It is absent when the Page Objects did not change.
+`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a declared child whose content only changed order, such as a list or table that was sorted, reads `(reordered)` after its name, with its content below in the new order. When something else in the child changed too, only that is listed, not the new order. It is absent when the Page Objects did not change.
 
 ```ts
 {
