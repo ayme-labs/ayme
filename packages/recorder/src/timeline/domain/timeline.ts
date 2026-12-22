@@ -2082,9 +2082,11 @@ export class Timeline {
         ...this.firstTree(visit, visit.start),
       });
     }
+    const read = await this.pageObjectsRead();
+    const packed = visits.map((visit) => this.packageVisit(visit));
     return renderPackage(
-      { ...header, ...(await this.pageObjectsRead()) },
-      visits.map((visit) => this.packageVisit(visit)),
+      { ...header, ...read, ...this.pageObjectActions(packed) },
+      packed,
       this.tracePoints(callIds)
     );
   }
@@ -2107,6 +2109,28 @@ export class Timeline {
     if (log.tooSlow() !== undefined)
       return { pageObjects: log.any() ? "readUntilTooSlow" : "tooSlow" };
     return log.any() ? { pageObjects: "read" } : {};
+  }
+
+  /** SPIKE: the Page Object Actions of each class the package names, so a
+   * reader reuses one instead of writing the step again. */
+  private pageObjectActions(
+    visits: readonly {
+      pageObjects?: string;
+      entries: readonly { pageObjectChanges?: string | null }[];
+    }[]
+  ): { pageObjectActions?: Readonly<Record<string, readonly string[]>> } {
+    const text = visits
+      .flatMap(({ pageObjects, entries }) => [
+        pageObjects,
+        ...entries.map(({ pageObjectChanges }) => pageObjectChanges),
+      ])
+      .join("\n");
+    const named = Object.entries(this.pageObjects?.actions() ?? {}).filter(
+      ([className]) => new RegExp(`\\b${className}\\b`).test(text)
+    );
+    return named.length > 0
+      ? { pageObjectActions: Object.fromEntries(named) }
+      : {};
   }
 
   /** SPIKE: a Visit as the package writes it, with its Page Objects. */

@@ -44,6 +44,8 @@ export type PackageHeader = {
    * Objects beside this recording. Absent when none did: the package is
    * then the same as without them. */
   readonly pageObjects?: "read" | "tooSlow" | "readUntilTooSlow";
+  /** SPIKE: the Page Object Actions of each class the package names. */
+  readonly pageObjectActions?: Readonly<Record<string, readonly string[]>>;
 };
 
 /**
@@ -329,6 +331,15 @@ export function renderPackage(
         ? { pageObjects: PAGE_OBJECTS[header.pageObjects] }
         : {}),
     }),
+    // SPIKE: what each class named below can already do, to reuse.
+    ...(header.pageObjectActions
+      ? [
+          "pageObjectActions:",
+          ...Object.entries(header.pageObjectActions).map(
+            ([className, actions]) => `  ${className}: [${actions.join(", ")}]`
+          ),
+        ]
+      : []),
     ...list(
       "visits",
       visits.map((visit) => [

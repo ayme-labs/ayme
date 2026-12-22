@@ -185,6 +185,14 @@ export class PageObjectsLog {
     for (const state of this.underWay.values()) state.overtaken = true;
   }
 
+  /** Each class's Page Object Actions, by class name, as the kept reads
+   * listed them. */
+  actions(): Readonly<Record<string, readonly string[]>> {
+    const all: Record<string, readonly string[]> = {};
+    for (const { actions } of this.kept.values()) Object.assign(all, actions);
+    return all;
+  }
+
   /** Whether any read was kept: without one, a recording says nothing of
    * Page Objects. */
   any(): boolean {
