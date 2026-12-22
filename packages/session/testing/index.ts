@@ -235,7 +235,9 @@ export const EMPTY_LISTING: Listing = {
 /** The Session's interface with each member as a promise. */
 export interface ScriptedSession {
   readonly started: Promise<SessionAnswer>;
-  ask(request: SessionRequest): Promise<SessionAnswer>;
+  /** `gone` tells the Session whether the request's Caller went away; the
+   * promise then rejects once the Session let go of the request. */
+  ask(request: SessionRequest, gone?: () => boolean): Promise<SessionAnswer>;
   readonly ended: Promise<SessionEnd>;
   /** Listens to the Session's events from now on, as an Inspector window
    * does. */
@@ -759,7 +761,7 @@ export async function startScriptedSession(
   return {
     session: {
       started: run(session.started),
-      ask: (asking) => run(session.ask(asking)),
+      ask: (asking, gone) => run(session.ask(asking, gone)),
       ended: run(session.ended),
       listen: () => {
         const heard: InspectorEvent[] = [];
