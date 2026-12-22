@@ -12,7 +12,7 @@ export function interactionTitle(interaction: InteractionDetails): string {
   if (type === "click" && pressOnly === true) return "Pressed";
   if (type === "click" && button === "right") return "Right-click";
   if (type === "click" && button === "middle") return "Middle-click";
-  if (type === "click" && selectedText === true) return "Click (selected text)";
+  if (selectedText === true) return "Click (selected text)";
   if (type === "press" && typeof key === "string") return `Press ${key}`;
   if (type === "fill" && typeof text === "string") return `Fill '${text}'`;
   if (type === "assertVisible") return "Assert";
