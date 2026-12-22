@@ -327,17 +327,21 @@ export function gateIn(held: string, rules: GateWith): void {
   };
   /** The selection where an event went: its document's, or that of the open
    * shadow root it went into, since the document's says nothing of text
-   * selected inside one. */
+   * selected inside one. Null when it cannot be read: a page can put its
+   * own in the place of any of this, and an error here would lose the
+   * click. */
   const selectionAt = (event: MouseEvent): SelectionFacts | null => {
     const target = elementOf(event);
     if (!target) return null;
-    const selection = (target.getRootNode() as Document).getSelection?.();
-    return (
-      selection && {
+    try {
+      const selection = (target.getRootNode() as Document).getSelection()!;
+      return {
         collapsed: selection.isCollapsed,
         inTarget: selection.containsNode(target, true),
-      }
-    );
+      };
+    } catch {
+      return null;
+    }
   };
   /** Notes what is selected as a press begins. */
   const noteSelection = (event: MouseEvent) => {

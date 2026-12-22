@@ -138,7 +138,6 @@ describe("the Recording Package's text", () => {
     });
   });
 
-  // Ticket #1765.
   // Issue #1558.
   it("marks a double click that selected text, after what Playwright said of it", async () => {
     const page = `- paragraph [ref=e1]: The quick brown fox`;
@@ -163,6 +162,7 @@ describe("the Recording Package's text", () => {
     );
   });
 
+  // Ticket #1765.
   it("lists the dialog a click opened last, with the person's answer", async () => {
     const timeline = await clicked({
       before: idle,

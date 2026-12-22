@@ -2554,6 +2554,44 @@ it("says of a double click whether it selected text: a word of a paragraph, in a
   );
 });
 
+// Read as a click is told of: an error there would lose the click, held by
+// then, from the page and the recording alike.
+it.each([
+  [
+    "replaced getSelection with one that gives less than a Selection",
+    `<script>document.getSelection = () => ({ toString: () => "" });</script>`,
+  ],
+  [
+    "made its selection throw when it is read",
+    `<script>Object.defineProperty(Selection.prototype, "isCollapsed", {
+      get() { throw new Error("tampered isCollapsed"); },
+    });</script>`,
+  ],
+  [
+    "has an element that takes the name getSelection on the document",
+    `<img name="getSelection">`,
+  ],
+])(
+  "holds a click, tells of it and gives it to the page, on a page that %s",
+  async (_, own) => {
+    const browser = await onStockPlaywright(
+      `${own}<button onclick="this.textContent = 'Added'">Add</button>`
+    );
+    await reporting(browser);
+    await browser.ask({ kind: "holdInputs", on: true });
+    await browser.toldOf("inputsHeld");
+
+    await browser.click(browser.page.locator("button"));
+
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.ask({ kind: "passOn", input });
+    await browser.toldOf("interactionReported");
+    await expect
+      .poll(() => browser.page.locator("button").textContent())
+      .toBe("Added");
+  }
+);
+
 // Playwright reports a right-click and a middle click before the page's
 // note of it is told. A note of an earlier input can name the same element
 // under the pointer: the note of the click before it, made when the element
