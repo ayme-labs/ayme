@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -39,9 +40,10 @@ async function automationAt(url: string): Promise<Automation> {
   cleanups.push(() => context.close());
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto(url);
-  const port = (
-    await readFile(join(profile, "DevToolsActivePort"), "utf8")
-  ).split("\n")[0]!;
+  // Chromium writes the file just after the launch can resolve.
+  const portFile = join(profile, "DevToolsActivePort");
+  await expect.poll(() => existsSync(portFile)).toBe(true);
+  const port = (await readFile(portFile, "utf8")).split("\n")[0]!;
   return { address: `http://127.0.0.1:${port}`, context, page };
 }
 
