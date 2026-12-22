@@ -460,6 +460,59 @@ describe("a person's input on the toolbar", () => {
     ]);
     expect(sent).toEqual([]);
   });
+
+  it("gives the page the release of a drag begun on the page, and presses no button by it", async () => {
+    const { call, sent, tell } = scriptedPage();
+    const host = mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    const box = (await toolbar.recordButton.boundingBox())!;
+    const card = document.createElement("div");
+    card.textContent = "The page's own";
+    card.style.userSelect = "none";
+    document.body.append(card);
+    removals.push(() => card.remove());
+    const heard = pageListens();
+
+    await userEvent.dragAndDrop(card, host, {
+      targetPosition: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      force: true,
+    });
+
+    expect(heard).toEqual([
+      "pointerdown",
+      "mousedown",
+      "pointerup",
+      "mouseup",
+      // The browser gives it to the element above both.
+      "click",
+    ]);
+    expect(sent).toEqual([]);
+  });
+
+  it("stops a press whole while the page dispatches a pointerdown of its own", async () => {
+    const { call, sent, tell } = scriptedPage();
+    // On the window before the toolbar, as only that hears the press: the
+    // page's own pointerdown then comes between the press and its release.
+    const dispatchOwn = () =>
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true })
+      );
+    window.addEventListener("mousedown", dispatchOwn, true);
+    removals.push(() =>
+      window.removeEventListener("mousedown", dispatchOwn, true)
+    );
+    const host = mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    const heard = pageListens();
+
+    await personClicks(host, toolbar.recordButton);
+
+    // Its own only.
+    expect(heard).toEqual(["pointerdown"]);
+    expect(sent).toEqual([{ type: "record" }]);
+  });
 });
 
 describe("a press on the toolbar, with the page's popovers open", () => {

@@ -1,25 +1,5 @@
 import { StructuralTree } from "../tree/StructuralTree";
 import type { AriaRef } from "../tree/StructuralTypes";
-import type { StructuralActionId } from "./StructuralAction";
-import type { VisitId } from "./Visit";
-
-/** Where in the history a node appeared or disappeared. */
-export type StructuralLifecycleMoment = {
-  readonly visitId: VisitId | null;
-  /**
-   * The action the observation followed: the action it was captured for when
-   * it is an action's after observation, otherwise the page's latest action
-   * started by the observation's time, and for an action's before observation
-   * the latest one started before that action; null before any action.
-   */
-  readonly afterActionId: StructuralActionId | null;
-};
-
-export type StructuralIdentityLifecycle = {
-  readonly appeared: StructuralLifecycleMoment;
-  /** Set while the identity has no current ref. */
-  readonly disappeared: StructuralLifecycleMoment | null;
-};
 
 export type StructuralIdentityResolution =
   | {
@@ -43,8 +23,6 @@ export type StructuralIdentityResolution =
 type Identity = {
   currentRef: AriaRef | null;
   unresolvedReason: "removed" | "ambiguous" | null;
-  appeared: StructuralLifecycleMoment;
-  disappeared: StructuralLifecycleMoment | null;
 };
 
 /**
@@ -53,8 +31,8 @@ type Identity = {
  * A ref is capture-scoped; the ledger makes every ref it has observed an alias
  * of an identity. Reconciling each observation against the previous one
  * retargets an identity to its current ref along a reconciliation lineage.
- * Removal and ambiguity are explicit unresolved states, and each identity
- * records when it appeared and disappeared. Nothing here assumes a browser.
+ * Removal and ambiguity are explicit unresolved states. Nothing here assumes a
+ * browser.
  */
 export class StructuralIdentityLedger {
   private _baseline: StructuralTree | null = null;
@@ -66,7 +44,7 @@ export class StructuralIdentityLedger {
    * forward. A tree in which two nodes share a ref is rejected before anything
    * changes, so the next observation reconciles against the last accepted one.
    */
-  advance(tree: StructuralTree, moment: StructuralLifecycleMoment): void {
+  advance(tree: StructuralTree): void {
     const duplicateRef = tree.findDuplicateRef();
     if (duplicateRef !== null)
       throw new Error(
@@ -76,7 +54,7 @@ export class StructuralIdentityLedger {
     const baseline = this._baseline;
     if (baseline === null) {
       for (const node of tree.getAllNodes()) {
-        const identity = this._createIdentity(moment);
+        const identity = this._createIdentity();
         identity.currentRef = node.ref;
         this._byAlias.set(node.ref, identity);
         this._currentByRef.set(node.ref, identity);
@@ -133,10 +111,9 @@ export class StructuralIdentityLedger {
       const { node } = claim;
       const selected = winners.has(claim)
         ? claim.identity!
-        : this._createIdentity(moment);
+        : this._createIdentity();
       selected.currentRef = node.ref;
       selected.unresolvedReason = null;
-      selected.disappeared = null;
       // A ref printed now names its node now, even if it once named an
       // identity another node continues.
       this._byAlias.set(node.ref, selected);
@@ -147,7 +124,6 @@ export class StructuralIdentityLedger {
     for (const [beforeRef, identity] of previousByRef) {
       if (retained.has(identity)) continue;
       identity.currentRef = null;
-      identity.disappeared = moment;
       identity.unresolvedReason =
         ambiguous.has(identity) || reconciled.wasBeforeRefAmbiguous(beforeRef)
           ? "ambiguous"
@@ -191,20 +167,7 @@ export class StructuralIdentityLedger {
     return identity !== undefined && identity === this._byAlias.get(b);
   }
 
-  /** When the identity behind `ref` appeared and, if it has, disappeared. */
-  lifecycle(ref: AriaRef): StructuralIdentityLifecycle | undefined {
-    const identity = this._byAlias.get(ref);
-    return identity
-      ? { appeared: identity.appeared, disappeared: identity.disappeared }
-      : undefined;
-  }
-
-  private _createIdentity(moment: StructuralLifecycleMoment): Identity {
-    return {
-      currentRef: null,
-      unresolvedReason: null,
-      appeared: moment,
-      disappeared: null,
-    };
+  private _createIdentity(): Identity {
+    return { currentRef: null, unresolvedReason: null };
   }
 }

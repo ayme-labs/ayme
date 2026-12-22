@@ -56,18 +56,10 @@ const click = (
 const counter = (count: number) =>
   page(`- button "Add" [ref=e2]`, `- paragraph [ref=e3]: Count ${count}`);
 
-/**
- * A read core's parser refuses, as Playwright 1.64 returned it for
- * `<main><label for="note">Note</label><input id="note"
- * placeholder="First line\u2028second line"><button>Save</button></main>`:
- * the placeholder holds a line separator (U+2028), which the parser's
- * pattern for a property line does not match.
- */
+/** A read core refuses: ARIA 1.3's `sectionheader` is not in its role table. */
 const unreadable = [
   `- main [ref=e2]:`,
-  `  - text: Note`,
-  `  - textbox "Note" [ref=e3]:`,
-  `    - /placeholder: First line\u2028second line`,
+  `  - sectionheader [ref=e3]: Notes`,
   `  - button "Save" [ref=e4]`,
 ].join("\n");
 
@@ -572,7 +564,7 @@ describe("a read of the page that cannot be kept", () => {
         `      - kind: change`,
         `        timestamp: 30`,
         `        incomplete: [changeTree]`,
-        `        detail: "Invalid property line: - /placeholder: First line\u2028second line"`,
+        `        detail: "Unknown aria role: sectionheader"`,
         `      - kind: interaction`,
         `        timestamp: 45`,
       ].join("\n")
@@ -1080,9 +1072,7 @@ describe("a read of the page that cannot be kept", () => {
           : nth === 2
             ? withoutChangeTree(released) +
               incomplete("changeTree") +
-              detailLine(
-                `"Invalid property line: - /placeholder: First line\u2028second line"`
-              )
+              detailLine(`"Unknown aria role: sectionheader"`)
             : // The focus its press moved shows against the read before
               // it, which is the one that could not be kept.
               released
@@ -1674,8 +1664,8 @@ describe("the Recorder's own error, on the entry it left short", () => {
   });
 
   describe("that cost it a read of the page", () => {
-    /** Core's parser's error for `unreadable`. */
-    const refused = expect.stringContaining("Invalid property line");
+    /** Core's error for `unreadable`. */
+    const refused = expect.stringContaining("Unknown aria role");
     const twoOnOneRef = page(
       `- button "Add" [ref=e2]`,
       `- paragraph [ref=e2]: Count 1`
