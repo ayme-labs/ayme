@@ -1414,8 +1414,15 @@ function objectPatternFields(
     if (untyped.length) throw untypedBindings(context, parameter, untyped);
   }
   const schema = schemaForType(context, type, context.parameter);
-  // Only an object schema closes its properties.
-  if (schema.additionalProperties !== false)
+  // Only an object schema has them, closed unless its type has an index
+  // signature.
+  if (schema.additionalProperties)
+    throw new UnsupportedParameterError(
+      parameter,
+      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`,
+      `the type of parameter ${patternLabel(parameter)} has an index signature`
+    );
+  if (schema.additionalProperties === undefined)
     throw unsupportedInputType(context, type, context.parameter);
   const properties = schema.properties ?? {};
   const required = new Set(schema.required);
