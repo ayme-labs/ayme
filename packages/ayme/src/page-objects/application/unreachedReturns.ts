@@ -2,6 +2,7 @@ import {
   compiledAncestry,
   compiledManifestOf,
   isCompiledPom,
+  isSharedPom,
 } from "./compiledPoms";
 import { reachableClasses } from "./pomRegistry";
 
@@ -17,8 +18,11 @@ export type UnreachedReturn = {
  * The actions of the classes `listed` reach that return a Page Object of a
  * class none of them reaches. A returned class that a reached one extends
  * counts as reached, since the instance may be of the subclass, as when a
- * page's action returns the base class of every page. A listed class that
- * was not compiled is left to its registration, which refuses it.
+ * page's action returns the base class of every page. An action of an
+ * installed package's class is left out: the project can neither declare the
+ * class it returns there nor, when the package does not export it, list it.
+ * A listed class that was not compiled is left to its registration, which
+ * refuses it.
  */
 export function unreachedReturns(listed: readonly object[]): UnreachedReturn[] {
   const reached = new Set<string>();
@@ -28,6 +32,7 @@ export function unreachedReturns(listed: readonly object[]): UnreachedReturn[] {
     for (const component of reachableClasses(compiledManifestOf(PomClass))) {
       for (const name of compiledAncestry(PomClass, component))
         reached.add(name);
+      if (isSharedPom(PomClass, component)) continue;
       for (const { toolName, returnPoms } of component.tools)
         if (returnPoms) returned.set(toolName, returnPoms);
     }

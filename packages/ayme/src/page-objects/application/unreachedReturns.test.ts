@@ -146,6 +146,35 @@ it("takes a returned base class that a child from an installed package extends",
   expect(unreachedReturns([ShopPage])).toEqual([]);
 });
 
+it("leaves out the actions of an installed package's class, listed or a child", () => {
+  class KitPage {}
+  class KitMenu {}
+  class MenuPage {}
+  const menu = compiled("KitMenu", { returns: { open: ["KitSubmenu"] } });
+  const submenu = compiled("KitSubmenu");
+  registerCompiledPom(KitMenu, page(menu, [submenu]));
+  registerCompiledPom(
+    KitPage,
+    page(compiled("KitPage", { returns: { help: ["KitHelp"] } }), [
+      compiled("KitHelp"),
+    ])
+  );
+  register(
+    MenuPage,
+    page(
+      compiled("MenuPage", {
+        children: { menu: "KitMenu" },
+        returns: { search: ["SearchPage"] },
+      }),
+      [menu, submenu, compiled("SearchPage")]
+    )
+  );
+
+  expect(unreachedReturns([KitPage, MenuPage])).toEqual([
+    { action: "MenuPage.search", className: "SearchPage" },
+  ]);
+});
+
 it("leaves a listed class that was not compiled to its registration", () => {
   expect(unreachedReturns([class Plain {}])).toEqual([]);
 });
