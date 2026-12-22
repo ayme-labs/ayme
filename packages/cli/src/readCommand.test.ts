@@ -228,6 +228,7 @@ describe("readCommand", () => {
     [["mcp", "--version"], "Unknown option '--version'."],
     [["call", "X", "--params", "-", "--nope"], "Unknown option '--nope'."],
     [["tools", "--tab=-1", "--nope"], "Unknown option '--nope'."],
+    [["tools", "--tab", "http://a-b", "--nope"], "Unknown option '--nope'."],
     [["close", "--json", "--nope", "--tab"], "Unknown option '--nope'."],
     [["capture", "--cdp"], "Option '--cdp' needs a value."],
     [["tools", "--tab", "--json"], "Option '--tab' needs a value."],
