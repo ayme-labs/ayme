@@ -989,6 +989,47 @@ describe("a rooted action, once the items on the page change", () => {
   it("names an item picked that shows no text by its place once it is gone", async () => {
     const { card, change } = renderCard({
       tool: rename,
+      items: [milk, { ...eggs, label: "" }],
+    });
+    await card.openArguments();
+    await card.pickItem("[1]");
+
+    change({ items: [milk] });
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe("[1] is no longer on the page. Pick another instance.");
+  });
+
+  it("asks to pick again after a page load gave every item a new id, and does not call a listed one gone", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+    });
+    await card.fill({ text: "Oat milk" });
+    const milkAgain = { ...milk, id: "po13", ref: "e13" };
+
+    change({ items: [milkAgain, { ...eggs, id: "po16", ref: "e16" }] });
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe(
+        "The page changed, and the Milk listed now may be another one. Pick an instance again."
+      );
+    expect(await card.runButton.isDisabled()).toBe(true);
+
+    await card.pickItem("Milk");
+    await card.runButton.click();
+    expect(await card.goneItem.count()).toBe(0);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po13", args: { text: "Oat milk" } },
+      milkAgain
+    );
+  });
+
+  it("does not call an item that shows no text gone while another is in its place", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
       items: [{ ...milk, label: "" }, eggs],
     });
     await card.openArguments();
@@ -997,7 +1038,26 @@ describe("a rooted action, once the items on the page change", () => {
 
     await expect
       .poll(() => card.goneItem.textContent())
-      .toBe("[0] is no longer on the page. Pick another instance.");
+      .toBe(
+        "The page changed, and the [0] listed now may be another one. Pick an instance again."
+      );
+  });
+
+  it("names an item that is gone by the text it showed last", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+    });
+    await card.openArguments();
+    await card.pickItem("Eggs");
+
+    change({ items: [milk, { ...eggs, label: "Oat eggs" }] });
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[1]Oat eggs");
+    change({ items: [milk] });
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe("Oat eggs is no longer on the page. Pick another instance.");
   });
 
   it("shows the last run on the item picked, not the one on the item that was in its place", async () => {

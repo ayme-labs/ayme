@@ -19,8 +19,10 @@ export function usePick(
   const target = onViewItem
     ? item
     : items.find((candidate) => sameItem(candidate, pick));
+  // Once it is gone the card names it, by the text the person last saw.
+  if (target && target !== pick) setPick(target);
   return {
-    /** The item as it was when picked, on the page or not. */
+    /** The item as it last was on the page. */
     pick,
     setPick,
     /** The picked item as it is on the page now. */

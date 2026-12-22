@@ -246,7 +246,7 @@ export function RunCardView({
                   No items are on the page.
                 </p>
               )}
-              <GoneItem item={goneItem} />
+              <GoneItem item={goneItem} items={items} />
             </div>
           )}
 
@@ -401,16 +401,32 @@ const statusStyle = {
   failed: "bg-destructive/10 text-destructive",
 } as const;
 
-/** That the item the card ran on left the page, under those still there. */
-function GoneItem({ item }: { item: CollectionItem | undefined }) {
+/**
+ * That the item the card ran on left the page, under those still there. A page
+ * load gives every item a new id, so one that reads the same may be listed:
+ * the card can't tell whether it is the same item, and must not call it gone.
+ */
+function GoneItem({
+  item,
+  items,
+}: {
+  item: CollectionItem | undefined;
+  items: readonly CollectionItem[];
+}) {
   if (!item) return null;
+  const name = item.label || item.name;
+  const lookalike = items.some((listed) =>
+    item.label ? listed.label === item.label : listed.name === item.name
+  );
   return (
     <p
       role="status"
       aria-label="Picked instance"
-      className="m-0 text-xs wrap-anywhere text-destructive"
+      className="m-0 text-xs wrap-anywhere text-muted-foreground"
     >
-      {item.label || item.name} is no longer on the page. Pick another instance.
+      {lookalike
+        ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
+        : `${name} is no longer on the page. Pick another instance.`}
     </p>
   );
 }
