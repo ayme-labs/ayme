@@ -16,6 +16,8 @@ import {
   pageObjectCodeBlock,
   pageObjectCodeSentence,
   renderPageObjectTree,
+  renderPageObjectTreeChanges,
+  type PageObjectTreeRead,
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
 import { assertAvailable, unavailableError } from "../page-state/domain";
@@ -244,6 +246,7 @@ const hostedPageObjects = new WeakMap<
     ): void;
     takesId(tool: string): boolean;
     observe(): Promise<void>;
+    reads: PageObjectReads;
   }
 >();
 
@@ -268,6 +271,36 @@ export function replacePageObjects(
   rebuilt: readonly PageObjectConstructor[]
 ): void {
   hostedPageObjectsOf(ayme).replace(running, rebuilt);
+}
+
+/**
+ * SPIKE (recorder Page Objects): the Page Object Tree as a Recorder reads it
+ * beside a recording, outside any Run's turn, so a read never waits for a
+ * Run and no Run waits for a read.
+ */
+export type PageObjectReads = {
+  /** Reads the tree now. `id` names the read in `changes`; `tree` is the
+   * text `page_objects` answers; `actions` lists each class's Page Object
+   * Tools on the page, by class name. */
+  read(): Promise<{
+    readonly id: string;
+    readonly tree: string;
+    readonly actions: Readonly<Record<string, readonly string[]>>;
+  }>;
+  /** How the tree changed from the read `before` to the read `after`, in
+   * the notation of a Page Object Tool's `changes`: "" when nothing
+   * changed, null when either read is no longer kept. */
+  changes(before: string, after: string): string | null;
+};
+
+// The reads a host keeps to compare: a typed text is compared with the read
+// before its first key, so a few steps back are needed, and each holds a
+// capture of the whole page, so not many are kept.
+const KEPT_READS = 12;
+
+/** The session's reads of its Page Object Tree for a Recorder. */
+export function pageObjectReadsOf(ayme: Pick<Ayme, "tools">): PageObjectReads {
+  return hostedPageObjectsOf(ayme).reads;
 }
 
 /** Resolves once the session's registered Page Objects were read on the
@@ -394,6 +427,31 @@ export function createAymeOn(
       .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
+  /** SPIKE: the reads a Recorder takes, the last few kept by id. */
+  function recorderReads(): PageObjectReads {
+    const kept = new Map<string, PageObjectTreeRead>();
+    let taken = 0;
+    return {
+      async read() {
+        const read = await readPageObjectTreeNow();
+        const id = `r${++taken}`;
+        kept.set(id, read);
+        for (const old of kept.keys()) {
+          if (kept.size <= KEPT_READS) break;
+          kept.delete(old);
+        }
+        const actions: Record<string, string[]> = {};
+        for (const { tool } of target.registry().listRegisteredPomTools())
+          (actions[tool.className] ??= []).push(tool.methodName);
+        return { id, tree: renderPageObjectTree(read.objects), actions };
+      },
+      changes(before, after) {
+        const [from, to] = [kept.get(before), kept.get(after)];
+        if (!from || !to) return null;
+        return renderPageObjectTreeChanges(from, to) ?? "";
+      },
+    };
+  }
   function stop() {
     // Stryker disable next-line ConditionalExpression: equivalent, start() calls stop only once it owns the registry, and its returned stop only while that ownership lasts.
     if (!owner) return;
@@ -782,6 +840,7 @@ export function createAymeOn(
         .listRegisteredPomTools()
         .some((listed) => listed.tool.name === tool && listed.tool.rooted),
     observe: () => target.registry().probeRegisteredPomMembers(),
+    reads: recorderReads(),
   });
   pageObjectCallers.set(ayme.tools, (by) => ({
     run(name, input) {

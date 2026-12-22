@@ -34,7 +34,10 @@ import {
   openedAnswer,
   pageLoading,
   pageLoadingInListing,
+  pageObjectChangesAnswer,
+  pageObjectReadAnswer,
   pageObjectsAnswer,
+  READS_NOT_OFFERED,
   RunError,
   runFailed,
   TAB_CLOSED,
@@ -291,6 +294,42 @@ export const openSession = (
           Effect.flatMap(({ hosted, alike }) =>
             run(hosted).pipe(
               Effect.map((answer) => withTabsAlike(answer, alike, name))
+            )
+          ),
+          Effect.catch((error) => Effect.succeed(failed(error.message)))
+        );
+      }
+      // SPIKE (recorder Page Objects): a Recorder's read of a Tab's Page
+      // Object Tree, and the changes between two of its reads.
+      if ("pageObjectRead" in request) {
+        const { tab } = request.pageObjectRead;
+        return started.tabs.chosen(tab).pipe(
+          Effect.flatMap(({ id, hosted }) =>
+            hosted.pipe(
+              Effect.flatMap((hosted) =>
+                hosted.reads
+                  ? hosted.reads.read.pipe(
+                      Effect.map((read) =>
+                        pageObjectReadAnswer(id, started.held.address, read)
+                      )
+                    )
+                  : Effect.succeed(failed(READS_NOT_OFFERED))
+              )
+            )
+          ),
+          Effect.catch((error) => Effect.succeed(failed(error.message)))
+        );
+      }
+      if ("pageObjectChanges" in request) {
+        const { tab, before, after } = request.pageObjectChanges;
+        return started.tabs.chosen(tab).pipe(
+          Effect.flatMap(({ hosted }) =>
+            hosted.pipe(
+              Effect.map((hosted) =>
+                hosted.reads
+                  ? pageObjectChangesAnswer(hosted.reads.changes(before, after))
+                  : failed(READS_NOT_OFFERED)
+              )
             )
           ),
           Effect.catch((error) => Effect.succeed(failed(error.message)))
@@ -607,6 +646,7 @@ function untilClosed(
     },
     dialog: hosted.dialog,
     takesId: hosted.takesId,
+    ...(hosted.reads ? { reads: hosted.reads } : {}),
     buildLine: hosted.buildLine,
   };
 }
@@ -741,6 +781,7 @@ function inTurns(
     },
     dialog: hosted.dialog,
     takesId: hosted.takesId,
+    ...(hosted.reads ? { reads: hosted.reads } : {}),
     buildLine: hosted.buildLine,
   };
 }
@@ -874,6 +915,7 @@ function atDialogs(
     },
     dialog: hosted.dialog,
     takesId: hosted.takesId,
+    ...(hosted.reads ? { reads: hosted.reads } : {}),
     buildLine: hosted.buildLine,
   };
 }

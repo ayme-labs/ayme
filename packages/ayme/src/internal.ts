@@ -48,7 +48,9 @@ export {
   inspectorPortOf,
   observePageObjects,
   pageObjectCallerOf,
+  pageObjectReadsOf,
   pageObjectToolTakesId,
   replacePageObjects,
 } from "./runtime";
+export type { PageObjectReads } from "./runtime";
 export type { InspectorPort } from "./runtime";

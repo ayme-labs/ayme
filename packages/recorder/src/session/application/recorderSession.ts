@@ -22,6 +22,7 @@ import {
   missedOf,
   Timeline,
   type MissedInput,
+  type PageObjectsLog,
   type RecordingTrace,
   type TimelineAddition,
 } from "../../timeline/domain";
@@ -108,7 +109,13 @@ export class RecorderSession extends Context.Service<
     readonly playwright?: UnverifiedPlaywright;
   }
 >()("@ayme-dev/recorder/session/RecorderSession") {
-  static readonly layer = (options: { readonly save: SaveRecording }) =>
+  static readonly layer = (options: {
+    readonly save: SaveRecording;
+    /** SPIKE (recorder Page Objects): the project's Page Objects as a
+     * Session reads them beside the recording. Without it, nothing here
+     * differs. */
+    readonly pageObjects?: PageObjectsLog;
+  }) =>
     Layer.effect(
       RecorderSession,
       Effect.gen(function* () {
@@ -116,7 +123,7 @@ export class RecorderSession extends Context.Service<
         const queue = yield* Queue.unbounded<Queued>();
         const done = yield* Deferred.make<RecordingOutcome>();
         const listeners = new Set<(update: RecorderUpdate) => void>();
-        let timeline = new Timeline();
+        let timeline = new Timeline(options.pageObjects);
         // The lifecycle saves the storage state as it ends only when the
         // browser has a file for it.
         let state: LifecycleState = {
@@ -155,6 +162,13 @@ export class RecorderSession extends Context.Service<
         };
         const tell = (happening: Happening) =>
           Queue.offer(queue, { happening });
+        // SPIKE (recorder Page Objects): a read or a comparison that arrives
+        // is told at once, beside the queue: it changes only what an entry
+        // already told says of the Page Objects.
+        options.pageObjects?.onNews(() => {
+          timeline.retell();
+          if (timeline.visits() !== visits) publish();
+        });
         /** Tells them, if the timeline has a Visit or an entry more. */
         const publishEntries = Effect.sync(() => {
           if (timeline.visits() !== visits) publish();
@@ -298,7 +312,8 @@ export class RecorderSession extends Context.Service<
             case "clear":
               // Nothing of the old recording is kept: no Visit, no entry
               // and no element's identity.
-              timeline = new Timeline();
+              options.pageObjects?.clear();
+              timeline = new Timeline(options.pageObjects);
               return publish();
             // Highlight.
             case "locate":

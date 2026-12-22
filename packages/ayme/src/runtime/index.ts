@@ -15,9 +15,11 @@ export {
   measureReachWith,
   observePageObjects,
   pageObjectCallerOf,
+  pageObjectReadsOf,
   pageObjectToolTakesId,
   replacePageObjects,
 } from "./session";
+export type { PageObjectReads } from "./session";
 export { inspectorPortOf } from "./nodeHostInspector";
 export type { InspectorPort } from "./inspectorChannelPort";
 export type {

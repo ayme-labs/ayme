@@ -40,6 +40,10 @@ export type PackageHeader = {
    * recorder is verified on. Absent when it is within them, and so is the
    * package's `playwright`. */
   readonly playwright?: UnverifiedPlaywright;
+  /** SPIKE (recorder Page Objects): a Session read the project's Page
+   * Objects beside this recording. Absent when none did: the package is
+   * then the same as without them. */
+  readonly pageObjects?: true;
 };
 
 /**
@@ -57,6 +61,11 @@ export type KeptEntry = {
   /** What a Recording Gap missed, as far as the Recorder knows it: written
    * in the package only. Absent when it knows nothing of it. */
   readonly missed?: MissedInput;
+  /** SPIKE (recorder Page Objects): how the Page Objects changed with the
+   * entry, in the notation of a Page Object Tool's `changes`: "" for
+   * nothing, null when it is not known. Absent in a recording without Page
+   * Objects, and for an entry between no two reads of its Visit. */
+  readonly pageObjectChanges?: string | null;
 };
 
 /** A Visit as the package shows it: with its starting picture, and its
@@ -66,6 +75,9 @@ export type PackageVisit = Omit<RecordedVisit, "entries"> & {
   /** Its parts the recorder could not read or work out, by their name in
    * the package. Absent when none is. */
   readonly incomplete?: readonly "baselineTree"[];
+  /** SPIKE (recorder Page Objects): the Page Object Tree where the Visit
+   * starts, long collections cut short. Absent when it was not read. */
+  readonly pageObjects?: string;
   readonly entries: readonly KeptEntry[];
 };
 
@@ -206,8 +218,35 @@ export function changeText(change: StructuralTree): string {
   );
 }
 
-const entryLines = ({ entry, change, detail, missed }: KeptEntry) =>
-  entry.discarded ? stubLines(entry) : keptLines(entry, change, detail, missed);
+/** SPIKE (recorder Page Objects): text in the notation of a Page Object
+ * Tool's answer, as a block of its own: its lines are not YAML's. */
+const block = (key: string, text: string) => [
+  `${key}: |`,
+  ...text.split("\n").map((line) => "  " + line),
+];
+
+/** SPIKE: how the Page Objects changed with an entry: nothing when they
+ * did not, or the recording has none; a line when it is not known. */
+const pageObjectChangeLines = (changes: string | null | undefined) =>
+  changes === undefined || changes === ""
+    ? []
+    : changes === null
+      ? ["pageObjectChanges: not read"]
+      : block("pageObjectChanges", changes);
+
+const entryLines = ({
+  entry,
+  change,
+  detail,
+  missed,
+  pageObjectChanges,
+}: KeptEntry) =>
+  entry.discarded
+    ? stubLines(entry)
+    : [
+        ...keptLines(entry, change, detail, missed),
+        ...pageObjectChangeLines(pageObjectChanges),
+      ];
 
 /** What the released recorder keeps of an entry the person left out: where
  * it was, and for an Interaction or a Recorded Assertion its id and type.
@@ -276,6 +315,9 @@ export function renderPackage(
             },
           }
         : {}),
+      // SPIKE (recorder Page Objects): a step that lists no
+      // pageObjectChanges changed none.
+      ...(header.pageObjects ? { pageObjects: "read" } : {}),
     }),
     ...list(
       "visits",
@@ -291,6 +333,9 @@ export function renderPackage(
           ? [`incomplete: [${visit.incomplete.join(", ")}]`]
           : []),
         ...tree("baselineTree", visit.baselineTree),
+        ...(visit.pageObjects === undefined
+          ? []
+          : block("pageObjects", visit.pageObjects)),
         ...list("timelineEntries", visit.entries.map(entryLines)),
       ])
     ),

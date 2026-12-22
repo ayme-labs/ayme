@@ -209,6 +209,12 @@ export type TimelineEntry = (
    * made: `changes` is empty. Absent when they could, or when it has no
    * Change Tree. */
   readonly changesNotListed?: true;
+  /** SPIKE (recorder Page Objects): how the project's Page Objects changed
+   * with the entry, in the notation of a Page Object Tool's `changes`: ""
+   * when none did, null when it could not be read. Absent in a recording
+   * without Page Objects, while it is still read, and for an entry that
+   * left its page. */
+  readonly pageObjectChanges?: string | null;
 };
 
 /**
@@ -231,6 +237,10 @@ export type RecordedVisit = {
    * replaces JSON.stringify does: what the person did here may be missing
    * from the recording. Absent when none did. */
   readonly inputsNotRecorded?: true;
+  /** SPIKE (recorder Page Objects): the Page Object Tree where the Visit
+   * starts, as `ayme page-objects` prints it, long collections cut short.
+   * Absent when no Session read it. */
+  readonly pageObjects?: string;
   /**
    * In the order they happened. An Interaction's entry joins when the
    * Interaction is complete; a change that belongs to no Interaction joins

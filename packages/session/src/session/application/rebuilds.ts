@@ -160,6 +160,7 @@ export const rebuilding = (
             },
             dialog: hosted.dialog,
             takesId: hosted.takesId,
+            ...(hosted.reads ? { reads: hosted.reads } : {}),
             buildLine: () =>
               failing === undefined && tab.refused !== undefined
                 ? swapRefusedLine(tab.refused)

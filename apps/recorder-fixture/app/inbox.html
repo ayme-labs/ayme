@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inbox</title>
+    <style>
+      li {
+        margin: 4px 0;
+      }
+      dialog {
+        border: 1px solid #888;
+        padding: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- SPIKE (recorder Page Objects): a small inbox whose Page Objects have
+         actions, a collection and a dialog. `?rows=<n>` sets how many
+         messages it starts with, 4 without it. -->
+    <h1>Inbox</h1>
+    <p id="count"></p>
+    <form id="add" aria-label="Add a message">
+      <label>Subject <input id="subject" /></label>
+      <button type="submit">Add</button>
+    </form>
+    <button id="redraw">Redraw</button>
+    <ul id="messages" aria-label="Messages"></ul>
+    <h2>Archived</h2>
+    <ul id="archived" aria-label="Archived messages"></ul>
+    <dialog id="confirm" aria-label="Archive message">
+      <p id="confirm-text"></p>
+      <button id="confirm-yes">Confirm archive</button>
+      <button id="confirm-no">Cancel</button>
+    </dialog>
+    <p><a href="help.html">Help</a></p>
+    <script>
+      const subjects = [
+        "Invoice from Acme",
+        "Lunch on Friday",
+        "Your order has shipped",
+        "Weekly report",
+      ];
+      const wanted = Number(new URLSearchParams(location.search).get("rows"));
+      const messages = [];
+      for (let n = 0; n < (wanted || 4); n += 1)
+        messages.push({
+          subject: n < 4 ? subjects[n] : `Message ${n + 1}`,
+          starred: false,
+        });
+      const list = document.getElementById("messages");
+      const archived = document.getElementById("archived");
+      const count = document.getElementById("count");
+      const confirmDialog = document.getElementById("confirm");
+      let asking = null;
+
+      const rowOf = (message) => {
+        const row = document.createElement("li");
+        const subject = document.createElement("span");
+        subject.className = "subject";
+        subject.textContent = message.subject;
+        const star = document.createElement("button");
+        star.textContent = "Star";
+        star.setAttribute("aria-pressed", String(message.starred));
+        star.addEventListener("click", () => {
+          message.starred = !message.starred;
+          star.setAttribute("aria-pressed", String(message.starred));
+        });
+        const archive = document.createElement("button");
+        archive.textContent = "Archive";
+        archive.addEventListener("click", () => {
+          asking = message;
+          document.getElementById("confirm-text").textContent =
+            `Archive "${message.subject}"?`;
+          confirmDialog.showModal();
+        });
+        row.append(subject, " ", star, " ", archive);
+        return row;
+      };
+      const say = () => {
+        count.textContent =
+          messages.length === 1 ? "1 message" : `${messages.length} messages`;
+      };
+      const draw = () => {
+        list.replaceChildren(...messages.map(rowOf));
+        say();
+      };
+      draw();
+
+      document.getElementById("confirm-yes").addEventListener("click", () => {
+        const at = messages.indexOf(asking);
+        if (at >= 0) {
+          messages.splice(at, 1);
+          list.children[at].remove();
+          const gone = document.createElement("li");
+          gone.textContent = asking.subject;
+          archived.append(gone);
+          say();
+        }
+        confirmDialog.close();
+      });
+      document
+        .getElementById("confirm-no")
+        .addEventListener("click", () => confirmDialog.close());
+      document.getElementById("add").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const input = document.getElementById("subject");
+        if (!input.value.trim()) return;
+        const message = { subject: input.value.trim(), starred: false };
+        messages.push(message);
+        list.append(rowOf(message));
+        input.value = "";
+        say();
+      });
+      // Redraw replaces every row with a new element that looks the same,
+      // as a framework re-render does.
+      document.getElementById("redraw").addEventListener("click", draw);
+    </script>
+  </body>
+</html>

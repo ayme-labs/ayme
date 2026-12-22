@@ -8,6 +8,7 @@ import { CheckoutPage } from "./pom/CheckoutPage";
 import { DepartingPage } from "./pom/DepartingPage";
 import { GesturesPage } from "./pom/GesturesPage";
 import { HelpPage } from "./pom/HelpPage";
+import { InboxPage } from "./pom/InboxPage";
 import { InputsPage } from "./pom/InputsPage";
 import { LargePage } from "./pom/LargePage";
 import { LatePage } from "./pom/LatePage";
@@ -33,6 +34,7 @@ export default [
   DepartingPage,
   GesturesPage,
   HelpPage,
+  InboxPage,
   InputsPage,
   LargePage,
   LatePage,

@@ -177,7 +177,31 @@ type Attach = {
   readonly projectDir: string;
   readonly cdpEndpoint: string;
   readonly toolbar?: Toolbar;
+  readonly pageObjects?: PageObjectsTap;
 };
+
+/**
+ * SPIKE (recorder Page Objects): who reads the project's Page Objects
+ * beside the adapter's own reads. The adapter only says when it starts a
+ * read of a page, and when something reached a page or the page went
+ * elsewhere; it waits for nothing of it.
+ */
+export type PageObjectsTap = {
+  readonly reading: (snapshot: SnapshotId, page: PageId, url: string) => void;
+  readonly overtake: () => void;
+};
+
+/** What reaches a page, or moves it, as the adapter tells or is asked it:
+ * a read of the Page Objects under way then may show either side of it. */
+const OVERTAKES: ReadonlySet<string> = new Set([
+  "inputHeld",
+  "inputPassedOn",
+  "inputGone",
+  "interactionReported",
+  "interactionRevised",
+  "pageNavigated",
+  "dialogOpened",
+]);
 
 /**
  * The in-page toolbar, which every recorded document gets: its script, and
@@ -216,6 +240,7 @@ export const stockBrowser = (
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      const tap = attach?.pageObjects;
       // Every dialog is the person's to answer, as in Playwright's own
       // recorder: what their answer did is what the recording shows.
       const request: BrowserToGet = attach
@@ -253,8 +278,12 @@ export const stockBrowser = (
                   saveStorage: launch!.saveStorage,
                 },
             options.projectDir,
-            (signal) => Queue.offerUnsafe(signals, signal),
-            options.toolbar
+            (signal) => {
+              if (OVERTAKES.has(signal.kind)) tap?.overtake();
+              return Queue.offerUnsafe(signals, signal);
+            },
+            options.toolbar,
+            tap
           ),
         catch: (cause) =>
           cause instanceof NoPlaywrightRecorder
@@ -289,6 +318,8 @@ export const stockBrowser = (
         // told.
         ask: (request) =>
           Effect.sync(() => {
+            // SPIKE: a held input is on its way to its page from here on.
+            if (request.kind === "passOn") tap?.overtake();
             void recorded.carryOut(request).catch((cause: unknown) =>
               Queue.offerUnsafe(signals, {
                 kind: "requestFailed",
@@ -439,7 +470,8 @@ async function openPage(
     | { readonly attached: true },
   projectDir: string,
   tell: (signal: BrowserSignal) => void,
-  toolbar: Toolbar | undefined
+  toolbar: Toolbar | undefined,
+  pageObjects?: PageObjectsTap
 ) {
   browser.on("disconnected", () => tell({ kind: "browserGone" }));
   const context =
@@ -1174,6 +1206,8 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const trace = marked;
+    // SPIKE (recorder Page Objects): read beside this read, never waited for.
+    pageObjects?.reading(request.snapshot, request.page, url);
     const tree = await unlessDialog(open, open.ariaSnapshot({ mode: "ai" }));
     if (tree === undefined)
       throw new Error(
