@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { Fragment, type Ref } from "react";
 import { BanIcon, ChevronRightIcon } from "lucide-react";
 
 import { cn } from "@ayme-dev/design-system/lib/utils";
@@ -9,7 +9,7 @@ import { focusRing, pressable } from "../../shared/view";
 import { canRun, itemsSummary, whyNot } from "../domain/availability";
 import { pickByKey } from "./pickByKey";
 
-/** The most items of one group that show without a scroll box. */
+/** The most items that can run that show without a scroll box. */
 const unboxedItems = 8;
 
 /** The items to pick from: those that can run, and the others by reason. */
@@ -50,17 +50,14 @@ export function ItemPicker({
   // Where Tab enters: the picked item, or the first that shows while none is.
   const first = [runs, ...refused.map(({ shown }) => shown)].flat()[0];
   const tabStop = (target ?? first)?.path;
-  const chips = (shown: readonly CollectionItem[], open?: boolean) => (
+  const chips = (shown: readonly CollectionItem[], boxed?: boolean) => (
     <div
-      // Drawn anew as its group opens, to scroll to the picked item then.
-      key={String(open)}
+      data-item-box={boxed}
       ref={showPicked}
       className={cn(
         // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex flex-wrap gap-1.5 empty:hidden",
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        shown.length > unboxedItems &&
-          "max-h-37 overflow-auto rounded-md border border-input p-1.5"
+        boxed && "max-h-37 overflow-auto rounded-md border border-input p-1.5"
       )}
     >
       {shown.map((candidate) => (
@@ -91,41 +88,48 @@ export function ItemPicker({
           className="flex flex-col gap-1.5"
           onKeyDown={pickByKey}
         >
-          {chips(runs)}
-          {refused.map(({ reason, count, open, shown, toggle }) => (
-            <div
-              key={reason}
-              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-              className="flex flex-col gap-1.5 rounded-md border border-input p-1.5"
-            >
-              <button
-                type="button"
-                data-focus-key={reason}
-                aria-expanded={open}
-                className={cn(
-                  // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                  "flex items-start gap-1.5 rounded-sm text-left text-xs",
-                  focusRing
-                )}
-                onClick={toggle}
+          {chips(runs, runs.length > unboxedItems)}
+          {/* One box for all the reasons, however many, keeps Run near. */}
+          <div
+            data-item-box="true"
+            className="flex max-h-44 flex-col gap-1.5 overflow-auto empty:hidden"
+          >
+            {refused.map(({ reason, count, open, shown, toggle }) => (
+              <div
+                key={reason}
+                // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                className="flex flex-col gap-1.5 rounded-md border border-input p-1.5"
               >
-                <ChevronRightIcon
+                <button
+                  type="button"
+                  data-focus-key={reason}
+                  aria-expanded={open}
                   className={cn(
                     // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                    "mt-px size-3.5 flex-none text-muted-foreground",
-                    // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
-                    open && "rotate-90"
+                    "flex items-start gap-1.5 rounded-sm text-left text-xs",
+                    focusRing
                   )}
-                  aria-hidden
-                />
-                <span className="flex min-w-0 flex-col wrap-anywhere">
-                  <span className="font-semibold">Can't run · {count}</span>
-                  <span className="text-muted-foreground">{reason}</span>
-                </span>
-              </button>
-              {chips(shown, open)}
-            </div>
-          ))}
+                  onClick={toggle}
+                >
+                  <ChevronRightIcon
+                    className={cn(
+                      // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+                      "mt-px size-3.5 flex-none text-muted-foreground",
+                      // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+                      open && "rotate-90"
+                    )}
+                    aria-hidden
+                  />
+                  <span className="flex min-w-0 flex-col wrap-anywhere">
+                    <span className="font-semibold">Can't run · {count}</span>
+                    <span className="text-muted-foreground">{reason}</span>
+                  </span>
+                </button>
+                {/* Drawn anew as its group opens, to scroll to the picked item then. */}
+                <Fragment key={String(open)}>{chips(shown)}</Fragment>
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <p className="m-0 text-xs text-muted-foreground">
@@ -183,11 +187,12 @@ function ItemChip({
   );
 }
 
-/** Scrolls the box, as it opens, to have the picked item in its middle. */
-function showPicked(box: HTMLElement | null) {
-  const picked = box?.querySelector<HTMLElement>('[aria-checked="true"]');
-  if (!box || !picked) return;
-  box.scrollTop = picked.offsetTop - box.offsetTop - box.clientHeight / 2;
+/** Scrolls the box these items are in to have the picked one in its middle. */
+function showPicked(chips: HTMLElement | null) {
+  const picked = chips?.querySelector<HTMLElement>('[aria-checked="true"]');
+  const box = picked?.closest<HTMLElement>('[data-item-box="true"]');
+  if (!box) return;
+  box.scrollTop = picked!.offsetTop - box.offsetTop - box.clientHeight / 2;
 }
 
 /**

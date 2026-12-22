@@ -1,4 +1,6 @@
+import type { CollectionItem } from "../../runs/domain";
 import { canRun, whyNot, type Judged } from "./availability";
+import { sameItem } from "./sameItem";
 
 /** Those that can't run for one reason. */
 export type ReasonGroup<T> = { reason: string; members: T[] };
@@ -29,4 +31,23 @@ export function groupByReason<T>(
     runs,
     refused: [...refused].map(([reason, members]) => ({ reason, members })),
   };
+}
+
+/**
+ * For each reason no group has any more, the one its items have now, as when
+ * a reason counts the seconds left. One whose items can all run has none.
+ */
+export function movedReasons(
+  before: readonly ReasonGroup<CollectionItem>[],
+  after: readonly ReasonGroup<CollectionItem>[]
+): ReadonlyMap<string, string> {
+  const moved = new Map<string, string>();
+  for (const { reason, members } of before) {
+    if (after.some((group) => group.reason === reason)) continue;
+    const now = after.find((group) =>
+      group.members.some((item) => members.some((old) => sameItem(old, item)))
+    );
+    if (now) moved.set(reason, now.reason);
+  }
+  return moved;
 }
