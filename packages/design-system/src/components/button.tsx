@@ -23,6 +23,10 @@ const buttonVariants = cva(
         // still looks pressed under the pointer.
         ghost:
           "not-aria-pressed:hover:bg-accent not-aria-pressed:hover:text-accent-foreground dark:not-aria-pressed:hover:bg-accent/50 aria-pressed:bg-primary/10 aria-pressed:text-primary",
+        // A ghost that stays grey until it is hovered, for the small controls
+        // of a panel that the panel's content should outrank.
+        quiet:
+          "text-muted-foreground not-aria-pressed:hover:bg-muted not-aria-pressed:hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -31,6 +35,9 @@ const buttonVariants = cva(
         xs: "h-6 gap-1.5 rounded-md px-2 text-xs has-[>svg]:px-2.5",
         lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
+        // Pressed, it shrinks further: 0.97 of 28px is under a pixel.
+        "icon-sm":
+          "size-7 motion-safe:active:scale-95 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
     defaultVariants: {
