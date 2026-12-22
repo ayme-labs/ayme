@@ -1,4 +1,5 @@
 import { pageObjectsToolName } from "../../runs/domain";
+import type { Judged } from "./availability";
 
 /** Where a tool comes from, as the runtime groups it. */
 export type ToolGroup = "pageObject" | "agent" | "webmcp";
@@ -16,6 +17,12 @@ export type LiveTool = {
   className?: string;
   /** Its author marked it destructive: a call cannot be undone. */
   destructive?: true;
+  /** Whether a call would run it now (ADR-0062). */
+  available?: boolean;
+  /** Why it would not, when there is a reason. */
+  reason?: string;
+  /** For a rooted action: whether it would run on each item on the page. */
+  items?: readonly Judged[];
 };
 
 /**

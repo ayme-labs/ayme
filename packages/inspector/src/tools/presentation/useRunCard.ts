@@ -14,6 +14,7 @@ import {
   withArgument,
 } from "../domain/fields";
 import type { RunCardProps } from "./RunCard";
+import { useItemGroups } from "./useItemGroups";
 import { usePick } from "./usePick";
 
 /** The JSON editor's text, and its syntax error, if any. */
@@ -72,11 +73,13 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
+  const shown = !head || open;
   const { pick, setPick, target, onViewItem, goneItem } = usePick(
     item,
     items,
-    !head || open
+    shown
   );
+  const itemGroups = useItemGroups(items, shown ? target : undefined);
 
   const collection = tool.rooted === true;
   const picking = collection && !onViewItem;
@@ -136,6 +139,7 @@ export function useRunCard({
     picking,
     target,
     goneItem,
+    itemGroups,
     look,
     last,
     lastSuccess,

@@ -97,7 +97,10 @@ export function InspectorApp({
       renderRun,
     }),
     toolsLens({
-      tools: live,
+      tools: live.map((tool) => ({
+        ...tool,
+        items: runtime.toolInstances.get(tool.name),
+      })),
       definitionText: runtime.definitionText,
       selection,
       onSelect: setSelection,

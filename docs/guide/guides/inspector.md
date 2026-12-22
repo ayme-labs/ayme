@@ -60,7 +60,7 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
   ![The Model lens: the page's models, with ListItem selected, its two Page Objects on the page and its action mark](../images/inspector-model.png)
 
-- **Tools**: the Page Object Tools of the page, and the WebMCP Tools the page registers itself, below. The run card of a tool that cannot run now says why, or "No reason given." when its action's check gave none; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
+- **Tools**: the Page Object Tools of the page, and the WebMCP Tools the page registers itself, below. While some of a group's tools cannot run now, those that can come first, under **Can run now**, and the others under **Can't run** with the reason, or "No reason given." when the action's check gave none. A tool moves between them as the page changes. One that can run on some of its instances only shows on how many, such as **35 of 40**. The run card says why too; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
 
   ![The Tools lens: the page's Page Object Tools, with ListItem.mark selected, its run card with the instance picker and the state to set, and what the model sees](../images/inspector-tools.png)
 
@@ -68,6 +68,6 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
 ## Running tools
 
-Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first. The card starts on the first one that can run, or on the first when none can, and the arrow keys move between them. The card keeps to that instance when others come and go around it, and so does the card on a Page Object's own detail, as long as your app keeps that instance's element. An app that reuses its row elements, such as a React list with `key={index}`, moves another item into the picked element, and **Run** acts on that one. Once the instance leaves the page, or the page loads again, the card says so, and **Run** stays off until you pick again.
+Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first. The card starts on the first one that can run, or on the first when none can, and the arrow keys move between them. The instances it cannot run on are folded under their reason; open it to pick one all the same. The card keeps to that instance when others come and go around it, and so does the card on a Page Object's own detail, as long as your app keeps that instance's element. An app that reuses its row elements, such as a React list with `key={index}`, moves another item into the picked element, and **Run** acts on that one. Once the instance leaves the page, or the page loads again, the card says so, and **Run** stays off until you pick again.
 
 A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round. Until its turn comes, its run card says **Waiting for its turn…**, and **Run** stays off until the Run ends. Your agent gets the same answers with the Inspector open or closed.

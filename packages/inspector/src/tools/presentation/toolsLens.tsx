@@ -1,27 +1,17 @@
-import { GlobeIcon, WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
-
-import { DestructiveMark, ModelLink, QualifiedName } from "../../shared/view";
+import { DestructiveMark, ModelLink } from "../../shared/view";
 import { WhatTheModelSees } from "../../shared/presentation";
 import {
   type Lens,
   type RenderRun,
   type Selection,
 } from "../../navigation/domain";
-import { NavItem } from "../../navigation/view";
 import {
   listedGroup,
   listTools,
   toolKindLabels,
-  type ListedGroup,
   type LiveTool,
 } from "../domain/toolGroups";
-
-/** Each group's icon, once on its title rather than on every row. */
-const groupIcons: Record<ListedGroup, LucideIcon> = {
-  pageObject: ZapIcon,
-  webmcp: GlobeIcon,
-  agent: WrenchIcon,
-};
+import { ToolTree } from "./ToolTree";
 
 /**
  * The Tools lens: the live tools it is given, the ones the panel can run
@@ -51,45 +41,11 @@ export function toolsLens({
     id: "tools",
     label: "Tools",
     tree: (
-      <div className="flex flex-col">
-        {listed.map(({ group, label, tools }) => {
-          const Icon = groupIcons[group];
-          return (
-            <section key={group} aria-labelledby={`tool-group-${group}`}>
-              <h3
-                id={`tool-group-${group}`}
-                className="mx-2 mt-3.5 mb-1 flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-              >
-                <Icon className="size-3.5 flex-none" aria-hidden />
-                {label} · {tools.length}
-              </h3>
-              <ul aria-label={label}>
-                {tools.map((tool) => (
-                  <li key={tool.name} className="relative">
-                    <NavItem
-                      // Named by the name whole: its two parts would read apart.
-                      aria-label={tool.name}
-                      // Shown on its page only; assistive technology hears it in the list too.
-                      aria-description={
-                        tool.destructive ? "Destructive" : undefined
-                      }
-                      selected={tool.name === selectedTool}
-                      onClick={() =>
-                        onSelect({ kind: "tool", name: tool.name })
-                      }
-                    >
-                      <QualifiedName
-                        name={tool.name}
-                        className="font-mono text-xs"
-                      />
-                    </NavItem>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+      <ToolTree
+        listed={listed}
+        selectedTool={selectedTool}
+        onSelect={(name) => onSelect({ kind: "tool", name })}
+      />
     ),
     searchEntries: listed.flatMap(({ tools }) =>
       tools.map((tool) => ({

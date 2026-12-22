@@ -137,6 +137,8 @@ export function useInspectorRuntime() {
      */
     itemsOf: (toolName: string) =>
       itemsOf(toolName, members, structure, toolInstances.get(toolName)),
+    /** Whether each rooted action would run on each of its items, by its tool's name. */
+    toolInstances,
     /** The runs made from the panel, newest first. */
     runs,
     /** The runs made from the panel that the Tab has not started yet. */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
@@ -71,13 +71,18 @@ const runSlot: RenderRun = ({ toolName }) => (
 );
 
 function renderTools({
-  tools = [pageObjects, anotherTool, addItem],
+  tools: given = [pageObjects, anotherTool, addItem],
   onSelect = vi.fn(),
 }: {
   tools?: LiveTool[];
   onSelect?: (selection: Selection) => void;
 } = {}) {
+  let change!: (tools: LiveTool[]) => void;
   function Harness() {
+    const [tools, setTools] = useState(given);
+    useEffect(() => {
+      change = setTools;
+    }, []);
     const [selection, setSelection] = useState<Selection>(pageSelection);
     const select = (next: Selection) => {
       onSelect(next);
@@ -103,6 +108,10 @@ function renderTools({
     );
   }
   unmounts.push(renderPart(<Harness />));
+  return {
+    /** Lists other tools, as when the page changed. */
+    change: (tools: LiveTool[]) => change(tools),
+  };
 }
 
 it("lists the live tools as Page Object Tools and Agent Tools, with page_objects among the Page Object Tools", async () => {
@@ -129,6 +138,102 @@ it("marks only the tool whose page is open as the current one", async () => {
   expect(
     await navigator.tools.tool("another_tool").getAttribute("aria-current")
   ).toBeNull();
+});
+
+const archive: LiveTool = {
+  name: "ListItem.archive",
+  inputSchema: { type: "object", properties: {} },
+  group: "pageObject",
+  className: "ListItem",
+  available: true,
+};
+const covered = { available: false, reason: "Covered" };
+const archived = { available: false, reason: "Archived" };
+
+it("lists the tools that can run first, and the others under the reason they can't", async () => {
+  renderTools({
+    tools: [
+      { ...addItem, ...covered },
+      { ...archive, items: [covered, {}, {}] },
+      { ...archive, name: "ListItem.mark", items: [archived, archived] },
+      { ...archive, name: "ListItem.move", items: [archived, covered] },
+      { ...archive, name: "ListItem.remove", destructive: true, ...covered },
+      { ...archive, name: "ListItem.show" },
+      anotherTool,
+    ],
+  });
+  const { tools } = navigator;
+
+  await expect
+    .poll(() => tools.verdicts())
+    .toEqual([
+      ["Can run now · 2", ["ListItem.archive", "ListItem.show"]],
+      ["Can't run · 2Covered", ["ListPage.addItem", "ListItem.remove"]],
+      ["Can't run · 1Archived", ["ListItem.mark"]],
+      ["Can't run · 1For more than one reason", ["ListItem.move"]],
+    ]);
+  expect(Object.keys(await tools.listed())).toEqual([
+    "Page Object Tools",
+    "Agent Tools",
+  ]);
+  const row = async (name: string) => [
+    await tools.tool(name).textContent(),
+    await tools.tool(name).getAttribute("aria-description"),
+  ];
+  expect(await row("ListItem.archive")).toEqual([
+    "ListItem.archive2 of 3",
+    "Can run on 2 of 3 items",
+  ]);
+  expect(await row("ListItem.show")).toEqual(["ListItem.show", null]);
+  expect(await row("ListItem.remove")).toEqual([
+    "ListItem.remove",
+    "Destructive. Can't run: Covered",
+  ]);
+  expect(await row("ListItem.move")).toEqual([
+    "ListItem.move",
+    "Can't run on any of 2 items, for 2 reasons",
+  ]);
+});
+
+it("has no headings while each tool can run, nor one for tools that can when none can", async () => {
+  renderTools();
+  await expect
+    .poll(() => navigator.tools.tool("ListPage.addItem").count())
+    .toBe(1);
+  expect(await navigator.tools.verdicts()).toEqual([]);
+  unmounts.pop()!();
+
+  renderTools({ tools: [{ ...addItem, ...covered }] });
+  await expect
+    .poll(() => navigator.tools.verdicts())
+    .toEqual([["Can't run · 1Covered", ["ListPage.addItem"]]]);
+});
+
+it("keeps the focus on a tool that moves between groups, and takes none from elsewhere", async () => {
+  const { change } = renderTools({ tools: [addItem, archive] });
+  const tool = navigator.tools.tool("ListPage.addItem");
+  const focused = () =>
+    navigator.root.evaluate((root) =>
+      (root.getRootNode() as Document).activeElement?.getAttribute("aria-label")
+    );
+  await tool.press("Shift");
+
+  change([{ ...addItem, ...covered }, archive]);
+
+  await expect
+    .poll(() => navigator.tools.verdicts())
+    .toEqual([
+      ["Can run now · 1", ["ListItem.archive"]],
+      ["Can't run · 1Covered", ["ListPage.addItem"]],
+    ]);
+  expect(await focused()).toBe("ListPage.addItem");
+
+  await navigator.searchBox.press("Shift");
+  const elsewhere = await focused();
+  change([addItem, archive]);
+
+  await expect.poll(() => navigator.tools.verdicts()).toEqual([]);
+  expect(await focused()).toBe(elsewhere);
 });
 
 it("marks a destructive tool on its page only, with the destructive mark beside its name", async () => {
