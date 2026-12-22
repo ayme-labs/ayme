@@ -1730,7 +1730,15 @@ it("outlines the element under the mouse while picking, apart from the page's st
   await expect.poll(() => outlined(browser.page)).toBeNull();
 
   await browser.ask({ kind: "pick", on: true });
-  await browser.toldOf("picking", ({ on }) => on);
+  // The second pick's own signal: the first one's would let the mouse move
+  // before the page outlines what it is over.
+  await expect
+    .poll(
+      () =>
+        browser.told.filter((signal) => signal.kind === "picking" && signal.on)
+          .length
+    )
+    .toBe(2);
   await mouseOver(first);
   await expect.poll(() => outlined(browser.page)).not.toBeNull();
   await browser.ask({ kind: "pick", on: false });
