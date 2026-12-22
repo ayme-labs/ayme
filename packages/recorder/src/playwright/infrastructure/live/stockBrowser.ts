@@ -505,6 +505,9 @@ async function openPage(
   const passing = new Map<Page, Passing>();
   /** The latest pass-on asked for on each page, resolved once it is over. */
   const passedOn = new Map<Page, Promise<unknown>>();
+  /** It lets go of the pages: what one still held then is passed on as it
+   * is told of. */
+  let lettingGo = false;
   /** The pages put back behind a dialog as it lets go. */
   const releasedBehindDialog = new Set<Page>();
 
@@ -525,6 +528,16 @@ async function openPage(
     );
     return turn;
   }
+
+  /** Passes on an input no answer is told of, as it lets go. */
+  const passOnUnasked = ({
+    frame,
+    input,
+  }: {
+    frame: Frame;
+    input: HeldByPage;
+  }) =>
+    void passOnInTurn(frame.page(), () => passOn(frame, input)).catch(() => {});
 
   /** Hears the page's dialogs on its own DevTools session, which answers
    * none: Playwright's own connection leaves them to the person
@@ -642,6 +655,8 @@ async function openPage(
       if (leaving.has(frame) && pressed.get(page)?.frame === frame)
         pressOnly(page);
       leaving.delete(frame);
+      // Its new document is put back too (`putBackPage`).
+      if (lettingGo) void passOnInTurn(page, async () => true);
       if (frame === page.mainFrame())
         tell({ kind: "pageNavigated", page: id, url: frame.url() });
     });
@@ -672,6 +687,7 @@ async function openPage(
       // report can come from now on.
       const untouched = input.kind === "click" && input.untouched;
       if (untouched) awaitReport(page, input, id);
+      else if (lettingGo) passOnUnasked({ frame, input });
       else held.set(id, { frame, input });
       heldBy.set(pageId, [
         ...(heldBy.get(pageId) ?? []),
@@ -1517,50 +1533,73 @@ async function openPage(
    * stays open: nothing held back or watched any more, and Playwright's
    * recorder switched off in every document, since its in-page part keeps
    * the last mode it heard of once the connection is gone. A click still
-   * held, or waiting for its turn, is passed on, except on a page whose
-   * dialog is open, or opens meanwhile: such a page carries out nothing
-   * until the person answers, which may be after the connection closed, so
-   * it is not waited for, and a click held there is dropped, as nothing
-   * could pass it on then
-   * (`putBackBehindDialog`).
+   * held, waiting for its turn, or told of only now, is passed on, except on
+   * a page whose dialog is open, or opens meanwhile: such a page carries out
+   * nothing until the person answers, which may be after the connection
+   * closed, so it is not waited for, and a click held there is dropped, as
+   * nothing could pass it on then (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
+    lettingGo = true;
     const frames = everyFrame();
-    const putBackEveryFrame = () =>
-      everyFrame().map((frame) =>
-        unlessDialog(
-          frame.page(),
-          frame.evaluate(putBackCalls()).catch(() => {})
-        )
-      );
     // A dialog can open while it lets go, as one a click passed on here
     // opens: the calls already sent to its page wait behind it.
     const behindDialogs: Promise<void>[] = [];
     const opened = (page: Page) =>
       void behindDialogs.push(putBackBehindDialog(page));
     dialogWaits.add(opened);
-    for (const { frame, input } of held.values())
-      void passOnInTurn(frame.page(), () => passOn(frame, input)).catch(
-        () => {}
-      );
+    // A document that starts from now on holds nothing.
+    const startsOff = unlessDialog(
+      undefined,
+      context.addInitScript(startGate, { on: false, change: ++gateChanges })
+    ).catch(() => {});
+    held.forEach(passOnUnasked);
     held.clear();
     const putBack = Promise.all([
-      ...putBackEveryFrame(),
+      ...[...pages.values()].map((page) => putBackPage(page, startsOff)),
       ...[...dialogsOpen].map(putBackBehindDialog),
-      // An input passed on can load a document, which starts with the
-      // recorder's scripts, its toolbar among them.
-      ...[...passedOn].map(([page, last]) =>
-        unlessDialog(page, last).then(() => Promise.all(putBackEveryFrame()))
-      ),
       switchPlaywrightRecorderOff(frames),
     ]).then(() => Promise.all(behindDialogs));
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      putBack,
-      new Promise((resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS))),
+    const late = await Promise.race([
+      putBack.then(() => false),
+      new Promise<boolean>(
+        (resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS, true))
+      ),
     ]);
     clearTimeout(timer);
     dialogWaits.delete(opened);
+    // A gate open for a click that never comes would take the person's next
+    // press at its place for that click's.
+    if (late)
+      for (const frame of everyFrame())
+        void frame.evaluate(closeGate).catch(() => {});
+  }
+
+  /** Puts a page's documents back, once more after each input passed on
+   * and each document that loaded meanwhile: a document has told of all it
+   * held when it answers, and one that loads starts with the recorder's
+   * scripts, its toolbar among them. `startsOff`: from then on, one that
+   * loads holds nothing. */
+  async function putBackPage(
+    page: Page,
+    startsOff: Promise<unknown>
+  ): Promise<void> {
+    for (let over: Promise<unknown> | undefined; ;) {
+      await Promise.all([
+        startsOff,
+        ...page.frames().map((frame) =>
+          unlessDialog(
+            page,
+            frame.evaluate(putBackCalls()).catch(() => {})
+          )
+        ),
+      ]);
+      const last = passedOn.get(page);
+      if (last === over) return;
+      await unlessDialog(page, last!);
+      over = last;
+    }
   }
 
   /**

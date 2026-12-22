@@ -1560,6 +1560,74 @@ it.runIf(attaching)(
   }
 );
 
+// The page handles the click before the calls that put it back, and what it
+// tells of the click comes after them. letGoOrders.integration.test.ts goes
+// through the other orders.
+it.runIf(attaching)(
+  "passes on a click that a busy page tells of only as it lets go, so that the page gets it and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await holding(browser);
+    const at = (await browser.page.locator("#third").boundingBox())!;
+    const busy = browser.page.waitForEvent("console");
+    const done = browser.page.evaluate(() => {
+      console.log("busy");
+      for (const end = Date.now() + 500; Date.now() < end;);
+    });
+    await busy;
+
+    const clicked = browser.page.mouse.click(at.x + 5, at.y + 5);
+    await browser.letGo();
+    await Promise.all([done, clicked]);
+
+    const events = await browser.page.evaluate<string[]>("window.events");
+    expect(events.filter((event) => event.startsWith("click"))).toEqual([
+      "click third",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// Letting go opens the gate for good (`stopGateAndWatch`), here after the
+// person let go and before the next task, in which the gate acts on a press
+// no click followed: what it held then, nothing would pass on.
+it("holds nothing for a press no click followed once its gate was opened for good: the page takes clicks again", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>${NOTING}<script>
+      document.getElementById("open").addEventListener("mousedown", (event) =>
+        event.currentTarget.remove()
+      );
+    </script>`
+  );
+  await holding(browser);
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await browser.page.evaluate(() => {
+    const gate = (
+      window as unknown as {
+        __aymeRecorderGate: {
+          set: (on: boolean) => boolean;
+          letThrough: (upTo: number) => void;
+        };
+      }
+    ).__aymeRecorderGate;
+    window.addEventListener(
+      "mouseup",
+      () => {
+        gate.set(false);
+        gate.letThrough(Infinity);
+      },
+      { once: true }
+    );
+  });
+  await mouse.up();
+
+  await clicksReach(browser, browser.page.mainFrame());
+});
+
 // The click on the frame gives it the focus, so a key held in the page before
 // it is passed on to the frame, whose gate holds it as a key of the person's.
 it.runIf(attaching)(

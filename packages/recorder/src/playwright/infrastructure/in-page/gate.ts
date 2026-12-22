@@ -57,7 +57,7 @@ export type Gate = {
   /** Closes the gate after an input that never arrived. */
   close(): void;
   /** Lets what follows through, unless the document held an input after
-   * the `upTo`th. */
+   * the `upTo`th. Up to Infinity, it does for good. */
   letThrough(upTo: number): void;
   /** The click the gate told of that an event is: a held click as it
    * reached the page once sent on, or one that reached it untouched; null
@@ -185,6 +185,8 @@ export function gateIn(held: string, rules: GateWith): void {
   let pressing: number | undefined;
   /** The element that press was made on. */
   let pressedOn: Element | null = null;
+  /** Tells what came of a press that ended, unless its click came. */
+  let conclude: (() => void) | undefined;
   /** The codes of held keys whose release is the gate's too. */
   const swallowKeyUp = new Set<string>();
   /** The events of the clicks told of that reached the page, with the
@@ -268,6 +270,9 @@ export function gateIn(held: string, rules: GateWith): void {
     },
     letThrough: (upTo) => {
       if (seq <= upTo) holding = false;
+      // Telling of a press that just ended would hold what follows again,
+      // with nothing left to pass it on.
+      if (upTo === Infinity) conclude = undefined;
     },
     pick: (on) => {
       picking = on;
@@ -428,7 +433,8 @@ export function gateIn(held: string, rules: GateWith): void {
     notePress(event);
     const press = pressing;
     if (press === undefined) return;
-    setTimeout(() => {
+    conclude = () => {
+      conclude = undefined;
       if (pressing !== press) return;
       pressing = undefined;
       // What follows is held as after a click that reached the page
@@ -436,7 +442,8 @@ export function gateIn(held: string, rules: GateWith): void {
       holding = true;
       seq += 1;
       tell({ kind: "pressOnly", press, seq, document: thisDocument });
-    });
+    };
+    setTimeout(() => conclude?.());
   };
   /** Whether a click went to the element its press was made on
    * (`clickOnPressed`). */

@@ -26,5 +26,8 @@ export default defineFastLaneConfig(
   mergeConfig(
     baseConfig,
     defineConfig({ test: { sequence: { sequencer: FastestFirst } } })
-  )
+  ),
+  // It runs the page's scripts from their text, where the helpers a mutation
+  // run writes into the rules they call are missing.
+  { exclude: ["**/letGoOrders.integration.test.ts"] }
 );
