@@ -57,10 +57,7 @@ export function InspectorApp({
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
   // SPIKE (one window): a Session's window records too; null anywhere else.
   const oneWindow = useContext(OneWindowContext);
-  const { selection } = viewState;
-  // The Record lens is concept A's: with it gone, its tab shows the page's.
-  const activeLens =
-    viewState.lens === "record" && !oneWindow?.lens ? "page" : viewState.lens;
+  const { lens: activeLens, selection } = viewState;
   const setActiveLens = (lens: LensId) =>
     setViewState((current) => ({ ...current, lens }));
   const setSelection = (selection: Selection) =>
@@ -110,14 +107,6 @@ export function InspectorApp({
       renderRun,
     }),
   ];
-  if (oneWindow?.lens)
-    lenses.push({
-      id: "record",
-      label: "Record",
-      tree: oneWindow.lens.tree,
-      searchEntries: [],
-      detail: () => undefined,
-    });
   // One pin, and it is the selection: the solid highlight follows it.
   const pinKey = JSON.stringify(pinTarget(lenses, selection) ?? null);
   const { pin } = runtime.highlight;
@@ -195,7 +184,7 @@ export function InspectorApp({
       lens: object ? "page" : "model",
     }));
   };
-  const region = oneWindow?.region ? (
+  const region = oneWindow ? (
     <RunsRegion
       label="Activity"
       collapsed={!viewState.runs.open}
@@ -216,8 +205,6 @@ export function InspectorApp({
       This Session has no Tab open. Once a tab is open in its browser, the
       Inspector shows it.
     </Empty>
-  ) : activeLens === "record" && oneWindow?.lens ? (
-    oneWindow.lens.pane
   ) : (
     ((stale ? viewOf(pageSelection) : view) ?? (
       <Empty>Nothing to show for this selection.</Empty>
@@ -252,9 +239,6 @@ export function InspectorApp({
           theme={preferences.theme}
           onThemeChange={(theme) => updatePreferences({ theme })}
           fullscreen={fullscreen}
-          headerExtra={oneWindow?.header({
-            toRecordLens: () => setActiveLens("record"),
-          })}
         >
           {inspectorBody}
         </WindowShell>

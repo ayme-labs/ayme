@@ -17,6 +17,7 @@ import { failItsRun, stockBrowser } from "../../playwright/infrastructure";
 import {
   failed,
   SessionStartError,
+  windowInRecordedBrowser,
   type SessionAnswer,
 } from "../../session/domain";
 import {
@@ -91,10 +92,10 @@ export const serveSession = ({
     yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () =>
-          listen(socket, (asked) =>
+          listen(socket, (asked, gone) =>
             Effect.runPromise(
               Deferred.await(served).pipe(
-                Effect.flatMap((session) => session.ask(asked))
+                Effect.flatMap((session) => session.ask(asked, gone))
               )
             )
           ),
@@ -122,6 +123,20 @@ export const serveSession = ({
                             ...recorder,
                             name,
                             origin: () => origin,
+                            refusal: () =>
+                              Effect.runPromise(
+                                Deferred.await(served).pipe(
+                                  Effect.flatMap(
+                                    (session) => session.windowInside
+                                  )
+                                )
+                              ).then((inside) =>
+                                inside
+                                  ? windowInRecordedBrowser(
+                                      `${origin}/inspector`
+                                    )
+                                  : undefined
+                              ),
                             address: () =>
                               Effect.runPromise(
                                 Deferred.await(served).pipe(

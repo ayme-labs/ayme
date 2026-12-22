@@ -4,7 +4,7 @@ import type { SessionRequest } from "@ayme-dev/session";
 export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
                     [--load-storage <file>] [--save-storage <file>]
        ayme capture --cdp=<url>
-       ayme open [url] [--headed]
+       ayme open [url] [--headed] [--inspect]
        ayme attach --cdp=<url>
        ayme page-objects [--tab=<id> | --tab=<url>]
        ayme tools [--tab=<id> | --tab=<url>]
@@ -22,6 +22,8 @@ export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
                  connects to. A relative <url> resolves against the baseURL
                  of the project's Playwright config.
   --headed       Open that Chromium with a visible window.
+  --inspect      Open it with a visible window, and the Inspector on the
+                 Session beside it, in a browser of its own.
   attach --cdp=<url>
                  Start a Session in this folder on a Chromium that is
                  already running, at the address of its DevTools protocol,
@@ -112,7 +114,12 @@ export type Command =
   | { kind: "capture"; target: CaptureTarget }
   | ({
       kind: "open";
-      open: { readonly url?: string; readonly headed: boolean };
+      open: {
+        readonly url?: string;
+        readonly headed: boolean;
+        /** SPIKE (one window): the Inspector window opens beside the app. */
+        readonly inspect?: true;
+      };
       json: boolean;
     } & Named)
   | ({ kind: "attach"; cdp: string; json: boolean } & Named)
@@ -164,9 +171,10 @@ export function readCommand(
 }
 
 /** The options of a Session's commands beyond the global --json and -s. */
-type SessionOption = "headed" | "cdp" | "params" | "tab";
+type SessionOption = "headed" | "inspect" | "cdp" | "params" | "tab";
 const SESSION_OPTIONS: readonly SessionOption[] = [
   "headed",
+  "inspect",
   "cdp",
   "params",
   "tab",
@@ -175,6 +183,7 @@ const SESSION_OPTIONS: readonly SessionOption[] = [
 const SESSION_PARSE_OPTIONS = {
   help: { type: "boolean", short: "h" },
   headed: { type: "boolean" },
+  inspect: { type: "boolean" },
   json: { type: "boolean" },
   cdp: { type: "string" },
   session: { type: "string", short: "s" },
@@ -196,6 +205,7 @@ const SESSION_VALUE_OPTIONS: readonly string[] = Object.entries(
 type SessionValues = {
   help?: boolean;
   headed?: boolean;
+  inspect?: boolean;
   json?: boolean;
   cdp?: string;
   session?: string;
@@ -247,13 +257,15 @@ const listing = (
 
 const SESSION_COMMANDS: Readonly<Record<string, SessionCommand>> = {
   open: {
-    takes: ["headed"],
+    takes: ["headed", "inspect"],
     words: [0, 1],
     read: ({ words: [url], values, json, named }) => ({
       kind: "open",
       open: {
         ...(url === undefined ? {} : { url }),
-        headed: values.headed ?? false,
+        // SPIKE (one window): a person inspects an app they can see.
+        headed: (values.headed || values.inspect) ?? false,
+        ...(values.inspect ? { inspect: true as const } : {}),
       },
       json,
       ...named,

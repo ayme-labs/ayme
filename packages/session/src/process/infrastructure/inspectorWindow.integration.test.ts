@@ -66,6 +66,15 @@ async function serve({ heldScript: held = false } = {}) {
       request: { open: { headed: false } },
       name: "shop",
       inspectorScript: script,
+      // A Recorder that only says where its channel is.
+      recorder: {
+        command: [
+          process.execPath,
+          "-e",
+          'console.log("Recorder UI: http://127.0.0.1:1/"); setInterval(() => {}, 1e9);',
+        ],
+        projectDir: made,
+      },
     }).pipe(Effect.provide(layer), Scope.provide(scope))
   );
   const ask = async (request: Parameters<typeof session.ask>[0]) => {
@@ -573,4 +582,25 @@ describe("closing, within the one limit of how long it waits for the windows", (
 
     await ended;
   });
+});
+
+// SPIKE (one window): the Recorder records every page of the Session's
+// browser, so the window it shows would be in the recording.
+it("starts no Recorder while a tab of the Session's own browser shows the window, and says why", async () => {
+  const { address, browser } = await serve();
+  const record = async () => {
+    const answer = await fetch(new URL("/inspector/recorder", address), {
+      method: "POST",
+      headers: { origin: new URL(address).origin },
+    });
+    return (await answer.json()) as { error?: string; channel?: string };
+  };
+  const tab = browser.openTab(address);
+
+  expect((await record()).error).toMatch(
+    /^This window is open in a tab of the browser it would record/
+  );
+
+  tab.close();
+  expect(await record()).toEqual({ channel: "ws://127.0.0.1:1/channel" });
 });

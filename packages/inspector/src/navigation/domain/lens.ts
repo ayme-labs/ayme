@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import type { HighlightTarget } from "./highlight";
 import type { Selection } from "./selection";
 
-// SPIKE (one window): "record" is concept A's lens, in a Session's window.
-export type LensId = "page" | "model" | "tools" | "record";
+export type LensId = "page" | "model" | "tools";
 
 /** One thing search can find. Picking it selects it and shows its lens. */
 export type SearchEntry = {

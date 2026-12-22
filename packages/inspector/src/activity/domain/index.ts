@@ -3,6 +3,7 @@ export {
   happened,
   type ActivityRow,
   type ActivityShow,
+  type Recorded,
   type RecordedStep,
   type RecordingSpan,
 } from "./activityRows";

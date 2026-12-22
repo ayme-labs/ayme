@@ -2,9 +2,8 @@
 // that records too. Opens the inbox fixture in a Session, then that
 // Session's Inspector window.
 //
-//   node spike/one-window.mjs                 opens both in visible browsers: you record
+//   node spike/one-window.mjs                 `ayme open --inspect`: you record, until Ctrl+C
 //   node spike/one-window.mjs --shots=<dir>   a scripted flow, with a screenshot of each state
-//   node spike/one-window.mjs --concept=lens  starts on concept A, "Record lens"
 //
 // Run it from apps/recorder-fixture, after `pnpm turbo build --filter=@ayme-dev/cli...`.
 import { spawn } from "node:child_process";
@@ -23,8 +22,6 @@ const args = new Map(
   })
 );
 const shots = args.get("shots");
-const manual = shots === undefined;
-const concept = args.get("concept") ?? "timeline";
 
 const cliManifest = createRequire(import.meta.url).resolve(
   "@ayme-dev/cli/package.json"
@@ -78,14 +75,17 @@ const cleanUp = async () => {
 process.on("SIGINT", () => void cleanUp().then(() => process.exit(130)));
 
 try {
+  if (shots === undefined) {
+    // The command a person runs: it opens the app and the window beside it.
+    console.log(await run("open", `${origin}/inbox.html`, "--inspect"));
+    console.log(
+      "Press Record in the window, use the inbox, then Finish. Ctrl+C here ends the Session."
+    );
+    await new Promise(() => {});
+  }
   // 1. The Session: it builds the project's Page Objects and opens the page.
   const opened = JSON.parse(
-    await run(
-      "open",
-      `${origin}/inbox.html`,
-      ...(manual ? ["--headed"] : []),
-      "--json"
-    )
+    await run("open", `${origin}/inbox.html`, "--json")
   );
   const address = /https?:\/\/[\w.]+:\d+/.exec(JSON.stringify(opened))[0];
   // 2. Its Inspector window, in a browser of its own: the Recorder records
@@ -93,43 +93,34 @@ try {
   const inspect = await run("inspect", "--json");
   const windowUrl = /https?:\/\/[\w.]+:\d+\/inspector/.exec(inspect)[0];
   console.log(`Session "${session}" on ${address}`);
-  console.log(`Inspector window: ${windowUrl}?concept=${concept}`);
+  console.log(`Inspector window: ${windowUrl}`);
 
-  windowBrowser = await chromium.launch({ headless: !manual });
+  windowBrowser = await chromium.launch();
   const context = await windowBrowser.newContext({
-    viewport: manual ? null : { width: 1180, height: 820 },
+    viewport: { width: 1180, height: 820 },
   });
   // The window mounts in a closed shadow root, which this script's locators
   // cannot reach: open it, as the Inspector's own dogfooding does.
-  if (!manual) {
-    await context.addInitScript(() => {
-      const attachShadow = window.Element.prototype.attachShadow;
-      window.Element.prototype.attachShadow = function (init) {
-        return attachShadow.call(
-          this,
-          this.localName === "ayme-inspector" ? { ...init, mode: "open" } : init
-        );
-      };
-    });
-  }
+  await context.addInitScript(() => {
+    const attachShadow = window.Element.prototype.attachShadow;
+    window.Element.prototype.attachShadow = function (init) {
+      return attachShadow.call(
+        this,
+        this.localName === "ayme-inspector" ? { ...init, mode: "open" } : init
+      );
+    };
+  });
   const panel = await context.newPage();
-  await panel.goto(`${windowUrl}?concept=${concept}`);
+  await panel.goto(`${windowUrl}`);
 
-  if (manual) {
-    console.log(
-      "Press Record in the window, use the inbox, then Finish. Ctrl+C here ends the Session."
-    );
-    await new Promise(() => {});
-  } else {
-    await mkdir(shots, { recursive: true });
-    try {
-      await scripted(panel, address);
-    } catch (error) {
-      // What the window showed when the flow stopped: the fastest way to see why.
-      await panel.screenshot({ path: join(shots, "00-stopped-here.png") });
-      console.log(await panel.locator("body").ariaSnapshot());
-      throw error;
-    }
+  await mkdir(shots, { recursive: true });
+  try {
+    await scripted(panel, address);
+  } catch (error) {
+    // What the window showed when the flow stopped: the fastest way to see why.
+    await panel.screenshot({ path: join(shots, "00-stopped-here.png") });
+    console.log(await panel.locator("body").ariaSnapshot());
+    throw error;
   }
 } finally {
   await cleanUp();
@@ -238,17 +229,11 @@ async function scripted(panel, address) {
   await shot("08-dark");
   await theme.click();
 
-  await panel.getByRole("radio", { name: "Record lens" }).click();
-  await shot("09-concept-a-other-lens");
-  await panel.getByRole("radio", { name: "Record", exact: true }).click();
-  await shot("10-concept-a-record-lens");
-  await panel.getByRole("radio", { name: "One timeline" }).click();
-
   await button("Finish").click();
   await panel.getByText("Saved", { exact: true }).waitFor({ timeout: 30_000 });
   await addMessage("After the recording");
   await pause(800);
-  await shot("11-finished-with-a-package");
+  await shot("09-finished-with-a-package");
 
   await browser.close().catch(() => {});
   console.log(failures.length ? failures.join("\n") : "no page errors");

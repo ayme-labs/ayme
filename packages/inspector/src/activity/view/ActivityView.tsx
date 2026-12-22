@@ -80,6 +80,9 @@ export type ActivityViewProps = RowProps & {
   failed: boolean;
   /** What the engine says applies now, for each step's own controls. */
   commands: readonly RecorderCommandType[];
+  /** What the list adds now arrives while the person watches, so it moves
+   * in; what was there when the window opened does not. */
+  arriving: boolean;
   /** What the Recorder says of its setup, above the recording's first page. */
   setup?: string;
   onCommand: (command: RecorderCommand) => void;
@@ -287,6 +290,7 @@ function ActivityList({
   empty,
   controls,
   commands,
+  arriving,
   setup,
   onCommand,
   onAsk,
@@ -351,10 +355,11 @@ function ActivityList({
                   <RecordingMark
                     at={item.at}
                     live={item.live}
+                    number={item.recording}
                     clear={item.live ? controls.clear : null}
                     onCommand={onCommand}
                   />
-                  {setup && (
+                  {item.live && setup && (
                     <div className="mt-2.5">
                       <Banner note={setup} />
                     </div>
@@ -370,7 +375,7 @@ function ActivityList({
                   {item.visit.inputsNotRecorded && (
                     <Banner note={INPUTS_NOT_RECORDED} />
                   )}
-                  <EntryFrame Icon={GlobeIcon} line={line}>
+                  <EntryFrame Icon={GlobeIcon} line={line} arriving={arriving}>
                     <p className="m-0 text-xs break-all text-muted-foreground">
                       {item.visit.cause === "openPage"
                         ? "Opened"
@@ -386,9 +391,10 @@ function ActivityList({
                 return (
                   <li key={item.key} className="list-none">
                     <GapRow
+                      arriving={arriving}
                       id={entry.id}
                       line={line}
-                      review={reviewOf(entry, commands)}
+                      review={reviewOf(entry, item.live ? commands : [])}
                       onCommand={onAsk}
                     />
                   </li>
@@ -399,9 +405,10 @@ function ActivityList({
               return (
                 <li key={item.key} className="list-none">
                   <EntryCard
+                    arriving={arriving}
                     entry={entry}
                     line={line}
-                    card={entryCardOf(entry, commands)}
+                    card={entryCardOf(entry, item.live ? commands : [])}
                     onCommand={onAsk}
                     foldChanges={Boolean(changes)}
                     before={
@@ -476,11 +483,13 @@ function ActivityList({
  * it ends, are its stretch. While it runs it offers the Recorder's Clear,
  * which throws away the steps and keeps the Runs. */
 function RecordingMark({
+  number,
   at,
   live,
   clear,
   onCommand,
 }: {
+  number: number;
   at: number;
   live: boolean;
   clear: Controls["clear"];
@@ -495,7 +504,7 @@ function RecordingMark({
           live ? "bg-destructive" : "bg-muted-foreground"
         )}
       />
-      Recording
+      Recording {number}
       {at < Number.MAX_SAFE_INTEGER && (
         <span className="font-normal text-muted-foreground tabular-nums">
           {clockTime(at)}

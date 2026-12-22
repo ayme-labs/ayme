@@ -5,6 +5,7 @@
  */
 @import "tailwindcss" source(none);
 @import "@ayme-dev/design-system/theme.css";
+@import "@ayme-dev/design-system/panel.css";
 
 @source "../";
 /* SPIKE (one window): the Recorder window's cards, which the window shows. */
@@ -35,22 +36,10 @@
   }
 
   /*
-   * On touch: a tap answers at once and doesn't flash grey over the press
-   * feedback, and a long press on a control doesn't select its label. Text
-   * the panel shows stays selectable. A base style, so a control's own
-   * `touch-none` still wins.
+   * On touch, a tap doesn't flash grey over the press feedback.
    */
   [data-ayme-inspector-root] {
     -webkit-tap-highlight-color: transparent;
-  }
-
-  :is(button, [role="button"], a, label, select) {
-    touch-action: manipulation;
-  }
-
-  :is(button, [role="button"]) {
-    -webkit-user-select: none;
-    user-select: none;
   }
 }
 
@@ -147,69 +136,4 @@
 @theme inline {
   --color-syntax-string: var(--sh-string);
   --color-syntax-ref: var(--sh-ref);
-}
-
-/*
- * Stronger borders than the design system's, so the panel's regions, cards
- * and controls stay distinct in both themes. Inputs reach 3:1 against the
- * panel (WCAG non-text contrast); dividers and outlines stay quieter. The
- * palette has no step between 500 and 600 that reaches 3:1, so inputs mix one.
- */
-[data-ayme-inspector-root] {
-  --border: var(--color-neutral-500);
-  --sidebar-border: var(--color-neutral-500);
-  --input: color-mix(
-    in oklab,
-    var(--color-neutral-500),
-    var(--color-neutral-600) 65%
-  );
-}
-
-[data-ayme-inspector-root].dark {
-  --border: var(--color-neutral-700);
-  --sidebar-border: var(--color-neutral-700);
-  --input: color-mix(
-    in oklab,
-    var(--color-neutral-700),
-    var(--color-neutral-600) 60%
-  );
-}
-
-/*
- * The panel's own steps of the design system's colours. A selected row is a
- * step above a hovered one (the design system gives --accent and --muted one
- * colour), and in light, secondary and status text reach 4.5:1 (WCAG AA) on
- * the panel and on their own tints, as they already do in dark.
- */
-[data-ayme-inspector-root]:not(.dark) {
-  --accent: var(--color-neutral-300);
-  --muted-foreground: color-mix(
-    in oklab,
-    var(--color-neutral-600),
-    var(--color-neutral-700) 50%
-  );
-  --success: color-mix(
-    in oklab,
-    var(--color-green-600),
-    var(--color-green-700) 35%
-  );
-  --warning: var(--color-orange-600);
-  --destructive: var(--color-red-600);
-}
-
-[data-ayme-inspector-root].dark {
-  --accent: var(--color-neutral-700);
-}
-
-/* Asked for more contrast: stronger secondary text, and borders as inputs'. */
-@media (prefers-contrast: more) {
-  [data-ayme-inspector-root]:not(.dark) {
-    --muted-foreground: var(--color-neutral-700);
-    --border: var(--input);
-  }
-
-  [data-ayme-inspector-root].dark {
-    --muted-foreground: var(--color-neutral-300);
-    --border: var(--input);
-  }
 }

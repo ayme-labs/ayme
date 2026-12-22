@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { request, type RequestOptions } from "node:http";
 import { connect } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -241,7 +241,25 @@ describe("what the window's server answers", () => {
       type: "text/plain",
       body: "Bad request.",
     });
-    for (const path of ["/missing.js", "/..%2Fsecret"])
+    expect(await get(port, { path: "/missing.js" })).toEqual({
+      status: 404,
+      type: "text/plain",
+      body: "Not found.",
+    });
+  });
+
+  it("serves nothing outside its folder: not a file beside it, nor one in a folder whose name starts with its own", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "ayme-recorder-window-"));
+    const folder = join(parent, "window");
+    await mkdir(folder);
+    await writeFile(join(parent, "secret"), "beside");
+    await mkdir(join(parent, "window-sibling"));
+    await writeFile(join(parent, "window-sibling", "secret"), "sibling");
+    const server = await serveWindow(folder);
+    ends.push(() => server.close());
+    const port = Number(new URL(server.url).port);
+
+    for (const path of ["/..%2Fsecret", "/..%2Fwindow-sibling%2Fsecret"])
       expect(await get(port, { path }), path).toEqual({
         status: 404,
         type: "text/plain",

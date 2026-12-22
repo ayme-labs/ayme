@@ -277,8 +277,9 @@ function accept(ws: WebSocket, session: Pick<Session, "ask" | "events">) {
       })
     )
   );
-  // What it asked for is released with it. A Run it started goes on all the
-  // same, as one an agent started does: the Session keeps a Run's work.
+  // What it asked for is released with it, except its Runs, since a person
+  // who closes a window does not run them again: one still waiting for the
+  // Tab's turn starts too, unlike that of a killed command.
   const asked = new Set<Fiber.Fiber<void>>();
   ws.once("close", () => {
     for (const fiber of [hearing, ...asked])

@@ -16,14 +16,11 @@ export function WindowShell({
   theme,
   onThemeChange,
   fullscreen,
-  headerExtra,
   children,
 }: {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
   fullscreen?: WindowFullscreen;
-  /** SPIKE (one window): what the header shows before the theme switch. */
-  headerExtra?: ReactNode;
   children: ReactNode;
 }) {
   const { offered, active } = useSyncExternalStore(
@@ -40,7 +37,6 @@ export function WindowShell({
           layout="bottom"
           theme={theme}
           onThemeChange={onThemeChange}
-          extra={headerExtra}
           fullscreen={
             offered && fullscreen
               ? { active, onToggle: fullscreen.toggle }

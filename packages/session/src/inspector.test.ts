@@ -680,3 +680,49 @@ it("a Session served without a window says so to ayme inspect", async () => {
     text: "This Session serves no Inspector window.",
   });
 });
+
+// SPIKE (one window): `ayme open --inspect`.
+describe("the Inspector window ayme open --inspect opens", () => {
+  const inspecting = {
+    open: { headed: true, inspect: true },
+    inspector: WINDOW,
+  } as const;
+
+  it("opens beside the browser before the start is answered, which says so, and closes with the Session", async () => {
+    const { session, browser } = await startScriptedSession(inspecting);
+
+    const answer = await session.started;
+
+    expect(browser.windowsBeside).toEqual([WINDOW]);
+    expect(answer).toMatchObject({
+      ok: true,
+      data: { window: { address: WINDOW } },
+    });
+    expect(answer.text).toContain("The ayme window opened beside it.");
+    await session.ask({ stop: {} });
+    expect(browser.windowsBeside).toEqual([]);
+  });
+
+  it("ends no start when it does not open, and the answer says why", async () => {
+    const { session, browser } = await startScriptedSession({
+      ...inspecting,
+      held: true,
+    });
+    browser.refuseWindow("No display.");
+    browser.open();
+
+    const answer = await session.started;
+
+    expect(answer.ok).toBe(true);
+    expect(answer.text).toContain(
+      `The ayme window did not open: No display. Open ${WINDOW} in another browser.`
+    );
+  });
+
+  it("opens only when asked for", async () => {
+    const { session, browser } = await startScriptedSession(opening);
+
+    expect((await session.started).text).not.toContain("ayme window");
+    expect(browser.windowsBeside).toEqual([]);
+  });
+});

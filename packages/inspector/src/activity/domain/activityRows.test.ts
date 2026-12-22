@@ -2,7 +2,7 @@ import type { RecorderState, TimelineEntry } from "@ayme-dev/recorder/contract";
 import { expect, it } from "vitest";
 
 import type { Run } from "../../runs/domain";
-import { activityRows } from "./activityRows";
+import { activityRows, type Recorded } from "./activityRows";
 import { changeLines } from "./pageObjectChanges";
 
 const ORIGIN = 1_000_000;
@@ -10,12 +10,17 @@ const ORIGIN = 1_000_000;
 const step = (id: string, type: string, timestamp: number) =>
   ({ kind: "interaction", id, timestamp, interaction: { id, type } }) as never;
 
-const recording = (...entries: TimelineEntry[]) =>
-  ({
-    phase: "recording",
-    clockOrigin: ORIGIN,
-    visits: [{ visitId: "v1", entries }],
-  }) as unknown as RecorderState;
+const recording = (...entries: TimelineEntry[]): Recorded[] => [
+  {
+    number: 1,
+    span: {},
+    state: {
+      phase: "recording",
+      clockOrigin: ORIGIN,
+      visits: [{ visitId: "v1", entries }],
+    } as unknown as RecorderState,
+  },
+];
 
 const run = (id: string, startedAt: number, operations: string[]) =>
   ({
@@ -40,9 +45,9 @@ it("lists steps and Runs oldest first, and puts a Run's steps in its row", () =>
 
   expect(rows.map((row) => row.key)).toEqual([
     "runs:earlier",
-    "recording",
-    "visit:v1",
-    "entry:mine",
+    "rec1:start",
+    "rec1:visit:v1",
+    "rec1:entry:mine",
     "runs:add",
   ]);
   expect(
@@ -60,7 +65,7 @@ it("keeps a person's step that only looks like a Run's earlier one", () => {
 
   const rows = activityRows([[run("add", 7_300, ["fill", "click"])]], state);
 
-  expect(rows.map((row) => row.key)).toContain("entry:mine");
+  expect(rows.map((row) => row.key)).toContain("rec1:entry:mine");
 });
 
 it("reads the marks of a tool's changes", () => {

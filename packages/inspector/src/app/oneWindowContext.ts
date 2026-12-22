@@ -6,10 +6,6 @@ import { createContext, type ReactNode } from "react";
 
 import type { RunsProps } from "../runs/presentation";
 
-/** The two concepts the spike builds: B, "One timeline", and A, "Record
- * lens". */
-export type OneWindowConcept = "timeline" | "lens";
-
 /** What the Inspector hands the region below the page. */
 export type RegionInput = Pick<
   RunsProps,
@@ -34,16 +30,10 @@ export type RegionInput = Pick<
 };
 
 export type OneWindow = {
-  readonly concept: OneWindowConcept;
-  /** In the header: the switch between the concepts, and in concept A
-   * that a recording runs. */
-  readonly header: (go: { toRecordLens: () => void }) => ReactNode;
-  /** Concept B: what the region below the page shows in place of Runs. */
-  readonly region?: (input: RegionInput) => ReactNode;
-  /** Concept B: the region fills the window. */
+  /** What the region below the page shows in place of Runs. */
+  readonly region: (input: RegionInput) => ReactNode;
+  /** The region fills the window. */
   readonly maximized: boolean;
-  /** Concept A: the Record lens's tree and its pane. */
-  readonly lens?: { readonly tree: ReactNode; readonly pane: ReactNode };
 };
 
 export const OneWindowContext = createContext<OneWindow | null>(null);

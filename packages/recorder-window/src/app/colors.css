@@ -9,13 +9,14 @@
  */
 :root,
 :host {
-  --toolbar-on: var(--color-blue-100);
-  --toolbar-on-foreground: var(--color-blue-600);
+  --toolbar-on: color-mix(in oklab, var(--primary) 12%, transparent);
+  --toolbar-on-foreground: var(--primary);
 }
 
 .dark {
-  --toolbar-on: color-mix(in oklab, var(--color-blue-500) 25%, transparent);
-  --toolbar-on-foreground: var(--color-blue-300);
+  --toolbar-on: color-mix(in oklab, var(--primary) 35%, transparent);
+  /* Primary is too dark to read on the dark pill. */
+  --toolbar-on-foreground: var(--color-purple-300);
 }
 
 @theme inline {

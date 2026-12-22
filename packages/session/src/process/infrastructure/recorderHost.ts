@@ -24,6 +24,7 @@ export function recorderHost({
   name,
   address,
   origin,
+  refusal,
 }: {
   /** The `ayme` command as this process runs it: Node, then its file. */
   readonly command: readonly [string, ...string[]];
@@ -34,6 +35,8 @@ export function recorderHost({
   readonly address: () => Promise<string>;
   /** The origin of the Session's Inspector window. */
   readonly origin: () => string;
+  /** Why no Recorder may start now, when there is a reason. */
+  readonly refusal: () => Promise<string | undefined>;
 }): RecorderHost {
   type Running = {
     child?: ChildProcess;
@@ -91,7 +94,13 @@ export function recorderHost({
 
   return {
     channel: () => running?.channel ?? null,
-    start,
+    // Asked on every Record, also while a Recorder runs: a tab opened since
+    // would be recorded just the same.
+    start: async () => {
+      const refused = await refusal();
+      if (refused !== undefined) throw new Error(refused);
+      return start();
+    },
     close: () => void running?.child?.kill("SIGTERM"),
   };
 }

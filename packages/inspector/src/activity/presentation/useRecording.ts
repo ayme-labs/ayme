@@ -12,7 +12,7 @@ import {
   type RecorderChannel,
 } from "@ayme-dev/recorder-window/parts";
 
-import type { RecorderLink, RecordingSpan } from "../domain";
+import type { Recorded, RecorderLink, RecordingSpan } from "../domain";
 
 /** The recording of the window's Session, as every part of the window that
  * shows it reads it. */
@@ -30,6 +30,9 @@ export type Recording = {
   /** Whether what `status` says went wrong. */
   readonly failed: boolean;
   readonly span: RecordingSpan;
+  /** Every recording the window saw, oldest first: the ones that ended,
+   * then the one `state` is of. Kept while the window is open. */
+  readonly recordings: readonly Recorded[];
   /** Records, stops or goes on: starts a Recorder first when none runs. */
   readonly primary: {
     readonly label: string;
@@ -53,23 +56,40 @@ export function useRecording(link: RecorderLink): Recording {
   const { channel } = link;
   const [update, setUpdate] = useState<RecorderUpdate | null>(null);
   const [span, setSpan] = useState<RecordingSpan>({});
+  const [past, setPast] = useState<readonly Recorded[]>([]);
   const heardFrom = useRef<RecorderChannel | null>(null);
+  // What the Recorder before this one last told, for `past` to keep.
+  const last = useRef<{ state: RecorderState; span: RecordingSpan } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!channel) return;
-    return channel.subscribe((heard) =>
-      setUpdate((shown) => {
-        // A new Recorder counts its revisions from the start again.
-        const fresh = heardFrom.current !== channel;
-        heardFrom.current = channel;
-        return fresh || !shown || heard.revision > shown.revision
-          ? heard
-          : shown;
-      })
-    );
+    return channel.subscribe((heard) => {
+      // A new Recorder counts its revisions from the start again, and the
+      // one before it is gone: what it recorded stays in the list.
+      const fresh = heardFrom.current !== channel;
+      heardFrom.current = channel;
+      const before = last.current;
+      if (fresh && before && before.state.visits.length > 0) {
+        last.current = null;
+        setPast((known) => [...known, { number: known.length + 1, ...before }]);
+        setSpan({});
+      }
+      setUpdate((shown) =>
+        fresh || !shown || heard.revision > shown.revision ? heard : shown
+      );
+    });
   }, [channel]);
 
   const state = update?.state ?? null;
+  useEffect(() => {
+    if (state) last.current = { state, span };
+  }, [state, span]);
+  const recordings = useMemo(
+    () => (state ? [...past, { number: past.length + 1, state, span }] : past),
+    [past, state, span]
+  );
   const phase = state?.phase;
   // The Recorder stamps its entries alone: when the recording started and
   // ended is when this window saw it.
@@ -137,6 +157,7 @@ export function useRecording(link: RecorderLink): Recording {
       : (error ?? (live ? controls.status : null)),
     failed: !starting && error !== null,
     span,
+    recordings,
     primary,
     send,
     ask,

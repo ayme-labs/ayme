@@ -63,10 +63,14 @@ export interface Listening {
 }
 
 /** Listens on `socket`, answering the one request of each connection with
- * `answer`, whose kind the Session checks. */
+ * `answer`, whose kind the Session checks, and which `gone` tells whether
+ * the command went away since. */
 export function listen(
   socket: string,
-  answer: (request: SessionRequest) => Promise<SessionAnswer>
+  answer: (
+    request: SessionRequest,
+    gone: () => boolean
+  ) => Promise<SessionAnswer>
 ): Promise<Listening> {
   // The connections that have not sent their request yet.
   const idle = new Set<Socket>();
@@ -81,7 +85,9 @@ export function listen(
       idle.delete(connection);
       const request = objectIn(line) as SessionRequest | undefined;
       void answerLine(
-        request ? answer(request) : Promise.resolve(unknownRequest)
+        request
+          ? answer(request, () => connection.destroyed)
+          : Promise.resolve(unknownRequest)
       ).then((line) => connection.end(`${line}\n`, () => connection.destroy()));
     });
   });

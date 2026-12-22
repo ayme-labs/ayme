@@ -17,5 +17,5 @@ export {
   INPUTS_NOT_RECORDED,
   reviewOf,
   timelineOf,
-  TimelineView,
+  useArriving,
 } from "./timeline";

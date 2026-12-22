@@ -15,11 +15,21 @@ export type ActivityShow = "all" | "steps" | "runs";
 
 export type RecordedStep = Extract<TimelineEntry, { kind: "interaction" }>;
 
+/** One recording the window knows: the one that runs or ran last, and
+ * the ones before it, each with the last state its Recorder told. */
+export type Recorded = {
+  /** Counted from 1 in the window, oldest first. */
+  readonly number: number;
+  readonly state: RecorderState;
+  readonly span: RecordingSpan;
+};
+
 /** One row of Activity. `at` is when it happened, in epoch milliseconds. */
 export type ActivityRow = { readonly key: string; readonly at: number } & (
   | {
       /** Where a recording starts: the rows after it are its stretch. */
       readonly kind: "recording";
+      readonly recording: number;
       /** It still runs: it has not ended. */
       readonly live: boolean;
     }
@@ -32,6 +42,8 @@ export type ActivityRow = { readonly key: string; readonly at: number } & (
   | {
       readonly kind: "entry";
       readonly entry: TimelineEntry;
+      /** Its recording still runs, so the step can be left out of it. */
+      readonly live: boolean;
       /** The Run that made it, for a step an agent's or the window's Run
        * took while the recording ran. */
       readonly by?: Run;
@@ -117,92 +129,29 @@ function makersOf(
 }
 
 /**
- * Activity's rows, oldest first: the recording's stretch, with a heading per
- * Visit, among the Runs. A step a Run made sits in that Run's row, and is
- * listed by itself only when Activity shows steps alone.
+ * Activity's rows, oldest first: each recording's stretch, with a heading
+ * per Visit, among the Runs. A step a Run made sits in that Run's row, and
+ * is listed by itself only when Activity shows steps alone.
  *
  * @param runRows the Runs' rows, newest first, as Runs lists them.
  * @param inScope whether a step belongs to the selection; all do without it.
  */
 export function activityRows(
   runRows: readonly (readonly Run[])[],
-  state: RecorderState | null,
+  recordings: readonly Recorded[],
   {
     show = "all",
-    span = {},
     inScope = () => true,
   }: {
     show?: ActivityShow;
-    span?: RecordingSpan;
     inScope?: (entry: TimelineEntry) => boolean;
   } = {}
 ): ActivityRow[] {
-  const origin = state?.clockOrigin ?? 0;
-  const timeOf = (entry: TimelineEntry) => origin + entry.timestamp;
   const single = runRows.flatMap((row) => (row.length === 1 ? row : []));
-  const makers = makersOf(
-    (state?.visits ?? []).flatMap((visit) =>
-      visit.entries.filter(
-        (entry): entry is RecordedStep => entry.kind === "interaction"
-      )
-    ),
-    single,
-    timeOf
-  );
-  const makerOf = (entry: TimelineEntry) => makers.get(entry.id);
-
-  // The recording, in its own order.
-  const recorded: ActivityRow[] = [];
   const stepsOf = new Map<Run, RecordedStep[]>();
-  const visits = state?.visits ?? [];
-  const recording = visits.length > 0 || isRecording(state);
-  let lastAt: number | undefined;
-  if (recording) {
-    const entries = visits.flatMap((visit) => visit.entries.filter(shows));
-    const first = entries[0] ? timeOf(entries[0]) : LAST;
-    const start = Math.min(span.since ?? LAST, first);
-    recorded.push({
-      key: "recording",
-      kind: "recording",
-      at: start,
-      live: state?.phase !== "ended",
-    });
-    lastAt = start;
-    visits.forEach((visit, index) => {
-      const listed = visit.entries.filter(shows);
-      recorded.push({
-        key: `visit:${visit.visitId}`,
-        kind: "visit",
-        visit,
-        number: index + 1,
-        // Where its first entry is, or right after what came before it.
-        at: listed[0] ? timeOf(listed[0]) : (lastAt ?? LAST),
-      });
-      for (const entry of listed) {
-        const by = makerOf(entry);
-        const at = timeOf(entry);
-        lastAt = at;
-        if (by && entry.kind === "interaction")
-          stepsOf.set(by, [...(stepsOf.get(by) ?? []), entry]);
-        if (by && show !== "steps") continue;
-        if (!inScope(entry)) continue;
-        recorded.push({
-          key: `entry:${entry.id}`,
-          kind: "entry",
-          entry,
-          at,
-          ...(by ? { by } : {}),
-        });
-      }
-    });
-    if (state?.phase === "ended")
-      recorded.push({
-        key: "ended",
-        kind: "ended",
-        outcome: state.outcome,
-        at: Math.max(span.until ?? 0, lastAt ?? 0),
-      });
-  }
+  const recorded = recordings.flatMap((one) =>
+    stretch(one, single, stepsOf, show, inScope)
+  );
 
   const runs: ActivityRow[] = [...runRows].reverse().map((row) => ({
     key: `runs:${row.at(-1)!.id}`,
@@ -232,11 +181,85 @@ export function activityRows(
     );
 }
 
+/** One recording's rows, in its own order. The steps Runs made are put in
+ * `stepsOf`. */
+function stretch(
+  { number, state, span }: Recorded,
+  single: readonly Run[],
+  stepsOf: Map<Run, RecordedStep[]>,
+  show: ActivityShow,
+  inScope: (entry: TimelineEntry) => boolean
+): ActivityRow[] {
+  const origin = state.clockOrigin ?? 0;
+  const timeOf = (entry: TimelineEntry) => origin + entry.timestamp;
+  const { visits } = state;
+  if (visits.length === 0 && !isRecording(state)) return [];
+  const makers = makersOf(
+    visits.flatMap((visit) =>
+      visit.entries.filter(
+        (entry): entry is RecordedStep => entry.kind === "interaction"
+      )
+    ),
+    single,
+    timeOf
+  );
+  const live = state.phase !== "ended";
+  const key = (rest: string) => `rec${number}:${rest}`;
+  const entries = visits.flatMap((visit) => visit.entries.filter(shows));
+  const first = entries[0] ? timeOf(entries[0]) : LAST;
+  const start = Math.min(span.since ?? LAST, first);
+  const rows: ActivityRow[] = [
+    {
+      key: key("start"),
+      kind: "recording",
+      recording: number,
+      at: start,
+      live,
+    },
+  ];
+  let lastAt = start;
+  visits.forEach((visit, index) => {
+    const listed = visit.entries.filter(shows);
+    rows.push({
+      key: key(`visit:${visit.visitId}`),
+      kind: "visit",
+      visit,
+      number: index + 1,
+      // Where its first entry is, or right after what came before it.
+      at: listed[0] ? timeOf(listed[0]) : lastAt,
+    });
+    for (const entry of listed) {
+      const by = makers.get(entry.id);
+      const at = timeOf(entry);
+      lastAt = at;
+      if (by && entry.kind === "interaction")
+        stepsOf.set(by, [...(stepsOf.get(by) ?? []), entry]);
+      if (by && show !== "steps") continue;
+      if (!inScope(entry)) continue;
+      rows.push({
+        key: key(`entry:${entry.id}`),
+        kind: "entry",
+        entry,
+        live,
+        at,
+        ...(by ? { by } : {}),
+      });
+    }
+  });
+  if (state.phase === "ended")
+    rows.push({
+      key: key("ended"),
+      kind: "ended",
+      outcome: state.outcome,
+      at: Math.max(span.until ?? 0, lastAt),
+    });
+  return rows;
+}
+
 const isStep = (row: ActivityRow) =>
   row.kind === "entry" || row.kind === "visit";
 
-const isRecording = (state: RecorderState | null) =>
-  state !== null &&
+const isRecording = (state: RecorderState) =>
   state.phase !== "notRecording" &&
   !(state.phase === "ended" && state.outcome.kind === "empty");
 

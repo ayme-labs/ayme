@@ -1,7 +1,7 @@
 // SPIKE (one window), do not merge.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { TimelineEntry } from "@ayme-dev/recorder/contract";
-import { timelineOf } from "@ayme-dev/recorder-window/parts";
+import { timelineOf, useArriving } from "@ayme-dev/recorder-window/parts";
 
 import { useCopy } from "../../shared/presentation";
 import { timelineRows } from "../../runs/domain";
@@ -69,7 +69,7 @@ export function Activity({
   const [show, setShow] = useState<ActivityShow>("all");
   const timeline = useRunsTimeline(focus, open, onFocusShown);
   const { copied, copy } = useCopy();
-  const { state, span } = recording;
+  const { state, recordings } = recording;
   const { commands, setup } = timelineOf(state);
 
   const rows = useMemo(() => {
@@ -80,15 +80,14 @@ export function Activity({
       const named = namedClasses(changes);
       return [...scopeClasses].some((name) => named.has(name));
     };
-    return activityRows(timelineRows(unscopedRuns, runs), state, {
+    return activityRows(timelineRows(unscopedRuns, runs), recordings, {
       show,
-      span,
       inScope,
     });
-  }, [unscopedRuns, runs, state, show, span, allRuns, scopeClasses]);
+  }, [unscopedRuns, runs, recordings, show, allRuns, scopeClasses]);
   const total = useMemo(
-    () => happened(activityRows(timelineRows(unscopedRuns), state, { span })),
-    [unscopedRuns, state, span]
+    () => happened(activityRows(timelineRows(unscopedRuns), recordings)),
+    [unscopedRuns, recordings]
   );
 
   // The list follows its end while the person is there: a step or a Run
@@ -113,8 +112,11 @@ export function Activity({
     if (element && atEnd.current) element.scrollTop = element.scrollHeight;
   });
 
+  const arriving = useArriving(state);
+
   return (
     <ActivityView
+      arriving={arriving}
       rows={rows}
       total={total}
       open={open}

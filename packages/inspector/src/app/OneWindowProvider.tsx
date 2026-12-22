@@ -1,64 +1,19 @@
 // SPIKE (one window), do not merge: the Recorder in a Session's Inspector
-// window, as concept B ("One timeline") or concept A ("Record lens"), with
-// a switch between them in the header.
+// window. The region below the page lists the recording's steps and the
+// Session's Runs together.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { SegmentedControl } from "@ayme-dev/design-system/components/segmented-control";
-
-import {
-  Activity,
-  useRecording,
-  type Recording,
-} from "../activity/presentation";
 import { useRecorderLink } from "../activity/infrastructure";
-import { RecordingPill, RecordPaneView, StepOutline } from "../activity/view";
-import {
-  OneWindowContext,
-  type OneWindow,
-  type OneWindowConcept,
-} from "./oneWindowContext";
-
-const CONCEPT_KEY = "ayme-inspector:spike-concept";
-
-/** The concept the address asks for (`?concept=lens`), or the one chosen
- * last in this browser, or B. */
-function firstConcept(): OneWindowConcept {
-  const read = (value: string | null): OneWindowConcept | undefined =>
-    value === "lens" || value === "timeline" ? value : undefined;
-  try {
-    return (
-      read(new URLSearchParams(location.search).get("concept")) ??
-      read(localStorage.getItem(CONCEPT_KEY)) ??
-      "timeline"
-    );
-  } catch {
-    // Storage can be blocked: the window works without it.
-    return "timeline";
-  }
-}
-
-/** The steps of the recording that are kept. */
-const stepCount = ({ state }: Recording) =>
-  (state?.visits ?? [])
-    .flatMap((visit) => visit.entries)
-    .filter((entry) => entry.kind === "interaction" && !entry.discarded).length;
+import { Activity, useRecording } from "../activity/presentation";
+import { OneWindowContext, type OneWindow } from "./oneWindowContext";
 
 export function OneWindowProvider({ children }: { children: ReactNode }) {
   const recording = useRecording(useRecorderLink());
-  const [concept, setConcept] = useState(firstConcept);
   const [maximized, setMaximized] = useState(false);
-  const choose = (next: OneWindowConcept) => {
-    setConcept(next);
-    try {
-      localStorage.setItem(CONCEPT_KEY, next);
-    } catch {
-      // Not kept for the next visit, which starts on B.
-    }
-  };
 
   // The window's keys, while no text field has them: R records, stops or
   // goes on, A asserts visibility and Escape leaves it, Ctrl or Cmd with
-  // Enter finishes, and in concept B, E gives Activity the window.
+  // Enter finishes, and E gives Activity the window.
   const { primary, controls, send, live } = recording;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -91,58 +46,15 @@ export function OneWindowProvider({ children }: { children: ReactNode }) {
           if (live && assert?.pressed) done(() => send(assert.command));
           return;
         case "e":
-          if (concept === "timeline") done(() => setMaximized((was) => !was));
+          done(() => setMaximized((was) => !was));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primary, controls, send, live, concept]);
+  }, [primary, controls, send, live]);
 
-  const value = useMemo((): OneWindow => {
-    const paused = primary.type === "continue";
-    const header: OneWindow["header"] = ({ toRecordLens }) => (
-      <>
-        {concept === "lens" && live && primary.type !== "record" && (
-          <RecordingPill
-            paused={paused}
-            steps={stepCount(recording)}
-            onClick={toRecordLens}
-          />
-        )}
-        <SegmentedControl
-          aria-label="Spike: which concept the window shows"
-          value={concept}
-          onValueChange={choose}
-          options={[
-            { value: "timeline", label: "One timeline" },
-            { value: "lens", label: "Record lens" },
-          ]}
-        />
-      </>
-    );
-    if (concept === "lens")
-      return {
-        concept,
-        header,
-        maximized: false,
-        lens: {
-          tree: <StepOutline state={recording.state} />,
-          pane: (
-            <RecordPaneView
-              state={recording.state}
-              controls={recording.controls}
-              primary={recording.primary}
-              status={recording.status}
-              failed={recording.failed}
-              onCommand={recording.send}
-              onAsk={recording.ask}
-            />
-          ),
-        },
-      };
-    return {
-      concept,
-      header,
+  const value = useMemo(
+    (): OneWindow => ({
       maximized,
       region: ({ onPickClass, ...input }) => (
         <Activity
@@ -156,8 +68,9 @@ export function OneWindowProvider({ children }: { children: ReactNode }) {
           }}
         />
       ),
-    };
-  }, [concept, maximized, recording, live, primary.type]);
+    }),
+    [maximized, recording]
+  );
 
   return (
     <OneWindowContext.Provider value={value}>
