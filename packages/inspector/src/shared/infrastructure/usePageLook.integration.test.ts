@@ -54,7 +54,11 @@ describe("the Inspector's looks at the page", () => {
     let state: InspectorState = {
       ...emptyInspectorState,
       pageObjects: [
-        { id: "po1", tools: [{ name: "ListPage.addItem" }] },
+        {
+          id: "po1",
+          tools: [{ name: "ListPage.addItem" }, { name: "ListPage.clear" }],
+        },
+        { id: "po2", tools: [{ name: "TodoPage.archive" }] },
       ] as unknown as InspectorState["pageObjects"],
     };
     let observer: InspectorObserver | undefined;
