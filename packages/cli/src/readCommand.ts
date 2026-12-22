@@ -414,7 +414,7 @@ function refusedOption(
     if (options[name]!.type === "boolean") {
       if (value !== undefined)
         return fail(`Option '${rawName}' takes no value.`);
-    } else if (value === undefined || (!inlineValue && /^-./.test(value)))
+    } else if (value === undefined || (!inlineValue && /^-./s.test(value)))
       // parseArgs refuses a next word that looks like an option as a value.
       return fail(`Option '${rawName}' needs a value.`);
   }

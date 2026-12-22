@@ -232,6 +232,7 @@ describe("readCommand", () => {
     [["close", "--json", "--nope", "--tab"], "Unknown option '--nope'."],
     [["capture", "--cdp"], "Option '--cdp' needs a value."],
     [["tools", "--tab", "--json"], "Option '--tab' needs a value."],
+    [["call", "X", "--params", "-\n{}"], "Option '--params' needs a value."],
     [["close", "-s"], "Option '-s' needs a value."],
     [["close", "--json=1"], "Option '--json' takes no value."],
   ])(
