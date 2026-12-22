@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { processesNaming, runAyme, type AymeRun } from "@ayme-dev/cli/testing";
@@ -48,7 +48,7 @@ const COMMAND_AYME = fileURLToPath(new URL("../command/ayme", import.meta.url));
 async function linkPlaywrightUnderTest(project: string): Promise<void> {
   const other = process.env.AYME_PLAYWRIGHT_PROJECT;
   if (!other) return;
-  const installed = join(other, "node_modules", "playwright");
+  const installed = resolve(other, "node_modules", "playwright");
   // A Session passes over a broken link and finds the fixture's Playwright.
   if (!existsSync(installed))
     throw new Error(`No Playwright is installed in ${other}.`);
