@@ -97,7 +97,10 @@ a load, wait with your browser automation, then run `ayme page-objects`.
 - **Refused**: the answer is the reason alone, such as
   `RuntimeStateError: ProjectRow "po2" is unavailable: No item is selected.`
   Input that does not match the tool's parameters is refused before the
-  action runs, with a sentence for each problem.
+  action runs, with a sentence for each problem. A tool listed as available
+  can still be refused with `a click would not reach it`: only the call
+  scrolls to a Page Object that is out of view or under a fixed bar, and it
+  leaves the page scrolled.
 - **Failed**: the answer says what failed, then `changes:` when the Page
   Object Tree changed while the action ran. Read how far the action got
   before you call it again.

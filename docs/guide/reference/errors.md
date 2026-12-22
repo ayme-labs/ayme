@@ -66,6 +66,8 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 | any other text                                              | The action's [availability predicate](ayme.md#action-availability) returned it, such as `Only admins can remove projects.`                                                                 |
 | none                                                        | The availability predicate returned `false`.                                                                                                                                               |
 
+To reach a covered root, the call first scrolls it as Playwright's click would. When that does not help either, the page stays where the last scroll left it.
+
 ## A call does not answer
 
 An error that Page Object Code throws and nothing catches, such as one in a `setTimeout` callback, fails the call that ran the code. Two such errors are tied to no call, so ayme only logs them:

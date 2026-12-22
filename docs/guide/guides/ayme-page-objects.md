@@ -91,7 +91,7 @@ export class NewProjectDialog extends AppComponent {
 The root decides two things:
 
 - **Present:** while its root matches exactly one element on the page, the component's tools are listed.
-- **Available:** while a click would reach the root, its tools can run on it. When something covers the root, such as an open dialog, the tools stay listed. A call on that component is refused with a reason that names what is in the way.
+- **Available:** while a click would reach the root, its tools can run on it. When something covers the root, such as an open dialog, the tools stay listed. A call on that component is refused with a reason that names what is in the way. Under a bar that scrolling may clear, such as a fixed footer or a sticky header, the tools read as available: the call scrolls the root out from under it, as Playwright's click does, and is refused only when no scroll helps.
 
 Availability is measured at the root, so a component's root should contain everything its actions touch.
 
