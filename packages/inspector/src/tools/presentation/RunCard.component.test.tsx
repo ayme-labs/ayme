@@ -961,9 +961,8 @@ describe("a rooted action's picker", () => {
     });
 
     await expect
-      .poll(() => card.reason.textContent())
-      .toBe("Someone is editing it");
-    expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
+      .poll(() => card.pickedItem.textContent())
+      .toBe("[1]EggsSomeone is editing it");
   });
 
   it("starts on the first item when none can run", async () => {
@@ -976,8 +975,148 @@ describe("a rooted action's picker", () => {
       head: false,
     });
 
-    await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Milk");
-    expect(await card.reason.textContent()).toBe("Someone is editing it");
+    await expect
+      .poll(() => card.pickedItem.textContent())
+      .toBe("[0]MilkSomeone is editing it");
+  });
+
+  it("says under each item that can't run why, and above them how many can", async () => {
+    const { card, onRun } = renderCard({
+      tool: { ...rename, ...refused },
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...runs },
+        { ...jam, available: false },
+      ],
+    });
+    await card.fill({ text: "Oat milk" });
+
+    await expect
+      .poll(() => card.itemsSummary.textContent())
+      .toBe("Can run on 1 of 3");
+    expect(await card.items.allTextContents()).toEqual([
+      "[0]MilkSomeone is editing it",
+      "[1]Eggs",
+      "[2]JamNo reason given.",
+    ]);
+    await card.pickItem("Milk");
+    expect(await card.reason.count()).toBe(0);
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po3", args: { text: "Oat milk" } },
+      { ...milk, ...refused }
+    );
+  });
+
+  it("cuts a long reason after two lines, and shows the picked item's whole", async () => {
+    const long = {
+      available: false,
+      reason: "It follows its list. ".repeat(30),
+    };
+    const { card } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...long },
+        { ...eggs, ...long },
+      ],
+      head: false,
+    });
+    await expect.poll(() => card.items.count()).toBe(2);
+
+    expect(
+      await card.items
+        .locator("[data-item-reason]")
+        .evaluateAll((reasons) =>
+          reasons.map((reason) => reason.scrollHeight > reason.clientHeight)
+        )
+    ).toEqual([false, true]);
+  });
+
+  const many = (count: number, runnable: number) =>
+    Array.from({ length: count }, (_, index) =>
+      anItem(`ListPage.items[${index}]`, {
+        id: `po${index}`,
+        ref: `e${index}`,
+        label: `Item ${index}`,
+        ...(index === runnable ? runs : refused),
+      })
+    );
+  /** Whether the list scrolls, and whether its picked item shows in it. */
+  const boxOf = (card: RunCardPart) =>
+    card.pickedItem.evaluate((picked) => {
+      const box = picked.parentElement!;
+      const [inner, outer] = [picked, box].map((element) =>
+        element.getBoundingClientRect()
+      );
+      return {
+        scrolls: box.scrollHeight > box.clientHeight,
+        pickedShows: inner!.top >= outer!.top && inner!.bottom <= outer!.bottom,
+      };
+    });
+
+  it("scrolls more than eight items, to the picked one, under a filter", async () => {
+    const { card, onRun } = renderCard({
+      tool: rename,
+      items: many(40, 30),
+    });
+    await card.fill({ text: "Oat milk" });
+    await expect.poll(() => card.items.count()).toBe(40);
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
+
+    await card.itemFilter.fill("item 12");
+
+    // The picked item stays, since Run acts on it.
+    await expect.poll(() => card.items.count()).toBe(2);
+    expect(await card.pickedItem.textContent()).toBe("[30]Item 30");
+    await card.itemFilter.press("Enter");
+    expect(onRun).not.toHaveBeenCalled();
+    await card.pickedItem.press("ArrowUp");
+    expect(await card.pickedItem.textContent()).toBe(
+      "[12]Item 12Someone is editing it"
+    );
+
+    await card.itemFilter.fill("nothing like it");
+    await expect
+      .poll(() => card.root.getByText("No instance matches").count())
+      .toBe(1);
+    expect(await card.items.count()).toBe(1);
+
+    await card.itemFilter.fill("");
+    await expect.poll(() => card.items.count()).toBe(40);
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
+    expect(await card.root.getByText("No instance matches").count()).toBe(0);
+  });
+
+  it("shows eight items whole, without a filter or a word when each can run", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: many(8, 0),
+      head: false,
+    });
+    await expect.poll(() => card.items.count()).toBe(8);
+    expect(await card.itemFilter.count()).toBe(0);
+    expect((await boxOf(card)).scrolls).toBe(false);
+
+    change({ items: [milk, eggs] });
+
+    await expect.poll(() => card.items.count()).toBe(2);
+    expect(await card.itemsSummary.textContent()).toBe("");
+  });
+
+  it("is a Tab stop on the first item the filter leaves once the picked one is gone", async () => {
+    const items = many(10, 0);
+    const { card, change } = renderCard({ tool: rename, items, head: false });
+    await expect.poll(() => card.items.count()).toBe(10);
+    await card.itemFilter.fill("item 5");
+
+    change({ items: items.slice(1) });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(
+      await card.items.evaluateAll((shown) =>
+        shown.map((item) => (item as HTMLElement).tabIndex)
+      )
+    ).toEqual([0]);
   });
 
   it("chooses where it starts when the form opens, not before", async () => {

@@ -100,6 +100,18 @@ export class RunCard extends PanelPart {
       .getByRole("radio", { checked: true });
   }
 
+  /** How many of the items can run, above them; empty when each can. */
+  @ayme.child
+  get itemsSummary(): Locator {
+    return this.root.locator("[data-items-summary]");
+  }
+
+  /** Narrows the items down; shows once there are more than eight. */
+  @ayme.child
+  get itemFilter(): Locator {
+    return this.root.getByRole("searchbox", { name: "Filter instances" });
+  }
+
   /** That the item the person picked is gone from the page; absent until it is. */
   @ayme.child
   get goneItem(): Locator {

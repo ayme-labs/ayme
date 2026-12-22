@@ -78,6 +78,12 @@ test("a tool that can't run now says why on its run card, and Run gives the refu
 
   const card = await inspector.tool("ListPage.clear");
 
+  await expect(
+    inspector.navigator.tools.tool("ListPage.clear")
+  ).toHaveAttribute(
+    "aria-description",
+    `Destructive. Can't run: ${clear.reason}`
+  );
   // The tool's run card gives the reason, at full contrast.
   await expect(card.root).toHaveCSS("opacity", "1");
   await expect(card.reason).toHaveText(clear.reason!);
