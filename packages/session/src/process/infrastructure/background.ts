@@ -57,8 +57,8 @@ const messageOf = (cause: unknown) =>
  * Starts the Session named `name` and serves it on `socket`: once this
  * returns, commands reach it there, and a request waits for the start. With
  * `inspectorScript`, the Inspector's built script, it also serves the
- * Session's Inspector window. `onEnd` runs once its browser is released,
- * before a stop or detach is answered. The scope ends it.
+ * Session's Inspector window. `onEnd` is {@link openSession}'s. The scope
+ * ends it.
  */
 export const serveSession = ({
   socket,
