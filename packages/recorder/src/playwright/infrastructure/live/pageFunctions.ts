@@ -25,6 +25,7 @@ import {
   controlsSelector,
   elementName,
   gateStartsOn,
+  givesCharacter,
   impliedRole,
   innermost,
   keyHeld,
@@ -59,6 +60,7 @@ export const installGate: (held: string) => void = withRules(
   gateIn,
   {
     recordedAsPress,
+    givesCharacter,
     keyTarget,
     clickHeld,
     clickUntouched,

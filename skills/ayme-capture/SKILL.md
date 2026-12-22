@@ -520,9 +520,9 @@ Do not look for the user's steps by name in `trace actions`. The list shows
 the Recorder's own calls: its reads of the page (`Aria snapshot`, then a
 `snapshot_<n>` group whose one call inside is the one the package's id
 names), and the mouse moves, presses and releases of the clicks it held
-back and sent on. Keys the Recorder held back show as key presses; text the
-user typed or pasted otherwise is not an action there. Go to a step by the
-package's call ids.
+back and sent on. Named keys, such as `Enter`, and shortcuts the Recorder held
+back show as key presses; text the user typed or pasted is not an action
+there. Go to a step by the package's call ids.
 
 ```sh
 npx playwright trace open ayme/recordings/rec_…/trace.zip   # the package's tracePath

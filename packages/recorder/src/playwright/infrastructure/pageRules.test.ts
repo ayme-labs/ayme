@@ -10,6 +10,7 @@ import {
   elementName,
   heldButton,
   gateStartsOn,
+  givesCharacter,
   impliedRole,
   innermost,
   keyHeld,
@@ -134,6 +135,29 @@ describe("which key Playwright records as a press, not as typing", () => {
     ],
   ])("%s", (_, facts, press) => {
     expect(recordedAsPress(key(facts))).toBe(press);
+  });
+});
+
+describe("which key gives a character, as opposed to a named key or a shortcut", () => {
+  it.each<[string, Partial<KeyFacts>, boolean]>([
+    ["a letter does", {}, true],
+    ["a capital letter does", { key: "A", shift: true }, true],
+    ["a letter of a Hungarian keyboard does", { key: "é" }, true],
+    ["a letter of a Russian keyboard does", { key: "п" }, true],
+    ["a key that gives two letters does", { key: "\u0644\u0627" }, true],
+    ["the space bar does", { key: " ", code: "Space" }, true],
+    ["Enter does not", { key: "Enter", code: "Enter" }, false],
+    ["F1 does not", { key: "F1", code: "F1" }, false],
+    ["a letter with Control does not", { ctrl: true }, false],
+    ["a letter with Meta does not", { meta: true, mac: true }, false],
+    ["a letter with Alt off a Mac does not", { alt: true }, false],
+    [
+      "the @ of Option on a Mac does",
+      { key: "@", code: "KeyV", alt: true, mac: true },
+      true,
+    ],
+  ])("%s", (_, facts, character) => {
+    expect(givesCharacter(key(facts))).toBe(character);
   });
 });
 
@@ -980,9 +1004,14 @@ describe("what the gate does with a key event", () => {
     expect(keyRoute({ ...down, type: "keyup" }, gate)).toBe("keyUp");
   });
 
-  it("knows the key it sends on by its code", () => {
-    expect(keyRoute(down, { ...gate, passingKey: "KeyA" })).toBe("arrived");
-    expect(keyRoute(down, { ...gate, passingKey: "KeyB" })).toBe("consider");
+  it.each([
+    ["as it was held", { key: "a", code: "KeyA" }, "arrived"],
+    ["at another place", { key: "a", code: "KeyQ" }, "arrived"],
+    ["at another place, as a capital", { key: "A", code: "KeyQ" }, "arrived"],
+    ["with another name", { key: "á", code: "KeyA" }, "arrived"],
+    ["but not another key", { key: "b", code: "KeyB" }, "consider"],
+  ])("knows the key it sends on %s", (_, passingKey, route) => {
+    expect(keyRoute(down, { ...gate, passingKey })).toBe(route);
   });
 
   it("leaves a modifier on its own, and a key that composes text, alone", () => {

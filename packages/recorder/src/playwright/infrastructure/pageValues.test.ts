@@ -19,6 +19,8 @@ const key = {
   nothingFocused: false,
   key: "a",
   code: "KeyA",
+  keyCode: 65,
+  character: true,
   modifiers: ["Shift"],
   document: "doc_1",
 };
@@ -63,6 +65,7 @@ describe("what a page tells of an input it held", () => {
     ["a click of a fractional count", { ...click, detail: 0.5 }],
     ["a click of count Infinity", { ...click, detail: Infinity }],
     ["a key numbered NaN", { ...key, seq: NaN }],
+    ["a key of a negative key code", { ...key, keyCode: -1 }],
     ["a click with no place", { ...click, x: undefined }],
     ["a click of another button", { ...click, button: "left" }],
     ["a click with no list of modifiers", { ...click, modifiers: null }],

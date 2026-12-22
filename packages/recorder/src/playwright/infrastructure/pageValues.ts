@@ -59,6 +59,9 @@ const HeldByPageSchema = z.union([
       nothingFocused: z.boolean(),
       key: z.string(),
       code: z.string(),
+      keyCode: z.int().check(z.nonnegative()),
+      /** It types the character its `key` is (`givesCharacter`). */
+      character: z.boolean(),
       modifiers: ModifiersSchema,
       document: DocumentSchema,
     })

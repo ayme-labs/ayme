@@ -1212,7 +1212,7 @@ async function openPage(
     const reached = await passOnInTurn(page, () => {
       click = awaitReport(page, input.input);
       passing.set(page, pass);
-      return passOn(input.frame, input.input).finally(() =>
+      return passOn(input.frame, input.input, sessions.get(page)).finally(() =>
         passing.delete(page)
       );
     });
@@ -1540,9 +1540,9 @@ async function openPage(
       void behindDialogs.push(putBackBehindDialog(page));
     dialogWaits.add(opened);
     for (const { frame, input } of held.values())
-      void passOnInTurn(frame.page(), () => passOn(frame, input)).catch(
-        () => {}
-      );
+      void passOnInTurn(frame.page(), () =>
+        passOn(frame, input, sessions.get(frame.page()))
+      ).catch(() => {});
     held.clear();
     const putBack = Promise.all([
       ...putBackEveryFrame(),
@@ -1809,10 +1809,39 @@ const HIGHLIGHT_LOOKUP_MS = 500;
 
 const LET_GO_LIMIT_MS = 5_000;
 
+/** Types a held character as the person's keyboard gave it: Playwright's own
+ * presses know a US keyboard only, where the key that types é is a
+ * semicolon's. */
+async function typeCharacter(
+  session: CDPSession,
+  held: Extract<HeldByPage, { kind: "key" }>
+): Promise<void> {
+  const isKeypad = held.code.startsWith("Numpad");
+  const key = {
+    key: held.key,
+    code: held.code,
+    windowsVirtualKeyCode: held.keyCode,
+    location: isKeypad ? 3 : 0,
+    isKeypad,
+    modifiers: modifierMask(held.modifiers),
+  };
+  await session.send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    ...key,
+    text: held.key,
+    unmodifiedText: held.key,
+  });
+  await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+}
+
 /** Sends a held input on to its page, as the press of the mouse or the
  * key it was. Returns false when the document it was held in is gone: it
- * is sent to no other. */
-async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
+ * is sent to no other. `session` is the page's own DevTools session. */
+async function passOn(
+  frame: Frame,
+  input: HeldByPage,
+  session: Promise<CDPSession> | undefined
+): Promise<boolean> {
   const page = frame.page();
   const open = await frame
     .evaluate(openGate, {
@@ -1825,13 +1854,17 @@ async function passOn(frame: Frame, input: HeldByPage): Promise<boolean> {
               ...(input.button ? { button: input.button } : {}),
               seq: input.seq,
             }
-          : { code: input.code },
+          : { key: input.key, code: input.code },
       document: input.document,
     })
     .catch(() => false);
   if (!open) return false;
   try {
     if (input.kind === "key") {
+      if (input.character && session) {
+        await typeCharacter(await session, input);
+        return true;
+      }
       const key = input.key === " " ? "Space" : input.key;
       const press = (name: string) =>
         page.keyboard.press([...input.modifiers, name].join("+"));
