@@ -117,9 +117,10 @@ export function usePageLook({
   const refreshPageState = useCallback(() => scheduler.request(), [scheduler]);
 
   // A look shares the page's main thread with the Run's own reads of the page,
-  // so one that lands inside a Run makes its Caller wait.
-  const running = runUnderWay(state);
-  useEffect(() => scheduler.hold(running), [running, scheduler]);
+  // so one that lands inside a Run makes its Caller wait. The first look does
+  // not wait: until it lands the Inspector shows a page with nothing on it.
+  const held = pageState.capturedAt !== undefined && runUnderWay(state);
+  useEffect(() => scheduler.hold(held), [held, scheduler]);
 
   // The registry changes, and with it the look: a Page Object registered,
   // unregistered or with new definitions. Also at mount, for the first look.

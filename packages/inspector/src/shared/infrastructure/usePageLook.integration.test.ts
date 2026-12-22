@@ -49,10 +49,13 @@ describe("the Inspector's looks at the page", () => {
   };
 
   /** Mounts the hook over a transport that counts the looks. */
-  function mount(external: boolean) {
+  function mount(external: boolean, runs: InspectorState["runs"] = []) {
     let looks = 0;
     let state: InspectorState = {
       ...emptyInspectorState,
+      // Newer than the client's empty state, which it keeps otherwise.
+      revision: emptyInspectorState.revision + 1,
+      runs,
       pageObjects: [
         {
           id: "po1",
@@ -124,6 +127,30 @@ describe("the Inspector's looks at the page", () => {
       probe.tellRun(tool, { status: "succeeded" });
       await act(() => vi.advanceTimersByTimeAsync(300));
       expect(probe.looks()).toBe(before + 1);
+      probe.unmount();
+    }
+  );
+
+  it.each([
+    { where: "a window of its own", external: true },
+    { where: "the page", external: false },
+  ])(
+    "takes its first look during a Run under way when it opens in $where, and no other until it ends",
+    async ({ external }) => {
+      const run = { id: "1", tool: "ListPage.addItem", interactions: [] };
+      const probe = mount(external, [
+        { ...run, status: "running" } as unknown as InspectorRun,
+      ]);
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(probe.looks()).toBe(1);
+
+      document.body.append(document.createElement("button"));
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(probe.looks()).toBe(1);
+
+      probe.tellRun(run.tool, { status: "succeeded" });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(probe.looks()).toBe(2);
       probe.unmount();
     }
   );
