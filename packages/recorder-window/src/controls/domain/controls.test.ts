@@ -24,6 +24,7 @@ describe("the controls", () => {
   it("show only the status before the recorder's state is known", () => {
     expect(controlsOf(null)).toEqual({
       status: "Connecting…",
+      ended: null,
       busy: false,
       primary: null,
       assert: null,
@@ -35,6 +36,7 @@ describe("the controls", () => {
   it("offer Record when not recording, and nothing else that cannot apply", () => {
     expect(controlsOf(state({ phase: "notRecording" }, ["record"]))).toEqual({
       status: null,
+      ended: null,
       busy: false,
       primary: {
         command: { type: "record" },
@@ -64,6 +66,7 @@ describe("the controls", () => {
       )
     ).toEqual({
       status: null,
+      ended: null,
       busy: false,
       primary: { command: { type: "stop" }, label: "Stop", enabled: true },
       assert: {
@@ -117,6 +120,7 @@ describe("the controls", () => {
       state({ phase: "ended", outcome: { kind: "empty" } }, [])
     );
 
+    expect(ended.ended).toBe("empty");
     expect(ended.primary).toBeNull();
     expect([
       ended.assert?.enabled,

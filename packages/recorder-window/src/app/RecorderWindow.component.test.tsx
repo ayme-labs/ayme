@@ -11,7 +11,7 @@ import type {
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 
 import type { RecorderChannel } from "../channel";
 import { RecorderWindow, type Entry } from "../../testing";
@@ -1117,18 +1117,16 @@ it("lists no row for an element whose only change is the cursor, and does not sh
   expect(await recorderWindow.timeline.lines.count()).toBe(1);
 });
 
-it("shows a chip that can highlight its element with a border and a crosshair, and one that cannot as before", async () => {
+it("shows a chip that can highlight its element with a crosshair, and one that cannot without, in the same border", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
-  /** How a chip shows that it can be hovered: its border always takes
-   * its width, and shows only then. */
+  /** How a chip shows that it can be hovered: by the pointer over it. */
   const look = (chip: Entry["target"]) =>
     chip.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
         cursor: style.cursor,
-        border: style.borderTopWidth,
-        shown: style.borderTopColor !== "rgba(0, 0, 0, 0)",
+        border: `${style.borderTopWidth} ${style.borderTopStyle}`,
       };
     });
   tell({
@@ -1142,13 +1140,11 @@ it("shows a chip that can highlight its element with a border and a crosshair, a
 
   expect(await look(click!.target)).toEqual({
     cursor: "crosshair",
-    border: "1px",
-    shown: true,
+    border: "1px solid",
   });
   expect(await look(row!.element)).toEqual({
     cursor: "crosshair",
-    border: "1px",
-    shown: true,
+    border: "1px solid",
   });
 
   tell({ phase: "paused", visits: [login, inventory], commands: ["continue"] });
@@ -1156,17 +1152,15 @@ it("shows a chip that can highlight its element with a border and a crosshair, a
     .poll(() => look(click!.target))
     .toEqual({
       cursor: "auto",
-      border: "1px",
-      shown: false,
+      border: "1px solid",
     });
   expect(await look(row!.element)).toEqual({
     cursor: "auto",
-    border: "1px",
-    shown: false,
+    border: "1px solid",
   });
 });
 
-it("shows a chip whose highlight finds no element on the page without a border or a crosshair, and with them again once one is found, at the one size throughout", async () => {
+it("shows a chip whose highlight finds no element on the page dashed and without a crosshair, and as before once one is found, at the one size throughout", async () => {
   let result: CommandResult = "notFound";
   const { channel, tell } = scriptedChannel(async () => result);
   mount(channel);
@@ -1176,7 +1170,7 @@ it("shows a chip whose highlight finds no element on the page without a border o
       const { width, height } = element.getBoundingClientRect();
       return {
         cursor: style.cursor,
-        shown: style.borderTopColor !== "rgba(0, 0, 0, 0)",
+        border: style.borderTopStyle,
         size: { width, height },
       };
     });
@@ -1192,14 +1186,14 @@ it("shows a chip whose highlight finds no element on the page without a border o
   await click!.target.hover();
   await expect
     .poll(() => look(click!.target))
-    .toEqual({ cursor: "auto", shown: false, size });
+    .toEqual({ cursor: "auto", border: "dashed", size });
 
   result = "applied";
   await (await visits())[0]!.heading.hover();
   await click!.target.hover();
   await expect
     .poll(() => look(click!.target))
-    .toEqual({ cursor: "crosshair", shown: true, size });
+    .toEqual({ cursor: "crosshair", border: "solid", size });
 });
 
 it("leaves a chip as the last answer left it when a hover is answered 'ignored', as one a later highlight replaced", async () => {
@@ -1679,4 +1673,82 @@ it("opens its channel on the server that serves it, at /channel", () => {
   expect(channelUrl({ host: "127.0.0.1:53124" })).toBe(
     "ws://127.0.0.1:53124/channel"
   );
+});
+
+it("says how to start only while Record can be pressed", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const empty = recorderWindow.timeline.empty;
+
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect
+    .poll(() => empty.textContent())
+    .toBe("No interactions recorded yet. Press Record, then use the page.");
+
+  tell({ phase: "recording", commands: ["stop"] });
+  await expect
+    .poll(() => empty.textContent())
+    .toBe("No interactions recorded yet.");
+});
+
+it("keeps the keyboard's focus on an entry's button as Discard becomes Restore", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const paused = (discarded: boolean) =>
+    tell({
+      phase: "paused",
+      visits: [
+        {
+          ...inventory,
+          entries: [
+            {
+              ...inventory.entries[0]!,
+              ...(discarded ? { discarded: true } : {}),
+            },
+          ],
+        },
+      ],
+      commands: ["continue", "discard", "restore"],
+    });
+  paused(false);
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [click] = await (await visits())[0]!.entries();
+  await click!.discardButton.focus();
+
+  paused(true);
+
+  await expect.poll(() => click!.restoreButton.count()).toBe(1);
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Restore");
+});
+
+it("fits a narrow window, with why the recorder failed to be read in full", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  await browserPage.viewport(360, height);
+  try {
+    const { channel, tell } = scriptedChannel();
+    mount(channel);
+    const overflow = () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth;
+
+    tell({ phase: "paused", commands: ["continue", "clear", "finish"] });
+    await expect
+      .poll(() => recorderWindow.controls.offered())
+      .toEqual(["Continue recording", "Clear", "Finish"]);
+    expect(overflow()).toBe(0);
+
+    const reason = `write '/project/${"recordings".repeat(12)}/trace.zip'`;
+    tell({ phase: "ended", outcome: { kind: "failed", reason } });
+    const status = recorderWindow.controls.status;
+    await expect.poll(() => status.textContent()).toBe(`Failed: ${reason}`);
+    expect(overflow()).toBe(0);
+    expect(
+      await status.evaluate(({ scrollWidth, clientWidth }) => ({
+        cut: scrollWidth > clientWidth,
+      }))
+    ).toEqual({ cut: false });
+  } finally {
+    await browserPage.viewport(width, height);
+  }
 });

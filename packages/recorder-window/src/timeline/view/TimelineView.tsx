@@ -4,7 +4,9 @@ import type {
   RecorderCommandType,
   RecordedVisit,
 } from "@ayme-dev/recorder/contract";
-import { Button } from "@ayme-dev/design-system/components/button";
+import { buttonVariants } from "@ayme-dev/design-system/components/button";
+import { Tip } from "@ayme-dev/design-system/components/tip";
+import { cn } from "@ayme-dev/design-system/lib/utils";
 import {
   ChevronRight,
   Eye,
@@ -17,6 +19,7 @@ import {
   TriangleAlert,
   Type,
   Undo2,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useId, useState } from "react";
@@ -66,14 +69,15 @@ export function TimelineView({
   onCommand: OnCommand;
 }) {
   return (
-    <main className="flex w-full flex-1 flex-col gap-4 px-3 py-4">
+    <main className="flex w-full flex-1 flex-col gap-4 px-3.5 py-3">
       {setup && <Banner note={setup} />}
       {visits.length === 0 ? (
         <p
           data-testid="timeline-empty"
-          className="py-12 text-center text-muted-foreground"
+          className="py-12 text-center text-xs text-balance text-muted-foreground"
         >
           No interactions recorded yet.
+          {commands.includes("record") && " Press Record, then use the page."}
         </p>
       ) : (
         visits.map((visit, index) => (
@@ -129,7 +133,7 @@ function VisitSection({
     <section aria-labelledby={heading} className="flex flex-col gap-2.5">
       <h2
         id={heading}
-        className="flex items-center gap-4 text-xs font-semibold tracking-widest text-muted-foreground uppercase before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+        className="flex items-center gap-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase after:h-px after:flex-1 after:bg-border"
       >
         Page {number}
       </h2>
@@ -137,7 +141,7 @@ function VisitSection({
       <EntryFrame Icon={Globe} line={last >= 0}>
         <p
           data-testid="visit-start"
-          className="text-xs break-all text-muted-foreground"
+          className="py-1 text-xs wrap-anywhere text-muted-foreground"
         >
           {visit.cause === "openPage" ? "Opened" : "Navigated to"} {visit.url}
         </p>
@@ -165,7 +169,7 @@ function VisitSection({
   );
 }
 
-/** One entry. While the engine offers it, a quiet Discard shows on its header's right
+/** One entry. While the engine offers it, a quiet Discard shows on its right
  * when it is hovered or has focus, and a discarded entry, struck through,
  * offers to come back. How it shows is read from it (`entryCardOf`): the
  * view only lays it out. */
@@ -190,28 +194,29 @@ function EntryCard({
         data-discarded={card.discarded}
         className="group flex flex-col"
       >
-        <div className="flex min-h-6 flex-wrap items-center gap-2">
-          <h3
-            id={heading}
-            // A change no Interaction made is titled quietly, as the
-            // released window does.
-            className="text-sm font-semibold group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through group-data-[kind=change]:text-xs group-data-[kind=change]:font-normal group-data-[kind=change]:text-muted-foreground"
-          >
-            {card.title}
-          </h3>
-          <ChipView
-            chip={card.target}
-            leave={card.leave}
-            onCommand={onCommand}
-            testId="entry-target"
-          />
-          <Discard command={card.discard} onCommand={onCommand} />
-          <Restore command={card.restore} onCommand={onCommand} />
+        <div className="flex items-start gap-2">
+          <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <h3
+              id={heading}
+              // A change no Interaction made is titled quietly, as the
+              // released window does.
+              className="text-sm font-semibold wrap-anywhere group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through group-data-[kind=change]:text-xs group-data-[kind=change]:font-normal group-data-[kind=change]:text-muted-foreground"
+            >
+              {card.title}
+            </h3>
+            <ChipView
+              chip={card.target}
+              leave={card.leave}
+              onCommand={onCommand}
+              testId="entry-target"
+            />
+          </div>
+          <ReviewButton review={card} onCommand={onCommand} />
         </div>
         {card.dialog && (
           <p
             data-testid="entry-dialog"
-            className="text-xs break-all text-muted-foreground"
+            className="text-xs wrap-anywhere text-muted-foreground"
           >
             {card.dialog}
           </p>
@@ -245,32 +250,30 @@ function GapRow({
       data-entry={id}
       data-kind="gap"
       data-discarded={review.discarded}
-      className="group flex gap-3"
+      className="group flex gap-2.5"
     >
-      <div aria-hidden className="flex w-7 shrink-0 flex-col items-center">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-full border border-warning/60 bg-card text-warning">
+      <div aria-hidden className="flex w-6.5 shrink-0 flex-col items-center">
+        <div className="mt-1 grid size-6.5 shrink-0 place-items-center rounded-full border border-warning/60 bg-card text-warning">
           <TriangleAlert className="size-3.5" />
         </div>
         <Line shown={line} />
       </div>
-      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-warning/60 bg-warning/10 px-3 py-2">
-        <p className="min-w-0 flex-1 text-xs group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through">
+      <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-warning/60 bg-warning/10 py-1.25 pr-1.5 pl-2.5">
+        <p className="min-w-0 flex-1 py-1 text-xs group-data-[discarded=true]:text-muted-foreground group-data-[discarded=true]:line-through">
           Something you did here may not be recorded. If it matters, do it
           again.
         </p>
-        <Discard command={review.discard} onCommand={onCommand} />
-        <Restore command={review.restore} onCommand={onCommand} />
+        <ReviewButton review={review} onCommand={onCommand} />
       </div>
     </div>
   );
 }
 
-/** An element in a chip. Hovering it highlights its element on the page,
- * every element its lookup finds, when it can, and a chip that can shows so
- * by its border and a crosshair: until a hover found nothing on the page as
- * it is then, and again once one finds something. The border is always
- * there, unseen while it cannot, so that the chip keeps its size. The
- * target's selector shows on hover. */
+/** An element in a chip, as the Inspector shows a target. Hovering it
+ * highlights its element on the page, every element its lookup finds, when
+ * it can, and a chip that can shows so by a crosshair. Once a hover found
+ * nothing on the page as it is then, its border is dashed, until one finds
+ * something again. The target's selector shows on hover. */
 function ChipView({
   chip,
   leave,
@@ -300,54 +303,44 @@ function ChipView({
       onMouseEnter={hover}
       onMouseLeave={() => leave && onCommand(leave)}
       data-highlights={highlight !== null && found}
-      className="rounded border border-transparent bg-muted px-1.5 py-0.5 text-xs font-semibold break-all group-data-[discarded=true]:opacity-60 data-[highlights=true]:cursor-crosshair data-[highlights=true]:border-border"
+      data-gone={highlight !== null && !found}
+      className="rounded-sm border bg-background px-1.5 py-px text-xs font-medium wrap-anywhere group-data-[discarded=true]:opacity-60 data-[gone=true]:border-dashed data-[gone=true]:text-muted-foreground data-[highlights=true]:cursor-crosshair data-[highlights=true]:hover:border-ring"
     >
       {chip.text}
     </span>
   );
 }
 
-/** A quiet Discard, seen while the entry is hovered or has focus, and
- * reached by the keyboard all the same. */
-function Discard({
-  command,
+/** Discard, or Restore once the entry is discarded: one button in one place,
+ * so that a keyboard's focus stays on it as it changes. Discard is seen while
+ * the entry is hovered or the keyboard is on it, and always where nothing
+ * hovers. */
+function ReviewButton({
+  review: { discard, restore },
   onCommand,
 }: {
-  command: RecorderCommand | null;
+  review: Review;
   onCommand: OnCommand;
 }) {
+  const command = discard ?? restore;
   if (!command) return null;
+  const label = discard ? "Discard" : "Restore";
+  const Icon = discard ? X : Undo2;
   return (
-    <button
-      type="button"
-      className="ml-auto rounded px-1 text-xs text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
-      onClick={() => onCommand(command)}
-    >
-      Discard
-    </button>
-  );
-}
-
-function Restore({
-  command,
-  onCommand,
-}: {
-  command: RecorderCommand | null;
-  onCommand: OnCommand;
-}) {
-  if (!command) return null;
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button in the primary colour, which marks Restore as the entry's action; a variant waits for a second one.
-      className="ml-auto size-7 text-primary"
-      aria-label="Restore"
-      title="Restore"
-      onClick={() => onCommand(command)}
-    >
-      <Undo2 />
-    </Button>
+    <Tip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        className={cn(
+          buttonVariants({ variant: "quiet", size: "icon-xs" }),
+          discard &&
+            "opacity-0 transition-[opacity,scale,background-color,color] group-hover:opacity-100 group-has-focus-visible:opacity-100 pointer-coarse:opacity-100"
+        )}
+        onClick={() => onCommand(command)}
+      >
+        <Icon />
+      </button>
+    </Tip>
   );
 }
 
@@ -359,7 +352,7 @@ function EntryNote({ note: { text, asks } }: { note: Note }) {
     <p
       role="note"
       aria-label="Note"
-      className="mt-2 flex gap-2 border-t pt-2 text-xs text-muted-foreground"
+      className="mt-1.5 flex gap-2 border-t py-1.5 text-xs text-muted-foreground"
     >
       {asks ? (
         <TriangleAlert
@@ -382,7 +375,7 @@ function Changes({ card, onCommand }: { card: Card; onCommand: OnCommand }) {
   return (
     <ul
       aria-label="What changed"
-      className="mt-2 flex flex-col gap-1.5 border-t pt-2"
+      className="mt-1.5 flex flex-col gap-1.5 border-t py-1.5"
     >
       {card.changes.map((change, index) =>
         // A folded row holds whether it is expanded: it keeps it by what it
@@ -455,7 +448,7 @@ function FoldedRow({
           if (expanded && leave) void onCommand(leave);
           setExpanded(!expanded);
         }}
-        className="flex items-center gap-1 rounded border border-border bg-muted py-0.5 pr-1.5 pl-1 text-xs font-semibold"
+        className="flex items-center gap-1 rounded-sm border bg-background py-px pr-1.5 pl-1 text-xs font-medium outline-none hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronRight
           aria-hidden
@@ -486,7 +479,10 @@ function FoldedRow({
 
 function Effect({ text }: { text: string }) {
   return (
-    <span data-testid="change-effect" className="text-xs text-muted-foreground">
+    <span
+      data-testid="change-effect"
+      className="min-w-0 text-xs wrap-anywhere text-muted-foreground"
+    >
       {text}
     </span>
   );
@@ -504,14 +500,14 @@ function EntryFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex gap-3">
-      <div aria-hidden className="flex w-7 shrink-0 flex-col items-center">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground">
+    <div className="flex gap-2.5">
+      <div aria-hidden className="flex w-6.5 shrink-0 flex-col items-center">
+        <div className="mt-1 grid size-6.5 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground">
           <Icon className="size-3.5" />
         </div>
         <Line shown={line} />
       </div>
-      <div className="min-w-0 flex-1 rounded-lg border bg-card px-3 py-2 shadow-xs">
+      <div className="min-w-0 flex-1 rounded-lg border bg-card py-1.25 pr-1.5 pl-2.5">
         {children}
       </div>
     </div>
@@ -525,7 +521,7 @@ function Line({ shown }: { shown: boolean }) {
   return (
     <div
       data-testid="timeline-line"
-      className="mt-1 -mb-2.5 w-px flex-1 bg-border"
+      className="mt-0.75 -mb-2.75 w-px flex-1 bg-border"
     />
   );
 }

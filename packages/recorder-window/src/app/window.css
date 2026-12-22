@@ -5,6 +5,16 @@
  * page, so the window is one script and one page.
  */
 @import "@ayme-dev/design-system/globals.css";
+@import "@ayme-dev/design-system/panel.css";
 @import "./colors.css";
 
 @source "../";
+
+/* What the browser draws, such as the scrollbar, follows the theme. */
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}

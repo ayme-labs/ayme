@@ -38,6 +38,8 @@ const buttonVariants = cva(
         // Pressed, it shrinks further: 0.97 of 28px is under a pixel.
         "icon-sm":
           "size-7 motion-safe:active:scale-95 [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-xs":
+          "size-6 motion-safe:active:scale-95 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
     defaultVariants: {
