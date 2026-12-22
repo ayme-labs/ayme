@@ -310,20 +310,21 @@ function readSessionCommand(
   args: string[],
   fromEnvironment: string | undefined
 ): Command {
+  // Playwright CLI's `-s=<name>`, which parseArgs reads as the value
+  // "=<name>".
+  const spelledOut = args.map((arg) =>
+    arg.startsWith("-s=") ? `--session=${arg.slice(3)}` : arg
+  );
   let positionals: string[];
   let values: SessionValues;
   try {
     ({ positionals, values } = parseArgs({
-      // Playwright CLI's `-s=<name>`, which parseArgs reads as the value
-      // "=<name>".
-      args: args.map((arg) =>
-        arg.startsWith("-s=") ? `--session=${arg.slice(3)}` : arg
-      ),
+      args: spelledOut,
       allowPositionals: true,
       options: SESSION_PARSE_OPTIONS,
     }));
-  } catch (error) {
-    return fail((error as Error).message);
+  } catch {
+    return refusedOption(spelledOut, SESSION_PARSE_OPTIONS);
   }
   const [word = "", ...words] = positionals;
   const refused = refusalOf(word, values);
@@ -391,6 +392,44 @@ const fail = (message: string): Command => ({
   text: `${message}\n\n${USAGE}`,
 });
 
+/** The first option `parseArgs` refused in `args`, in ayme's own words:
+ * Node's message says to put the option after `--`, where no command of ayme
+ * reads it. */
+function refusedOption(
+  args: string[],
+  options: ParseArgsOptionsConfig
+): Command {
+  const { tokens } = parseArgs({
+    args,
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+  for (const token of tokens) {
+    if (token.kind !== "option") continue;
+    const { name, rawName, value, inlineValue } = token;
+    if (!Object.hasOwn(options, name))
+      return fail(`Unknown option '${rawName}'.`);
+    if (options[name]!.type === "boolean") {
+      if (value !== undefined)
+        return fail(`Option '${rawName}' takes no value.`);
+    } else if (value === undefined || (!inlineValue && /^-./.test(value)))
+      // parseArgs refuses a next word that looks like an option as a value.
+      return fail(`Option '${rawName}' needs a value.`);
+  }
+  return { kind: "error", text: USAGE };
+}
+
+const CAPTURE_PARSE_OPTIONS = {
+  help: { type: "boolean", short: "h" },
+  headless: { type: "boolean" },
+  "start-recording": { type: "boolean" },
+  cdp: { type: "string" },
+  "load-storage": { type: "string" },
+  "save-storage": { type: "string" },
+} as const satisfies ParseArgsOptionsConfig;
+
 /** `capture`, or anything else this is not: its options and words. */
 function readCapture(args: string[]): Command {
   let positionals: string[];
@@ -399,17 +438,10 @@ function readCapture(args: string[]): Command {
     ({ positionals, values } = parseArgs({
       args,
       allowPositionals: true,
-      options: {
-        help: { type: "boolean", short: "h" },
-        headless: { type: "boolean" },
-        "start-recording": { type: "boolean" },
-        cdp: { type: "string" },
-        "load-storage": { type: "string" },
-        "save-storage": { type: "string" },
-      },
+      options: CAPTURE_PARSE_OPTIONS,
     }));
-  } catch (error) {
-    return fail((error as Error).message);
+  } catch {
+    return refusedOption(args, CAPTURE_PARSE_OPTIONS);
   }
   if (values.help) return { kind: "help", text: USAGE };
   return flagConflict(values) ?? captureCommand(positionals, values);
