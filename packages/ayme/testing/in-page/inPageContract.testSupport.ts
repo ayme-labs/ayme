@@ -701,7 +701,8 @@ export function inPageContract(lane: InPageLane) {
     const panel = (content: string) =>
       `<div id="panel" style="position:fixed;inset:0 0 auto 0;height:120px;overflow:auto">${content}</div>`;
 
-    // Playwright's click passes on each of these pages, on its retry.
+    // Playwright's click passes on each of these pages, on its retry. Its order
+    // of scroll alignments is not public API, so its own click is the check.
     it.each([
       [
         "a fixed footer",
@@ -714,21 +715,32 @@ export function inPageContract(lane: InPageLane) {
         0,
       ],
       [
+        "a fixed footer that leaves only the top bare",
+        `${panel(rowsWithTarget(3))}${bar("position:fixed;top:30px;left:0;right:0;height:90px")}`,
+        0,
+      ],
+      [
         "a stuck sticky header",
         panel(bar("position:sticky;top:0") + rowsWithTarget(9)),
         300,
       ],
     ])(
-      "at call time an element under %s is scrolled out from under it",
+      "at call time an element under %s is scrolled out from under it, to where a click scrolls it",
       async (_cover, html, scrollTop) => {
         const { page, inPageOf, ref } = await reachPage(html);
-        await page.evaluate(
-          `document.querySelector("#panel").scrollTop = ${scrollTop}`
-        );
+        const scrollTo = (top: number) =>
+          page.evaluate(`document.querySelector("#panel").scrollTop = ${top}`);
+        const scrolledTo = () =>
+          page.evaluate(`document.querySelector("#panel").scrollTop`);
+        await scrollTo(scrollTop);
 
         expect(
           await inPageOf.measureReach(ref('"Target"'), { atCall: true })
         ).toEqual({ present: true, available: true });
+        const measuredAt = await scrolledTo();
+        await scrollTo(scrollTop);
+        await page.getByRole("button", { name: "Target" }).click();
+        expect(measuredAt).toBe(await scrolledTo());
       }
     );
 

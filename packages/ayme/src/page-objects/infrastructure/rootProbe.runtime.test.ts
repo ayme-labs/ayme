@@ -625,6 +625,18 @@ describe("what is in the way of a present root a click would not reach", () => {
       "a bar outside the panel the root scrolls in",
       `<div style="position:relative"><div style="height:300px;overflow:auto"><div style="height:200px"></div><section id="root" style="width:200px;height:40px">Content</section>${rows}</div>${cover("position:absolute;left:0;right:0;top:180px;height:80px")}</div>`,
     ],
+    [
+      "a bar that is sticky itself, stuck in a panel",
+      `<div style="height:300px;overflow:auto">${cover("position:sticky;top:0;height:240px;z-index:1")}${rows}${target.replace("position:absolute", "position:relative;margin-top:-3240px")}</div>`,
+    ],
+    [
+      "a fixed sidebar as tall as the viewport, on a page that scrolls sideways",
+      `<div style="width:5000px;height:10px"></div>${target}${cover("position:fixed;left:0;top:0;bottom:0;width:300px")}`,
+    ],
+    [
+      "a fixed bar with ayme's own Inspector over both",
+      `${rows}${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}<div data-ayme-exclude style="position:fixed;inset:0"></div>`,
+    ],
   ])("offers a root under %s", async (_cover, body) => {
     const { observePomRoot: observeRoot } = await rootsOn(body);
 
@@ -657,6 +669,18 @@ describe("what is in the way of a present root a click would not reach", () => {
       "a fixed bar when the root takes no pointer events",
       `${rows}<div style="pointer-events:none">${target}</div>${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
     ],
+    [
+      "a fixed bar on a page whose body hides its overflow",
+      `<style>body { overflow: hidden }</style>${rows}${target}${cover("position:fixed;left:0;right:0;top:180px;height:80px")}`,
+    ],
+    [
+      "a stuck bar in a panel that does not scroll, on a page that does",
+      `<div style="height:300px;overflow:auto">${cover("position:sticky;top:0;height:240px;z-index:1")}<section id="root" style="margin-top:-100px;height:40px">Content</section></div>${rows}`,
+    ],
+    [
+      "a cover as tall as the viewport, in a panel taller than it",
+      `<div style="height:2000px;overflow:auto"><div style="height:200px"></div><section id="root" style="height:40px">Content</section>${rows}</div>${cover("position:fixed;inset:0")}`,
+    ],
   ])("does not offer a root under %s", async (_cover, body) => {
     const { observePomRoot: observeRoot } = await rootsOn(body);
 
@@ -665,5 +689,13 @@ describe("what is in the way of a present root a click would not reach", () => {
       available: false,
       inTheWay: 'region "cover"',
     });
+  });
+
+  it("does not offer a root painted behind the panel it scrolls in", async () => {
+    const { observePomRoot: observeRoot } = await rootsOn(
+      `<div style="height:300px;overflow:auto;background:white">${target.replace("position:absolute", "position:relative;z-index:-1")}${rows}</div>`
+    );
+
+    expect(await observeRoot()).toEqual({ present: true, available: false });
   });
 });
