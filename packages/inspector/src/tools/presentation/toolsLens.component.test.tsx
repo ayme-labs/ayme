@@ -131,6 +131,90 @@ it("marks only the tool whose page is open as the current one", async () => {
   ).toBeNull();
 });
 
+const archive: LiveTool = {
+  name: "ListItem.archive",
+  inputSchema: { type: "object", properties: {} },
+  group: "pageObject",
+  className: "ListItem",
+  available: true,
+};
+const covered = { available: false, reason: "Cookie banner in front" };
+
+it("marks a tool that can't run, and says why to a pointer, to the keyboard and to assistive technology", async () => {
+  renderTools({
+    tools: [
+      { ...addItem, ...covered },
+      { ...archive, items: [{}, {}] },
+    ],
+  });
+  const { tools } = navigator;
+  const tool = tools.tool("ListPage.addItem");
+  const tooltip = page.getByRole("tooltip");
+
+  await expect.poll(() => tools.isMarked("ListPage.addItem")).toBe(true);
+  expect(await tool.getAttribute("aria-description")).toBe(
+    "Can't run: Cookie banner in front"
+  );
+  // One that can run stays a bare name.
+  const other = tools.tool("ListItem.archive");
+  expect(await tools.isMarked("ListItem.archive")).toBe(false);
+  expect(await other.getAttribute("aria-description")).toBeNull();
+  await other.press("Shift");
+  await other.hover();
+  // Long enough for the tooltip's delay.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(await tooltip.count()).toBe(0);
+
+  await tool.press("Shift");
+  await expect
+    .poll(() => tooltip.textContent())
+    .toBe("Can't run: Cookie banner in front");
+  await other.press("Shift");
+  await expect.poll(() => tooltip.count()).toBe(0);
+  await tool.hover();
+  await expect.poll(() => tooltip.count()).toBe(1);
+});
+
+it("counts the items a tool can run on, unless it is all or none", async () => {
+  const refused = { available: false, reason: "Archived" };
+  renderTools({
+    tools: [
+      { ...archive, items: [refused, {}, refused] },
+      { ...archive, name: "ListItem.mark", ...refused, items: [refused, {}] },
+      {
+        ...archive,
+        name: "ListItem.remove",
+        destructive: true,
+        ...refused,
+        items: [refused, refused],
+      },
+    ],
+  });
+  const row = async (name: string) => {
+    const tool = navigator.tools.tool(name);
+    return [
+      await tool.textContent(),
+      await navigator.tools.isMarked(name),
+      await tool.getAttribute("aria-description"),
+    ];
+  };
+
+  await expect
+    .poll(() => row("ListItem.archive"))
+    .toEqual(["ListItem.archive1 of 3", false, "Can run on 1 of 3 items"]);
+  // The items are the later news, as the card shows them.
+  expect(await row("ListItem.mark")).toEqual([
+    "ListItem.mark1 of 2",
+    false,
+    "Can run on 1 of 2 items",
+  ]);
+  expect(await row("ListItem.remove")).toEqual([
+    "ListItem.remove",
+    true,
+    "Destructive. Can't run on any of 2 items: Archived",
+  ]);
+});
+
 it("marks a destructive tool on its page only, with the destructive mark beside its name", async () => {
   const removeItem: LiveTool = {
     name: "ListItem.remove",

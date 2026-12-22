@@ -962,7 +962,7 @@ describe("a rooted action's picker", () => {
 
     await expect
       .poll(() => card.reason.textContent())
-      .toBe("Someone is editing it");
+      .toBe("[1] Someone is editing it");
     expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
   });
 
@@ -977,7 +977,117 @@ describe("a rooted action's picker", () => {
     });
 
     await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Milk");
-    expect(await card.reason.textContent()).toBe("Someone is editing it");
+    expect(await card.reason.textContent()).toBe("[0] Someone is editing it");
+  });
+
+  it("marks the items that can't run, with the reason, and says how many can", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...runs },
+        { ...jam, available: false },
+      ],
+      head: false,
+    });
+    const tooltip = page.getByRole("tooltip");
+
+    await expect
+      .poll(() => card.itemsSummary.textContent())
+      .toBe("Can run on 1 of 3");
+    expect(
+      await card.items.evaluateAll((items) =>
+        items.map((item) => [
+          item.querySelectorAll("svg").length,
+          item.getAttribute("aria-description"),
+        ])
+      )
+    ).toEqual([
+      [1, "Can't run: Someone is editing it"],
+      [0, null],
+      [1, "Can't run: No reason given."],
+    ]);
+    expect(await card.reason.count()).toBe(0);
+    await card.items.nth(1).hover();
+    // Long enough for the tooltip's delay.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(await tooltip.count()).toBe(0);
+    await card.items.first().hover();
+    await expect
+      .poll(() => tooltip.textContent())
+      .toBe("Someone is editing it");
+  });
+
+  it("shows the picked item's reason under the items, and picks an item that can't run all the same", async () => {
+    const { card, onRun } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...runs },
+      ],
+    });
+    await card.fill({ text: "Oat milk" });
+    await card.pickedItem.press("ArrowLeft");
+
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("[0] Someone is editing it");
+    expect(await card.reason.count()).toBe(1);
+    // The reason shows below the items; a tooltip would cover it.
+    expect(await page.getByRole("tooltip").count()).toBe(0);
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po3", args: { text: "Oat milk" } },
+      { ...milk, ...refused }
+    );
+  });
+
+  it("says nothing above items that can all run, nor above one that can't", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    await expect.poll(() => card.items.count()).toBe(2);
+    expect(await card.itemsSummary.textContent()).toBe("");
+
+    change({ items: [{ ...milk, ...refused }] });
+
+    await expect.poll(() => card.reason.count()).toBe(1);
+    expect(await card.itemsSummary.textContent()).toBe("");
+  });
+
+  it("keeps more than eight items in a box, scrolled to the picked one", async () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        anItem(`ListPage.items[${index}]`, {
+          id: `po${index}`,
+          ref: `e${index}`,
+          label: `A list item with a longer name, number ${index}`,
+          ...(index === count - 1 ? runs : refused),
+        })
+      );
+    const boxOf = (card: RunCardPart) =>
+      card.pickedItem.evaluate((picked) => {
+        const box = picked.parentElement!;
+        const [inner, outer] = [picked, box].map((element) =>
+          element.getBoundingClientRect()
+        );
+        return {
+          scrolls: box.scrollHeight > box.clientHeight,
+          pickedShows:
+            inner!.top >= outer!.top && inner!.bottom <= outer!.bottom,
+        };
+      });
+
+    const eight = renderCard({ tool: rename, items: many(8), head: false });
+    await expect.poll(() => eight.card.items.count()).toBe(8);
+    expect((await boxOf(eight.card)).scrolls).toBe(false);
+    unmounts.pop()!();
+
+    const { card } = renderCard({ tool: rename, items: many(40), head: false });
+    await expect.poll(() => card.items.count()).toBe(40);
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
   });
 
   it("chooses where it starts when the form opens, not before", async () => {

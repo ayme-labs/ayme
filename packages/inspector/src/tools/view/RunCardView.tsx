@@ -6,7 +6,6 @@ import {
   type ReactNode,
 } from "react";
 import {
-  BanIcon,
   CheckIcon,
   ChevronRightIcon,
   LoaderCircleIcon,
@@ -35,9 +34,11 @@ import {
   type Run,
 } from "../../runs/domain";
 import type { Field, FieldGroup } from "../domain/fields";
+import { whyNot } from "../domain/availability";
 import type { RunCardLook } from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
-import { pickByKey } from "./pickByKey";
+import { ItemPicker } from "./ItemPicker";
+import { ReasonLine } from "./ReasonLine";
 
 /**
  * The run card: runs one tool, the same way wherever something can be run.
@@ -125,11 +126,10 @@ export function RunCardView({
       className="font-mono text-xs font-semibold"
     />
   );
-  const reasonLine = present && !available && (
-    <ReasonLine reason={tool.reason} />
+  // The picker, once it shows, says why its picked item can't run.
+  const reasonLine = present && !available && !(picking && showBody) && (
+    <ReasonLine reason={whyNot(tool)} />
   );
-  // Where Tab enters the picker: the item it runs on, or the first while it has none.
-  const tabStop = target ?? items[0];
 
   return (
     <form
@@ -204,56 +204,13 @@ export function RunCardView({
           )}
 
           {picking && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-semibold">Instance</span>
-              {items.length ? (
-                <div
-                  role="radiogroup"
-                  aria-label="Instance"
-                  className="flex flex-wrap gap-1.5"
-                  onKeyDown={pickByKey}
-                >
-                  {items.map((candidate) => {
-                    const on = candidate.path === target?.path;
-                    return (
-                      <button
-                        key={candidate.path}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        tabIndex={candidate.path === tabStop?.path ? 0 : -1}
-                        className={cn(
-                          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                          "inline-flex h-6.5 max-w-full items-center gap-1.25 rounded-full border border-input bg-background px-2.25 text-xs hover:border-ring",
-                          focusRing,
-                          pressable,
-                          on &&
-                            "border-primary bg-primary/10 font-semibold text-primary"
-                        )}
-                        onClick={() => pickItem(candidate)}
-                        onMouseEnter={() => onHover?.({ path: candidate.path })}
-                        onMouseLeave={() => onHover?.(undefined)}
-                      >
-                        <span className="flex-none font-mono">
-                          {candidate.name}
-                        </span>
-                        <span
-                          className="min-w-0 truncate"
-                          title={candidate.label}
-                        >
-                          {candidate.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="m-0 text-xs text-muted-foreground">
-                  No items are on the page.
-                </p>
-              )}
-              <GoneItem item={goneItem} items={items} />
-            </div>
+            <ItemPicker
+              items={items}
+              target={target}
+              goneItem={goneItem}
+              onPick={pickItem}
+              onHover={onHover}
+            />
           )}
 
           {form}
@@ -407,36 +364,6 @@ const statusStyle = {
   failed: "bg-destructive/10 text-destructive",
 } as const;
 
-/**
- * That the item the card ran on left the page, under those still there. A page
- * load gives every item a new id, so one that reads the same may be listed:
- * the card can't tell whether it is the same item, and must not call it gone.
- */
-function GoneItem({
-  item,
-  items,
-}: {
-  item: CollectionItem | undefined;
-  items: readonly CollectionItem[];
-}) {
-  if (!item) return null;
-  const name = item.label || item.name;
-  const lookalike = items.some((listed) =>
-    item.label ? listed.label === item.label : listed.name === item.name
-  );
-  return (
-    <p
-      role="status"
-      aria-label="Picked instance"
-      className="m-0 text-xs wrap-anywhere text-muted-foreground"
-    >
-      {lookalike
-        ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
-        : `${name} is no longer on the page. Pick another instance.`}
-    </p>
-  );
-}
-
 /** The last run's result, once there is one. */
 function LastResult({
   run,
@@ -527,20 +454,6 @@ function WaitingForTurn() {
       <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
       Waiting for its turn…
     </div>
-  );
-}
-
-/** Why the session would refuse a call, or that nobody said why. */
-function ReasonLine({ reason }: { reason: string | undefined }) {
-  return (
-    <p
-      role="note"
-      aria-label="Why it is unavailable"
-      className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground"
-    >
-      <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
-      <span className="wrap-anywhere">{reason || "No reason given."}</span>
-    </p>
   );
 }
 

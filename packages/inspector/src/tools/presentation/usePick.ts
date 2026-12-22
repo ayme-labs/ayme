@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { CollectionItem } from "../../runs/domain";
+import { canRun } from "../domain/availability";
 import { sameItem } from "../domain/sameItem";
 
 /**
@@ -16,10 +17,7 @@ export function usePick(
   shown: boolean
 ) {
   const [kept, setPick] = useState<CollectionItem>();
-  const start =
-    item ??
-    items.find((candidate) => candidate.available !== false) ??
-    items[0];
+  const start = item ?? items.find(canRun) ?? items[0];
   if (!kept && start && (item || shown)) setPick(start);
   const pick = kept ?? start;
   const onViewItem = item !== undefined && sameItem(item, pick);
