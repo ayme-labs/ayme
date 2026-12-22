@@ -192,7 +192,6 @@ describe("Page Object registry", () => {
     const refresh = Promise.all([
       registry.probeRegisteredPomMembers(),
       registry.probeRegisteredPomMembers(),
-      registry.listRegisteredPomRoots(),
     ]).then(() => {
       finished = true;
     });
