@@ -8,5 +8,5 @@ import { useState } from "react";
 export function useArriving(state: object | null): boolean {
   const [first, setFirst] = useState<object | null>(null);
   if (state && !first) setFirst(state);
-  return first !== null && state !== first;
+  return state !== first;
 }
