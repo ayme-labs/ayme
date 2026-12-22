@@ -724,23 +724,45 @@ export function inPageContract(lane: InPageLane) {
         panel(bar("position:sticky;top:0") + rowsWithTarget(9)),
         300,
       ],
+      [
+        "a fixed footer, in a panel that scrolls smoothly,",
+        `<style>#panel { scroll-behavior: smooth }</style>${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a fixed footer, in a sticky row that is not stuck yet,",
+        `<style>#panel > :nth-child(4) { position: sticky; top: 0 }</style>${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a stuck sticky first column",
+        panel(
+          `<div style="display:flex;width:3000px">${bar("position:sticky;left:0;width:100px;flex:none")}<button style="margin-left:300px;width:60px;flex:none">Target</button></div>`
+        ),
+        0,
+        360,
+      ],
     ])(
       "at call time an element under %s is scrolled out from under it, to where a click scrolls it",
-      async (_cover, html, scrollTop) => {
+      async (_cover, html, top, left = 0) => {
         const { page, inPageOf, ref } = await reachPage(html);
-        const scrollTo = (top: number) =>
-          page.evaluate(`document.querySelector("#panel").scrollTop = ${top}`);
+        const scrollBack = () =>
+          page.evaluate(
+            `document.querySelector("#panel").scrollTo({ top: ${top}, left: ${left}, behavior: "instant" })`
+          );
         const scrolledTo = () =>
-          page.evaluate(`document.querySelector("#panel").scrollTop`);
-        await scrollTo(scrollTop);
+          page.evaluate(
+            `(({ scrollTop, scrollLeft }) => ({ scrollTop, scrollLeft }))(document.querySelector("#panel"))`
+          );
+        await scrollBack();
 
         expect(
           await inPageOf.measureReach(ref('"Target"'), { atCall: true })
         ).toEqual({ present: true, available: true });
         const measuredAt = await scrolledTo();
-        await scrollTo(scrollTop);
+        await scrollBack();
         await page.getByRole("button", { name: "Target" }).click();
-        expect(measuredAt).toBe(await scrolledTo());
+        expect(measuredAt).toEqual(await scrolledTo());
       }
     );
 
