@@ -655,8 +655,6 @@ async function openPage(
       if (leaving.has(frame) && pressed.get(page)?.frame === frame)
         pressOnly(page);
       leaving.delete(frame);
-      // Its new document is put back too (`putBackPage`).
-      if (lettingGo) void passOnInTurn(page, async () => true);
       if (frame === page.mainFrame())
         tell({ kind: "pageNavigated", page: id, url: frame.url() });
     });
@@ -1173,6 +1171,8 @@ async function openPage(
       undefined,
       context.addInitScript(startGate, { on, change: ++gateChanges })
     );
+    // It lets go meanwhile: nothing would open the gates again.
+    if (on && lettingGo) return;
     // A frame that is gone holds nothing back.
     await Promise.all(
       everyFrame().map((frame) =>
@@ -1418,10 +1418,11 @@ async function openPage(
 
   /** Switching the mode of Playwright's recorder, one after the other, in
    * the order asked: picking that is left right after it is asked ends
-   * left. */
+   * left. None once it lets go, which switches the recorder off for good:
+   * nothing would end picking switched on after that. */
   let modeChanges: Promise<unknown> = Promise.resolve();
   const inModeOrder = (run: () => Promise<void>): Promise<void> => {
-    const done = modeChanges.then(run);
+    const done = modeChanges.then(() => (lettingGo ? undefined : run()));
     modeChanges = done.catch(() => {});
     return done;
   };
@@ -1554,17 +1555,29 @@ async function openPage(
     const recorderOff = recorderMode?.setMode("none").catch(() => {});
     held.forEach(passOnUnasked);
     held.clear();
-    const letGoOf = (page: Page) =>
-      void work.push(
-        putBackPage(page, startsOff),
-        leftByPlaywrightRecorder(page, recorderOff)
-      );
-    [...pages.values()].forEach(letGoOf);
+    const letGoOf = (page: Page, holdsNothing: Promise<unknown>) => {
+      const putBackAgain = () =>
+        void work.push(putBackPage(page, holdsNothing));
+      // Each document that loads, whatever the other pages still wait for.
+      page.on("framenavigated", putBackAgain);
+      putBackAgain();
+      void work.push(leftByPlaywrightRecorder(page, recorderOff));
+    };
+    [...pages.values()].forEach((page) => letGoOf(page, startsOff));
     // Playwright tells of a tab once its address answers, and gives one
     // opened before that, but not told of, no start script added since: its
-    // document holds until it is put back. Heard for as long as the
-    // connection lasts, which is a little longer than this.
-    context.on("page", letGoOf);
+    // document holds until it is put back, and so would each later one
+    // without a script of the tab's own. Heard for as long as the connection
+    // lasts, which is a little longer than this.
+    context.on("page", (page) =>
+      letGoOf(
+        page,
+        unlessDialog(
+          page,
+          page.addInitScript(startGate, { on: false, change: ++gateChanges })
+        ).catch(() => {})
+      )
+    );
     [...dialogsOpen].forEach(opened);
     const putBack = allOver(work);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1583,18 +1596,18 @@ async function openPage(
         void frame.evaluate(closeGate).catch(() => {});
   }
 
-  /** Puts a page's documents back, once more after each input passed on
-   * and each document that loaded meanwhile: a document has told of all it
-   * held when it answers, and one that loads starts with the recorder's
-   * scripts, its toolbar among them. `startsOff`: from then on, one that
-   * loads holds nothing. */
+  /** Puts a page's documents back, once more after each input passed on: a
+   * document has told of all it held when it answers. Begun again for each
+   * document that loads, as it starts with the recorder's scripts, its
+   * toolbar among them. `holdsNothing`: from then on, one that loads holds
+   * nothing. */
   async function putBackPage(
     page: Page,
-    startsOff: Promise<unknown>
+    holdsNothing: Promise<unknown>
   ): Promise<void> {
     for (let over: Promise<unknown> | undefined; ;) {
       await Promise.all([
-        startsOff,
+        holdsNothing,
         ...page.frames().map((frame) =>
           unlessDialog(
             page,

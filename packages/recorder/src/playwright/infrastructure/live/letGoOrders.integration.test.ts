@@ -29,7 +29,9 @@ vi.mock("@ayme-dev/browser", async (actual) => ({
 const LET_GO = "let go";
 const LIMIT = "5 seconds pass";
 const HOLD_NO_MORE = "ask to hold no more";
+const HOLD = "ask to hold";
 const ELSEWHERE = "goes elsewhere";
+const TAB_ELSEWHERE = "tab goes elsewhere";
 
 type Situation = {
   /** What the person does, in this order. */
@@ -37,8 +39,16 @@ type Situation = {
   frame?: "same process" | "own process";
   /** The frame's process carries out nothing until the recorder is gone. */
   frameHangs?: true;
+  /** The tab has a frame, which loads after it. */
+  tabFrame?: true;
   /** What else happens, each once, at any moment. */
-  also?: (typeof LIMIT | typeof HOLD_NO_MORE | typeof ELSEWHERE)[];
+  also?: (
+    | typeof LIMIT
+    | typeof HOLD_NO_MORE
+    | typeof HOLD
+    | typeof ELSEWHERE
+    | typeof TAB_ELSEWHERE
+  )[];
   /** A Stop: the recorder stays on the page. */
   stays?: true;
 };
@@ -69,7 +79,7 @@ async function playOut(
   from?: { letGo: number; also: number }
 ) {
   const { also = [], stays = false } = situation;
-  const chromium = new SteppedChromium(situation.frame);
+  const chromium = new SteppedChromium(situation.frame, situation.tabFrame);
   attached.to = chromium.browser;
   const recorder = ManagedRuntime.make(
     stockBrowser({ projectDir: "", cdpEndpoint: "http://127.0.0.1:1" })
@@ -140,6 +150,9 @@ async function playOut(
         }))
       : []),
     ...once(ELSEWHERE, () => chromium.page.navigate()),
+    ...(chromium.tab?.main
+      ? once(TAB_ELSEWHERE, () => chromium.tab!.navigate())
+      : []),
     ...(recording === "on"
       ? [
           ...(toAsk.length
@@ -153,6 +166,7 @@ async function playOut(
           ...once(HOLD_NO_MORE, () =>
             request({ kind: "holdInputs", on: false })
           ),
+          ...once(HOLD, () => request({ kind: "holdInputs", on: true })),
           ...(stays ? [] : [{ name: LET_GO, run: letGo }]),
         ]
       : []),
@@ -371,6 +385,21 @@ const situations: Record<string, Situation> = {
     person: [...click("opens"), ...click("a")],
     also: [HOLD_NO_MORE],
   },
+  "a tab that goes elsewhere": {
+    person: [...click("opens"), ...click("a"), ...click("b")],
+    also: [TAB_ELSEWHERE],
+  },
+  "a tab with a frame": {
+    person: [...click("opens"), ...click("a"), ...click("tabframe.a")],
+    tabFrame: true,
+  },
+  "a dialog on a tab": {
+    person: [...click("opens"), ...click("tab.asks"), ...click("a")],
+  },
+  "a tab too slow for the limit": {
+    person: [...click("opens"), ...click("a"), ...click("tab.a")],
+    also: [LIMIT],
+  },
   "a page too slow for the limit": {
     person: [...click("a"), ...click("b")],
     also: [LIMIT],
@@ -405,7 +434,22 @@ const situations: Record<string, Situation> = {
 const HOLDS_A = ["press a", "told press", "release", "told click"];
 const HOLDS_B = ["press b", "told press", "release", "told click"];
 const PASSES_ON = ["ask to pass on", "openGate main", "answer openGate main"];
-const PUTS_BACK = [LET_GO, "new documents' start", "putBack main"];
+const OPENS_TAB = [
+  "press opens",
+  "told press",
+  "release",
+  "told click",
+  ...PASSES_ON,
+  "pressGate main",
+  "answer pressGate main",
+  "sent press",
+  "answer sent press",
+  "sent release",
+  "answer sent release",
+  "closeGate main",
+  "answer closeGate main",
+];
+const PUTS_BACK = [LET_GO, "new documents' start main", "putBack main"];
 
 /** Orders that once left a click behind or a page holding, step by step: past
  * the last one named, the first step open is taken. */
@@ -441,28 +485,50 @@ const known: Record<string, { situation: Situation; order: string[] }> = {
   },
   "a tab that loads after the pages were put back": {
     situation: { person: [...click("opens"), ...click("a")] },
+    order: [...OPENS_TAB, ...HOLDS_A, ...PUTS_BACK, "tab loads"],
+  },
+  "a tab that goes elsewhere just before the connection closes": {
+    situation: { person: click("opens"), also: [TAB_ELSEWHERE] },
     order: [
-      "press opens",
-      "told press",
-      "release",
-      "told click",
-      ...PASSES_ON,
-      "pressGate main",
-      "answer pressGate main",
-      "sent press",
-      "answer sent press",
-      "sent release",
-      "answer sent release",
-      "closeGate main",
-      "answer closeGate main",
-      ...HOLDS_A,
-      ...PUTS_BACK,
+      ...OPENS_TAB,
+      LET_GO,
       "tab loads",
+      "tab opens",
+      "new documents' start main",
+      "putBack main",
+      "new documents' start tab",
+      "putBack tab",
+      "answer Page.enable",
+      "answer new documents' start main",
+      "answer putBack main",
+      "answer new documents' start tab",
+      "answer putBack tab",
+      "putBack main",
+      TAB_ELSEWHERE,
+    ],
+  },
+  "a tab that goes elsewhere while the page hangs, until the limit": {
+    situation: { person: click("opens"), also: [TAB_ELSEWHERE, LIMIT] },
+    order: [
+      ...OPENS_TAB,
+      "tab loads",
+      "tab opens",
+      "answer Page.enable",
+      LET_GO,
+      "putBack tab",
+      "answer putBack tab",
+      TAB_ELSEWHERE,
+      "navigated",
+      LIMIT,
     ],
   },
   "a document that loads right after the last one was put back": {
     situation: { person: [], also: [ELSEWHERE] },
     order: [...PUTS_BACK, ELSEWHERE],
+  },
+  "pages asked to hold right before it lets go": {
+    situation: { person: [], also: [HOLD] },
+    order: [HOLD, LET_GO],
   },
   "a click passed on that the limit cuts short": {
     situation: { person: click("a"), also: [LIMIT] },

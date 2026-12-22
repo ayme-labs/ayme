@@ -1603,16 +1603,18 @@ async function busyPage(browser: Harness, ms: number) {
     }, ms);
 }
 
-/** Opens a tab from the recorded page whose address answers only once
- * `answers` is called, which resolves with the tab once it has loaded. */
+/** Opens a tab from the recorded page whose address answers only once the
+ * result is called, which resolves with the tab once it has loaded. */
 async function tabThatLoadsLater(browser: Harness) {
   let answer: () => void;
+  let answered = false;
   const asked = new Promise<void>((resolve) => {
     const server = createServer((_, response) => {
       answer = () => {
         response.setHeader("content-type", "text/html; charset=utf-8");
         response.end(`<!doctype html><html><body>${NOTING}</body></html>`);
       };
+      if (answered) answer();
       resolve();
     }).listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
@@ -1632,6 +1634,7 @@ async function tabThatLoadsLater(browser: Harness) {
   const opened = browser.page.context().waitForEvent("page");
   await asked;
   return async () => {
+    answered = true;
     answer();
     const tab = await opened;
     await tab.waitForLoadState();
@@ -1639,8 +1642,9 @@ async function tabThatLoadsLater(browser: Harness) {
   };
 }
 
-/** A person's click on a tab reaches it, as `clicksReach` has it. */
-async function clicksReachTab(tab: Page) {
+/** A person's click on a tab, or a frame of one, reaches it, as
+ * `clicksReach` has it. */
+async function clicksReachTab(tab: Page | Frame) {
   await tab.locator("#first").click();
   await expect
     .poll(() => tab.evaluate("window.events"))
@@ -1819,6 +1823,79 @@ it.runIf(attaching)(
     await letGo;
 
     expect(await toolbar.count()).toBe(0);
+  }
+);
+
+/** Each resolves with the document that loaded. */
+async function goesElsewhere(page: Page): Promise<Frame> {
+  await page.goto(`${page.url()}?next`);
+  return page.mainFrame();
+}
+async function getsAFrame(page: Page): Promise<Frame> {
+  const loaded = page.waitForEvent("framenavigated");
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "?frame";
+    document.body.append(frame);
+  });
+  return loaded;
+}
+
+// The clicks of another page, passed on one after another, keep it from
+// ending once this page was put back.
+it.runIf(attaching).each([
+  ["a page that goes elsewhere", "page", goesElsewhere],
+  ["a tab that loads meanwhile and goes elsewhere", "tab", goesElsewhere],
+  ["a tab that loads meanwhile and gets a frame", "tab", getsAFrame],
+] as const)(
+  "leaves %s once it was put back taking clicks, without its toolbar",
+  { meta: { compatProjects: ["attach"] } },
+  async (_, which, changes) => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK, {
+      toolbar: TOOLBAR,
+    });
+    const other = await browser.page.context().newPage();
+    await other.goto(browser.url);
+    await browser.page.bringToFront();
+    await holding(browser);
+    const loads = await tabThatLoadsLater(browser);
+    for (const id of ["#first", "#second", "#first", "#second", "#first"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(5);
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    const page = which === "tab" ? await loads() : other;
+    const toolbar = page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(0);
+    const document = await changes(page);
+    await letGo;
+
+    expect(await toolbar.count()).toBe(0);
+    await page.bringToFront();
+    await clicksReachTab(document);
+  }
+);
+
+// Picking is switched on only once every page left its inputs to it, which
+// one that is busy does late.
+it.runIf(attaching)(
+  "leaves the pages taking clicks when picking was asked for while one is busy, and it lets go before that one answers",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await reporting(browser);
+    await holding(browser);
+    const busy = await busyPage(browser, 1_000);
+    await busy();
+    await browser.ask({ kind: "pick", on: true });
+
+    await browser.letGo();
+
+    await clicksReach(browser, browser.page.mainFrame());
   }
 );
 

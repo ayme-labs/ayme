@@ -4,7 +4,8 @@ import { createContext, Script, type Context } from "node:vm";
 export type Step = { name: string; run: () => Promise<void> | void };
 
 /** What the person does: an element of the page is named by its id, one of
- * the page's frame as `frame.<id>`, one of the tab as `tab.<id>`. */
+ * the page's frame as `frame.<id>`, one of the tab as `tab.<id>`, and one of
+ * the tab's frame as `tabframe.<id>`. */
 export type PersonInput =
   | { press: string; count?: number }
   | { release: true; count?: number }
@@ -107,7 +108,8 @@ class Document {
   >();
 
   constructor(
-    /** `main`, `frame` or `tab`, numbered once it is not the first. */
+    /** `main`, `frame`, `tab` or `tabframe`, numbered once it is not the
+     * first. */
     readonly name: string,
     readonly page: Page,
     readonly thread: Thread
@@ -231,6 +233,7 @@ class Page {
   readonly frameThread: Thread;
   private dialogKnown = false;
   private mouseAt = 0;
+  private wentElsewhere = false;
 
   constructor(
     private readonly chromium: SteppedChromium,
@@ -242,10 +245,22 @@ class Page {
 
   load() {
     this.main = this.chromium.load(this.kind, this, this.thread);
-    if (!this.frameIs || this.chromium.navigations > 0) return;
-    this.frame = this.chromium.load("frame", this, this.frameThread);
+    if (this.kind === "main" && this.frameToLoad) this.loadFrame();
+  }
+
+  /** Its frame is not there yet: a tab's loads in a step of its own. */
+  get frameToLoad() {
+    return !!this.main && !!this.frameIs && !this.frame && !this.wentElsewhere;
+  }
+  loadFrame() {
+    const kind = this.kind === "tab" ? "tabframe" : "frame";
+    this.frame = this.chromium.load(kind, this, this.frameThread);
     if (this.frameIs === "same process")
-      this.main.window[0] = this.frame.window;
+      this.main!.window[0] = this.frame.window;
+    if (this.kind === "tab")
+      this.chromium.tellNode("tab's frame opens", () =>
+        this.events.emit("framenavigated", this.innerFrame)
+      );
   }
 
   /** The page's document goes, with its frame. */
@@ -258,6 +273,7 @@ class Page {
       for (const fail of document.pending) fail(new Error("It navigated"));
     }
     this.frame = undefined;
+    this.wentElsewhere = true;
     this.load();
     this.chromium.tellNode("navigated", () => {
       const frame = () => this.mainFrame;
@@ -398,8 +414,17 @@ class Page {
           ),
   };
 
+  /** Resolves once its thread took the script: a page that is busy keeps
+   * whoever waits for it. */
+  readonly addStartScript = (script: StartScript) =>
+    this.chromium.call(`new documents' start ${this.kind}`, this, () => {
+      this.startScripts.push(script);
+    });
+
   readonly api = {
     context: (): unknown => this.chromium.context,
+    addInitScript: (script: unknown, arg: unknown) =>
+      this.addStartScript([script, arg]),
     on: this.events.on,
     off: () => {},
     url: () => "http://page/",
@@ -444,7 +469,8 @@ class Page {
  *
  * It opens on one page, which can open one tab. Playwright tells of a tab
  * once its address answers, and gives no start script to one it has not told
- * of: a script added meanwhile never runs there.
+ * of: a script added meanwhile never runs there. It gives one to a page after
+ * the other, so a page that is busy keeps the next from it.
  *
  * It has no layout, no focus, no drawing, no part of Playwright's recorder
  * and no way back to an earlier page, so the scripts that only draw are left
@@ -467,10 +493,16 @@ export class SteppedChromium {
   private connected = true;
   private attaching = true;
   private pressedAt: { page: Page; x: number };
+  /** What a page that opens starts with. */
+  private readonly startScripts: StartScript[] = [];
 
   /** `frame`: whether the page has one, on the page's own thread or in a
-   * process of its own. */
-  constructor(frame?: "same process" | "own process") {
+   * process of its own. `tabFrame`: whether the tab has one, on its own
+   * thread, which loads after it. */
+  constructor(
+    frame?: "same process" | "own process",
+    private readonly tabFrame = false
+  ) {
     this.page = new Page(this, "main", frame);
     this.page.load();
     this.pressedAt = { page: this.page, x: 0 };
@@ -518,6 +550,9 @@ export class SteppedChromium {
       ...(this.tab && !this.tab.main
         ? [{ name: "tab loads", run: () => this.loadTab(this.tab!) }]
         : []),
+      ...(this.tab?.frameToLoad
+        ? [{ name: "tab's frame loads", run: () => this.tab!.loadFrame() }]
+        : []),
     ];
   }
 
@@ -547,14 +582,18 @@ export class SteppedChromium {
 
   /** An element as the tests name it. */
   nameOf(document: Document, id: string) {
-    const [kind] = /^[a-z]+/.exec(document.name)!;
+    const kind = kindOf(document);
     return kind === "main" ? id : `${kind}.${id}`;
   }
 
   openTab() {
     if (this.tab) return;
-    this.tab = new Page(this, "tab");
-    this.tab.startScripts = [...this.page.startScripts];
+    this.tab = new Page(
+      this,
+      "tab",
+      this.tabFrame ? "same process" : undefined
+    );
+    this.tab.startScripts = [...this.startScripts];
   }
   private loadTab(tab: Page) {
     tab.load();
@@ -575,10 +614,12 @@ export class SteppedChromium {
     return firstOf([{ name, run }], thread);
   }
 
-  load(kind: "main" | "frame" | "tab", page: Page, thread: Thread): Document {
-    const nth = this.documents.filter(({ name }) =>
-      name.startsWith(kind)
-    ).length;
+  load(
+    kind: "main" | "frame" | "tab" | "tabframe",
+    page: Page,
+    thread: Thread
+  ): Document {
+    const nth = this.documents.filter((one) => kindOf(one) === kind).length;
     const document = new Document(
       nth === 0 ? kind : `${kind}${nth}`,
       page,
@@ -599,7 +640,7 @@ export class SteppedChromium {
       const given = JSON.parse(JSON.stringify(arg ?? null)) as {
         kind?: string;
       } | null;
-      const frame = document.name.startsWith("frame")
+      const frame = kindOf(document).endsWith("frame")
         ? page.innerFrame
         : page.mainFrame;
       this.tellNode(`told ${given?.kind ?? name}`, () =>
@@ -612,26 +653,28 @@ export class SteppedChromium {
     if (this.connected) this.toNode.push({ name, run });
   }
 
-  /** Sends a page a call, resolved once its answer is back. */
-  call(name: string, document: Document, work: () => unknown) {
+  /** Sends a document, or a page whichever its document, a call, resolved
+   * once its answer is back. */
+  call(name: string, to: Document | Page, work: () => unknown) {
     return new Promise<unknown>((resolve, reject) => {
       if (!this.connected) return reject(new Error("It is closed"));
       const answer = (settled: () => void) =>
         this.tellNode(`answer ${name}`, settled);
-      document.thread.calls.push({
+      const document = to instanceof Document ? to : undefined;
+      to.thread.calls.push({
         name,
         run: async () => {
-          if (document.gone)
+          if (document?.gone)
             return answer(() => reject(new Error("It navigated")));
           const fail = (cause: unknown) => answer(() => reject(cause as Error));
-          document.pending.add(fail);
+          document?.pending.add(fail);
           void (async () => work())()
             .then((value) => {
               if (name.startsWith("pressGate") && value === true)
-                document.clickOnItsWay = true;
+                document!.clickOnItsWay = true;
               answer(() => resolve(value));
             }, fail)
-            .finally(() => document.pending.delete(fail));
+            .finally(() => document?.pending.delete(fail));
           await microtasks();
         },
       });
@@ -655,9 +698,10 @@ export class SteppedChromium {
   /** Nothing, for an element of a tab that is not open. */
   private placeOf(name: string): { page: Page; x: number } | undefined {
     const [id, kind] = name.split(".").reverse() as [string, string?];
-    const page = kind === "tab" ? this.tab : this.page;
+    const page = kind?.startsWith("tab") ? this.tab : this.page;
     const x = (BUTTONS.indexOf(id) + 1) * SPACING;
-    return page && { page, x: kind === "frame" ? x + FRAME_AT : x };
+    if (kind === "tabframe" && !page?.frame) return;
+    return page && { page, x: kind?.endsWith("frame") ? x + FRAME_AT : x };
   }
 
   readonly context = {
@@ -672,18 +716,18 @@ export class SteppedChromium {
     },
     addInitScript: async (script: { name: string }, arg: unknown) => {
       if (ONLY_DRAW.has(script.name)) return;
-      const known = [this.page, ...this.told];
-      const add = () => {
-        for (const { startScripts } of known) startScripts.push([script, arg]);
-      };
-      if (this.attaching) add();
-      else await this.call("new documents' start", this.page.main!, add);
+      this.startScripts.push([script, arg]);
+      for (const page of [this.page, ...this.told])
+        if (this.attaching) page.startScripts.push([script, arg]);
+        else await page.addStartScript([script, arg]);
     },
   };
 
   /** What `connectOverCDP` gives the recorder. */
   readonly browser = { on: () => {}, contexts: () => [this.context] };
 }
+
+const kindOf = ({ name }: Document) => /^[a-z]+/.exec(name)![0];
 
 const ONLY_DRAW = new Set([
   "hidePlaywrightOverlay",
