@@ -184,6 +184,51 @@ describe("derivePomManifests", () => {
     expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
   });
 
+  it.each([
+    [
+      "overloadedActionPom",
+      "OverloadedActionPom.select",
+      "select(_target: number",
+    ],
+    [
+      "singleOverloadActionPom",
+      "SingleOverloadActionPom.addTask",
+      "addTask(_input",
+    ],
+    [
+      "inheritedOverloadedActionPom",
+      "SelectableBase.select",
+      "select(_target: number",
+    ],
+  ])(
+    "fails the build for %s, an overloaded action, at the marked method",
+    (fixture, action, marked) => {
+      const file = path.resolve(
+        `src/compiler/fixtures/overloadedActions/${fixture}.ts`
+      );
+      expect(diagnosticsOf(() => derivePomManifests(file))).toEqual([
+        {
+          text: `Page Object Action ${action} is overloaded; only a method without overloads can be a Page Object Action.`,
+          file,
+          ...positionOf(file, marked),
+        },
+      ]);
+    }
+  );
+
+  it("fails the build for an overloaded method marked both an action and a child, as for one without overloads", () => {
+    expect(() =>
+      manifestsOf("overloadedActions/overloadedChildActionPom")
+    ).toThrow(
+      "Page Object Child OverloadedChildActionPom.rows is also marked @ayme.action; a member is either a Page Object Action or a Page Object Child."
+    );
+  });
+
+  it("builds a model whose overloaded methods are unmarked or not public instance methods", () => {
+    const manifest = manifestFor("overloadedActions/unmarkedOverloadPom");
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
   describe("the destructive option", () => {
     it("marks the actions whose @ayme.action sets destructive: true, and an inherited one in the subclass", () => {
       const manifests = manifestsOf("destructiveActionsPom");
