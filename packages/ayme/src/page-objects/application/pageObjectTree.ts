@@ -92,14 +92,15 @@ export async function readPageObjectTree(
   const refs = await Promise.all(
     pending.map(({ locator }) => driver.refs(locator).catch(() => []))
   );
-  const captured = await capture(refs.flat());
+  const own = refs.flat();
+  const captured = await capture(own);
   // A ref minted before the capture gives way to the one it marked the
   // element with, such as after the element's name changed.
   // The refs `follow` names give their elements' refs now in the same call.
-  const current = await driver.currentRefs([...refs.flat(), ...follow]);
+  const current = await driver.currentRefs([...own, ...follow]);
   const followed = new Map(
     follow.flatMap((ref, index) => {
-      const now = current[refs.flat().length + index];
+      const now = current[own.length + index];
       // Stryker disable next-line ConditionalExpression: equivalent, `capturedRef` finds no node for a ref that is not one
       const named = now === undefined ? undefined : capturedRef(captured, now);
       // Stryker disable next-line ConditionalExpression: equivalent, no element of the read has an undefined ref to pair with

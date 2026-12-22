@@ -323,6 +323,8 @@ export function elementChanges(
 ): ElementChanges {
   const { reconciled, followed } = captures;
   const was = new Set(before.map(({ ref }) => ref));
+  // By the ref each has in `after`; an element that left has none.
+  const byRefNow = new Map(before.map((old) => [followed?.get(old.ref), old]));
   // By the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
@@ -334,11 +336,7 @@ export function elementChanges(
     const pair =
       // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
       found?.before === undefined
-        ? renamed(
-            captures,
-            before.find(({ ref }) => followed?.get(ref) === element.ref),
-            element
-          )
+        ? renamed(captures, byRefNow.get(element.ref), element)
         : was.has(found.before)
           ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;
