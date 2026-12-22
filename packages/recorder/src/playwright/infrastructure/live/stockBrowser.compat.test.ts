@@ -101,6 +101,10 @@ type Harness = {
     button?: "left" | "right" | "middle",
     count?: number
   ): Promise<void>;
+  /** The adapter's own word of the recorder window it opened. */
+  readonly windowClosed: Promise<void> | undefined;
+  /** Every page of the browser, over the test's own connection. */
+  pages(): readonly Page[];
   /** Closes the layer's scope, as the end of a recorder does. */
   letGo(): Promise<void>;
 };
@@ -126,9 +130,12 @@ async function onStockPlaywright(
   html: string,
   {
     startRecording = false,
+    window = false,
     storage,
   }: {
     startRecording?: boolean;
+    /** Opens the served page as the recorder window too, at /window. */
+    window?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
@@ -173,6 +180,7 @@ async function onStockPlaywright(
           headless: true,
           debugPort,
           ...(startRecording ? { startRecording } : {}),
+          ...(window ? { windowUrl: `${url}window` } : {}),
           ...storageFiles,
         })
   );
@@ -188,6 +196,7 @@ async function onStockPlaywright(
   );
 
   let contexts: BrowserContext[];
+  let allContexts = () => contexts;
   if (running) contexts = [running];
   else {
     const connection = await chromium.connectOverCDP(
@@ -195,6 +204,7 @@ async function onStockPlaywright(
     );
     ends.push(() => connection.close());
     contexts = connection.contexts();
+    allContexts = () => connection.contexts();
   }
   const opensAt = startRecording ? "about:blank" : url;
   const page = contexts
@@ -242,6 +252,8 @@ async function onStockPlaywright(
       await mouse("mousePressed", at, pressed, button, count);
       await mouse("mouseReleased", at, 0, button, count);
     },
+    windowClosed: browser.windowClosed,
+    pages: () => allContexts().flatMap((context) => context.pages()),
     letGo: () => runtime.dispose(),
   };
 }
@@ -309,6 +321,25 @@ it("starts Playwright's recorder, which reports a person's click with its target
     new RegExp(`button "Second"[^\\n]*\\[ref=${report.target!.ref}\\]`)
   );
 });
+
+it.skipIf(attaching)(
+  "opens the recorder window beside the page, and tells once it is closed, while the page stays open",
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS, { window: true });
+    const recorderWindow = () =>
+      browser.pages().find((page) => page.url() === `${browser.url}window`);
+    await expect.poll(recorderWindow, { timeout: 10_000 }).toBeDefined();
+    let closed = false;
+    void browser.windowClosed!.then(() => (closed = true));
+    await browser.page.waitForTimeout(200);
+    expect(closed).toBe(false);
+
+    await recorderWindow()!.close();
+
+    await expect.poll(() => closed).toBe(true);
+    expect(browser.told.map(({ kind }) => kind)).not.toContain("pageClosed");
+  }
+);
 
 it("reports the person's inputs in the order they were given", async () => {
   const browser = await onStockPlaywright(BUTTONS);

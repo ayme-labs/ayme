@@ -139,6 +139,8 @@ export interface ScriptedBrowser {
   /** From now on the browser breaks as it takes a request of this kind, for
    * this reason: the request never leaves, and nothing is told of it. */
   breakOn(kind: BrowserRequest["kind"], reason: string): void;
+  /** The person closes the recorder window the browser opened. */
+  closeWindow(): void;
 }
 
 /** Starts a real recorder on a scripted browser instead of Playwright. Its
@@ -160,6 +162,9 @@ export async function startScriptedRecorder(
     /** The project's Playwright is this one, newer than the versions the
      * recorder is verified on. Within them unless set. */
     readonly playwright?: UnverifiedPlaywright;
+    /** The browser opened the recorder window, where a person sees it.
+     * Off unless set. */
+    readonly windowSeen?: boolean;
   } = {}
 ): Promise<{
   recorder: Recorder;
@@ -348,6 +353,8 @@ export async function startScriptedRecorder(
     return asked;
   };
 
+  let closeWindow!: () => void;
+  const windowClosed = new Promise<void>((resolve) => (closeWindow = resolve));
   const toolbar = toolbarBridge();
   const recorder = await startRecorderOn(
     Layer.effect(
@@ -365,6 +372,7 @@ export async function startScriptedRecorder(
         return RecordedBrowser.of({
           signals: queue,
           savesStorage: options.saveStorage === true,
+          ...(options.windowSeen ? { windowClosed } : {}),
           ...(options.playwright ? { playwright: options.playwright } : {}),
           ask: (request) =>
             Effect.sync(() => {
@@ -385,6 +393,7 @@ export async function startScriptedRecorder(
         ? await serveWindow(options.window.folder)
         : undefined,
       toolbar,
+      windowSeen: options.windowSeen,
     }
   );
 
@@ -429,6 +438,7 @@ export async function startScriptedRecorder(
       breakOn: (kind, reason) => {
         breaksOn.set(kind, reason);
       },
+      closeWindow,
       closePage: ({ pagesLeft }) =>
         tell({ kind: "pageClosed", page, pagesLeft }),
       get released() {

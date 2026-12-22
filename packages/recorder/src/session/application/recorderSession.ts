@@ -106,6 +106,8 @@ export class RecorderSession extends Context.Service<
     /** The project's Playwright, when it is newer than the versions the
      * recorder is verified on. Absent when it is within them. */
     readonly playwright?: UnverifiedPlaywright;
+    /** The recorded browser's: the window it opened is closed. */
+    readonly windowClosed?: Promise<void>;
   }
 >()("@ayme-dev/recorder/session/RecorderSession") {
   static readonly layer = (options: { readonly save: SaveRecording }) =>
@@ -446,6 +448,9 @@ export class RecorderSession extends Context.Service<
             return () => listeners.delete(listener);
           },
           done: Deferred.await(done),
+          ...(browser.windowClosed
+            ? { windowClosed: browser.windowClosed }
+            : {}),
           ...(browser.playwright ? { playwright: browser.playwright } : {}),
         });
       })

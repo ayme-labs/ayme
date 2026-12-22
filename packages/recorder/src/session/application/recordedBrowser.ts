@@ -31,6 +31,9 @@ export class RecordedBrowser extends Context.Service<
     /** The browser was given a file to save its storage state to
      * (`--save-storage`): the recorder asks for that save as it ends. */
     readonly savesStorage: boolean;
+    /** Resolves once the recorder window the browser opened is closed, or
+     * could not be opened. Absent when it opens none. Never rejects. */
+    readonly windowClosed?: Promise<void>;
     /** The project's Playwright, when it is newer than the versions the
      * recorder is verified on. Absent when it is within them. */
     readonly playwright?: UnverifiedPlaywright;
