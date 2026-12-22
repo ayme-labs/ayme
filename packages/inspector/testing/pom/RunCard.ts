@@ -208,9 +208,14 @@ export class RunCard extends PanelPart {
       for (const [name, entry] of Object.entries(value))
         await this.fillField(`${path}.${name}`, entry);
     } else if (typeof value === "boolean") await field.setChecked(value);
-    else if (kind === "select")
-      await field.selectOption({ label: String(value) });
-    else if (kind === "number" || kind === "email") {
+    else if (kind === "select") {
+      // The default's option says so while another is chosen.
+      const label = String(value);
+      const options = await field.locator("option").allTextContents();
+      await field.selectOption({
+        label: options.includes(label) ? label : `${label} (default)`,
+      });
+    } else if (kind === "number" || kind === "email") {
       // playwright-lite's fill assigned these inputs' value directly, which
       // React's controlled input never sees; typing reaches it. Its timeout
       // covers the whole text, one render per key, so it gets expect's 5 s.

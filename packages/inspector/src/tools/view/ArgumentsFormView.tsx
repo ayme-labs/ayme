@@ -6,7 +6,12 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { ToolArguments } from "../../runs/domain";
 import { focusRing, pressable, pressableIcon } from "../../shared/view";
-import { initialValues, type Field, type FieldGroup } from "../domain/fields";
+import {
+  initialValues,
+  startValue,
+  type Field,
+  type FieldGroup,
+} from "../domain/fields";
 import type { ValueType } from "../domain/valueRows";
 
 export const inputClass =
@@ -95,8 +100,26 @@ export function ArgumentsFormView({
   );
 }
 
-function FieldLabel({ field, htmlFor }: { field: Field; htmlFor?: string }) {
+/** Whether a field holds the default its schema states. */
+const holdsDefault = (field: Field, value: JsonValue | undefined) =>
+  value !== undefined && value === field.default;
+
+function FieldLabel({
+  field,
+  htmlFor,
+  noteId,
+  atDefault = false,
+}: {
+  field: Field;
+  htmlFor?: string;
+  /** The id of its note, by which its control is described. */
+  noteId?: string;
+  atDefault?: boolean;
+}) {
   const Tag = htmlFor ? "label" : "span";
+  const note = [field.optional && "optional", atDefault && "default"].filter(
+    Boolean
+  );
   return (
     <Tag
       htmlFor={htmlFor}
@@ -104,13 +127,21 @@ function FieldLabel({ field, htmlFor }: { field: Field; htmlFor?: string }) {
     >
       <span className="min-w-0 wrap-anywhere">{field.name}</span>
       {field.typeLabel && (
-        <span className="min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere">
+        <span
+          className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere",
+            // A list of many choices: its first row's dropdown shows them all.
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            field.kind === "list" && "line-clamp-2"
+          )}
+        >
           {field.typeLabel}
         </span>
       )}
-      {field.optional && (
-        <span className="text-xs font-medium text-muted-foreground">
-          optional
+      {note.length > 0 && (
+        <span id={noteId} className="text-xs font-medium text-muted-foreground">
+          {note.join(" · ")}
         </span>
       )}
     </Tag>
@@ -133,6 +164,7 @@ function FieldRow({
   controls: FieldControls;
 }) {
   const id = useId();
+  const noteId = `${id}-note`;
   // The control's name: its path, e.g. "details.due".
   const name = path.join(".");
   const set = (next: JsonValue | undefined) => onChange(path, next);
@@ -141,16 +173,22 @@ function FieldRow({
     [onValidity, name]
   );
 
-  if (field.kind === "boolean")
+  if (field.kind === "boolean") {
+    // A box has no look for a value left out, so it shows what the tool then uses.
+    const shown = value ?? field.default;
+    const atDefault = holdsDefault(field, shown);
     return (
       <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
         <input
           type="checkbox"
           aria-label={name}
-          checked={value === true}
+          aria-describedby={atDefault ? noteId : undefined}
+          checked={shown === true}
           onChange={(event) =>
             set(
-              event.target.checked || !field.optional
+              event.target.checked ||
+                !field.optional ||
+                field.default !== undefined
                 ? event.target.checked
                 : undefined
             )
@@ -162,9 +200,18 @@ function FieldRow({
           <span className="font-mono text-xs font-medium text-muted-foreground">
             boolean
           </span>
+          {atDefault && (
+            <span
+              id={noteId}
+              className="text-xs font-medium text-muted-foreground"
+            >
+              default
+            </span>
+          )}
         </span>
       </label>
     );
+  }
 
   if (field.kind === "map") {
     const { map: MapControl } = controls;
@@ -234,9 +281,12 @@ function FieldRow({
     const rows = Array.isArray(value) ? value : [];
     const setRows = (next: JsonValue[]) =>
       set(next.length || !field.optional ? next : undefined);
+    // Its options, until a row's dropdown shows them.
+    const typeLabel =
+      field.item.kind === "choice" && rows.length ? "" : field.typeLabel;
     return (
       <div className="flex flex-col gap-1">
-        <FieldLabel field={field} />
+        <FieldLabel field={{ ...field, typeLabel }} />
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-1.5">
             <ScalarControl
@@ -276,12 +326,7 @@ function FieldRow({
             focusRing,
             pressable
           )}
-          onClick={() =>
-            setRows([
-              ...rows,
-              field.item.kind === "choice" ? (field.item.options[0] ?? "") : "",
-            ])
-          }
+          onClick={() => setRows([...rows, startValue(field.item) ?? ""])}
         >
           + Add
         </button>
@@ -289,12 +334,19 @@ function FieldRow({
     );
   }
 
+  const atDefault = holdsDefault(field, value);
   return (
     <div className="flex flex-col gap-1">
-      <FieldLabel field={field} htmlFor={id} />
+      <FieldLabel
+        field={field}
+        htmlFor={id}
+        noteId={noteId}
+        atDefault={atDefault}
+      />
       <ScalarControl
         field={field}
         id={id}
+        describedBy={field.optional || atDefault ? noteId : undefined}
         name={name}
         value={value}
         onChange={set}
@@ -308,6 +360,7 @@ function FieldRow({
 function ScalarControl({
   field,
   id,
+  describedBy,
   name,
   value,
   onChange,
@@ -315,18 +368,30 @@ function ScalarControl({
 }: {
   field: Field;
   id?: string;
+  describedBy?: string;
   name: string;
   value: JsonValue | undefined;
   onChange: (value: JsonValue | undefined) => void;
   controls: FieldControls;
 }) {
-  const shared = { id, "aria-label": name, className: inputClass };
+  const shared = {
+    id,
+    "aria-label": name,
+    "aria-describedby": describedBy,
+    className: inputClass,
+  };
+  // What the tool uses while the field is empty, and so left out.
+  const placeholder =
+    field.optional && field.default !== undefined
+      ? `Default: ${field.default}`
+      : undefined;
   switch (field.kind) {
     case "text":
       return (
         <input
           {...shared}
           type={field.inputType}
+          placeholder={placeholder}
           value={typeof value === "string" ? value : ""}
           onChange={(event) =>
             onChange(
@@ -343,6 +408,7 @@ function ScalarControl({
           {...shared}
           type="number"
           step={field.integer ? 1 : "any"}
+          placeholder={placeholder}
           value={typeof value === "number" ? String(value) : ""}
           onChange={(event) =>
             onChange(
@@ -356,6 +422,8 @@ function ScalarControl({
       return (
         <select
           {...shared}
+          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+          className={cn(inputClass, "text-ellipsis")}
           value={index === -1 ? "" : String(index)}
           onChange={(event) =>
             onChange(
@@ -365,10 +433,14 @@ function ScalarControl({
             )
           }
         >
-          {(field.optional || index === -1) && <option value="">—</option>}
+          {(field.optional || index === -1) && (
+            <option value="">Not set</option>
+          )}
           {field.options.map((option, at) => (
             <option key={at} value={String(at)}>
               {String(option)}
+              {/* The way back; while it is chosen, the label says so. */}
+              {option === field.default && at !== index && " (default)"}
             </option>
           ))}
         </select>

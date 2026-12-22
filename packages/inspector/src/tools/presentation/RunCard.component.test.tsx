@@ -521,6 +521,148 @@ describe("the typed form", () => {
   });
 });
 
+describe("choices and defaults", () => {
+  const order: RunnableTool = {
+    name: "add_topping",
+    action: "add_topping",
+    present: true,
+    available: true,
+    argumentsSchema: {
+      type: "object",
+      properties: {
+        size: { type: "string", enum: ["Small", "Medium", "Large"] },
+        crust: { type: "string", enum: ["Thin", "Deep"], default: "Deep" },
+        note: { type: "string", default: "none" },
+        count: { type: "integer", default: 2 },
+        sliced: { type: "boolean", default: true },
+        extras: {
+          type: "array",
+          items: { type: "string", enum: ["Ham", "Corn"], default: "Corn" },
+        },
+      },
+    },
+  };
+  const defaults = { crust: "Deep", note: "none", count: 2, sliced: true };
+
+  const optionsOf = (field: ReturnType<RunCardPart["field"]>) =>
+    field.locator("option").allTextContents();
+  const chosen = (field: ReturnType<RunCardPart["field"]>) =>
+    field.evaluate(
+      (select) => (select as HTMLSelectElement).selectedOptions[0]?.text
+    );
+  /** What assistive technology hears after a control's name and value. */
+  const description = (field: ReturnType<RunCardPart["field"]>) =>
+    field.evaluate((control) => {
+      const id = control.getAttribute("aria-describedby");
+      // The card's root is a shadow root, which keeps its ids to itself.
+      const root = control.getRootNode() as ShadowRoot;
+      return id === null ? undefined : root.getElementById(id)?.textContent;
+    });
+
+  it("leaves a dropdown's options out of its label, and says when nothing is chosen", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+
+    await expect.poll(() => chosen(card.field("size"))).toBe("Not set");
+    expect(await optionsOf(card.field("size"))).toEqual([
+      "Not set",
+      "Small",
+      "Medium",
+      "Large",
+    ]);
+    expect(await card.root.textContent()).not.toContain("Small | Medium");
+    expect(await description(card.field("size"))).toBe("optional");
+  });
+
+  it("starts on the stated defaults, marked as such, and runs with what it shows", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await expect.poll(() => chosen(card.field("crust"))).toBe("Deep");
+    expect(await card.field("note").inputValue()).toBe("none");
+    expect(await card.field("count").inputValue()).toBe("2");
+    expect(await card.field("sliced").isChecked()).toBe(true);
+    expect(await description(card.field("crust"))).toBe("optional · default");
+    expect(await description(card.field("note"))).toBe("optional · default");
+    expect(await description(card.field("count"))).toBe("optional · default");
+    expect(await description(card.field("sliced"))).toBe("default");
+
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(defaults);
+
+    await card.jsonSwitch.click();
+    expect(JSON.parse(await card.jsonEditor.inputValue())).toEqual(defaults);
+  });
+
+  it("shows the way back to a default once another value is given", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.fill({ crust: "Thin", note: "", sliced: false });
+
+    await expect
+      .poll(() => optionsOf(card.field("crust")))
+      .toEqual(["Not set", "Thin", "Deep (default)"]);
+    expect(await description(card.field("crust"))).toBe("optional");
+    expect(await card.field("note").getAttribute("placeholder")).toBe(
+      "Default: none"
+    );
+    expect(await card.field("count").getAttribute("placeholder")).toBe(
+      "Default: 2"
+    );
+    expect(await description(card.field("sliced"))).toBeUndefined();
+
+    await card.runButton.click();
+    // An emptied field is left out; an unticked box is not, since the tool would take it as ticked.
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      crust: "Thin",
+      count: 2,
+      sliced: false,
+    });
+
+    await card.fill({ crust: "Deep" });
+    expect(await chosen(card.field("crust"))).toBe("Deep");
+  });
+
+  it("leaves a dropdown out of the arguments when it is set back to Not set", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.field("crust").selectOption({ label: "Not set" });
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      note: "none",
+      count: 2,
+      sliced: true,
+    });
+  });
+
+  it("promises no default for an emptied required field", async () => {
+    const { card } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: { ...order.argumentsSchema, required: ["note"] },
+      },
+      head: false,
+    });
+
+    await expect.poll(() => card.field("note").inputValue()).toBe("none");
+    expect(await card.field("note").getAttribute("placeholder")).toBeNull();
+    expect(await description(card.field("note"))).toBe("default");
+  });
+
+  it("lists a list's choices in its label until a row's dropdown does", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+
+    await expect
+      .poll(() => card.root.textContent())
+      .toContain("extras(Ham | Corn)[]optional");
+    await card.root
+      .getByRole("button", { name: "Add to extras", exact: true })
+      .click();
+
+    await expect.poll(() => chosen(card.field("extras 1"))).toBe("Corn");
+    expect(await card.root.textContent()).not.toContain("Ham | Corn");
+  });
+});
+
 describe("a map of labelled values", () => {
   const VALUES_DESCRIPTION =
     "The item's details, under labels you choose: text or numbers.";
