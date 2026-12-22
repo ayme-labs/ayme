@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { cva } from "class-variance-authority";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
 import {
@@ -9,6 +10,34 @@ import {
   PopoverTrigger,
 } from "@ayme-dev/design-system/components/popover";
 import { cn } from "@ayme-dev/design-system/lib/utils";
+
+// Stryker disable StringLiteral,ObjectLiteral: the variant tables are styling data; a test would only repeat each class list.
+// An option's text and check sit under the trigger's text and arrow. The
+// arrow has a margin inside its icon, so it is closer to the border.
+const triggerVariants = cva(
+  "flex w-fit cursor-default items-center justify-between gap-2 rounded-md border border-input bg-background text-left whitespace-nowrap focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+  {
+    variants: {
+      size: {
+        sm: "h-7.5 pr-1.5 pl-2.25 text-xs [&_svg]:size-3.5",
+        default: "h-9 pr-2 pl-3 text-sm [&_svg]:size-4",
+      },
+    },
+  }
+);
+
+const itemVariants = cva(
+  "flex w-full cursor-default items-center justify-between gap-2 rounded-sm select-none focus:bg-accent focus:outline-hidden focus:text-accent-foreground",
+  {
+    variants: {
+      size: {
+        sm: "py-1.25 pr-0.5 pl-1.25 text-xs",
+        default: "py-1.5 pr-1 pl-2 text-sm",
+      },
+    },
+  }
+);
+// Stryker restore StringLiteral,ObjectLiteral
 
 type Size = "sm" | "default";
 
@@ -134,8 +163,9 @@ function findOption(
   const repeated = [...text].every((letter) => letter === text[0]);
   const start = repeated ? focused + 1 : Math.max(focused, 0);
   const prefix = (repeated ? text.slice(0, 1) : text).toLowerCase();
-  return [...options.slice(start), ...options.slice(0, start)].find((option) =>
-    option.textContent.trim().toLowerCase().startsWith(prefix)
+  // After the last option it goes on from the first.
+  return [...options.slice(start), ...options].find((option) =>
+    option.textContent.toLowerCase().startsWith(prefix)
   );
 }
 
@@ -154,17 +184,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       role="combobox"
       aria-haspopup="listbox"
-      className={cn(
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        "flex w-fit cursor-default items-center justify-between gap-2 rounded-md border border-input bg-background text-left whitespace-nowrap focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
-        // The arrow has a margin inside its icon, so it sits closer to the border than the text.
-        // Stryker disable all: Tailwind classes are styling, which no test reads.
-        size === "sm"
-          ? "h-7.5 pr-1.5 pl-2.25 text-xs"
-          : "h-9 pr-2 pl-3 text-sm",
-        // Stryker restore all
-        className
-      )}
+      className={cn(triggerVariants({ size, className }))}
       {...props}
       ref={triggerRef}
       onKeyDown={(event) => {
@@ -181,8 +201,7 @@ function SelectTrigger({
       {children}
       {/* The span's colour gives way to forced colours; one on the icon would not. */}
       <span className="flex-none text-muted-foreground">
-        {/* Stryker disable next-line all: Tailwind classes are styling, which no test reads. */}
-        <ChevronDownIcon className={size === "sm" ? "size-3.5" : "size-4"} />
+        <ChevronDownIcon />
       </span>
     </PopoverTrigger>
   );
@@ -193,6 +212,7 @@ function SelectValue({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="select-value"
+      // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
       className={cn("min-w-0 truncate", className)}
       {...props}
     />
@@ -307,17 +327,7 @@ function SelectItem({
   return (
     <div
       data-slot="select-item"
-      className={cn(
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        "flex w-full cursor-default items-center justify-between gap-2 rounded-sm select-none focus:bg-accent focus:outline-hidden focus:text-accent-foreground",
-        // Its text and its check sit under the trigger's text and arrow.
-        // Stryker disable all: Tailwind classes are styling, which no test reads.
-        size === "sm"
-          ? "py-1.25 pr-0.5 pl-1.25 text-xs"
-          : "py-1.5 pr-1 pl-2 text-sm",
-        // Stryker restore all
-        className
-      )}
+      className={cn(itemVariants({ size, className }))}
       {...props}
       role="option"
       aria-selected={value === chosen}

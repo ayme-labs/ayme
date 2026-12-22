@@ -14,6 +14,8 @@ import {
 } from "./select";
 
 const roots: Root[] = [];
+/** jsdom has none; each call's `this` is the element brought into view. */
+const scrollIntoView = vi.fn<Element["scrollIntoView"]>();
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -26,12 +28,12 @@ beforeEach(() => {
       disconnect() {}
     }
   );
-  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.scrollIntoView = scrollIntoView;
 });
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()));
   document.body.replaceChildren();
-  vi.useRealTimers();
+  scrollIntoView.mockClear();
 });
 
 const doughs = ["Classic", "Corn", "Cornmeal", "Whole wheat"];
@@ -88,7 +90,7 @@ function renderSelect(initial = "Corn", options = doughs) {
     page,
     elsewhere,
     trigger,
-    list: () => portal.querySelector('[role="listbox"]'),
+    list: () => portal.querySelector<HTMLElement>('[role="listbox"]'),
     option: (name: string) =>
       [...portal.querySelectorAll<HTMLElement>('[role="option"]')].find(
         (option) => option.textContent === name
@@ -130,13 +132,28 @@ describe("Select", () => {
     expect(list()?.getAttribute("aria-label")).toBe("Dough");
     expect(option("Corn").getAttribute("aria-selected")).toBe("true");
     expect(option("Classic").getAttribute("aria-selected")).toBe("false");
+    // Only the chosen one shows a check, and none is a stop of its own for Tab.
+    expect(option("Corn").querySelector("svg")).not.toBeNull();
+    expect(option("Classic").querySelector("svg")).toBeNull();
+    expect(option("Corn").tabIndex).toBe(-1);
     expect(focused()).toBe("Corn");
+  });
+
+  it("brings the chosen option into view once the list has its place", async () => {
+    const { option, press } = renderSelect();
+
+    press("ArrowDown");
+    await vi.waitFor(() =>
+      expect(scrollIntoView.mock.contexts).toContain(option("Corn"))
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
 
   it("opens on the first option when none is chosen", () => {
     const { press, focused } = renderSelect("");
 
-    press("ArrowDown");
+    expect(press("ArrowDown")).toBe(true);
 
     expect(focused()).toBe("Classic");
   });
@@ -230,6 +247,27 @@ describe("Select", () => {
     expect(focused()).toBe("Corn");
     press("c", "c");
     expect(focused()).toBe("Classic");
+  });
+
+  it("stays on an option that the next letter still fits", () => {
+    const { press, focused } = renderSelect();
+
+    press("c");
+    expect(focused()).toBe("Cornmeal");
+    press("o");
+
+    expect(focused()).toBe("Cornmeal");
+  });
+
+  it("chooses nothing on Enter while no option has the focus", () => {
+    const { press, list, onValueChange } = renderSelect();
+
+    press("ArrowDown");
+    act(() => list()!.focus());
+    press("Enter");
+
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(list()).not.toBeNull();
   });
 
   it("stays where it is when nothing matches", () => {
