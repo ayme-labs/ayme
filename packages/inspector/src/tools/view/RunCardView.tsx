@@ -116,8 +116,10 @@ export function RunCardView({
       className="font-mono text-xs font-semibold"
     />
   );
-  // The picker says why its picked item can't run.
-  const reasonLine = <WhyUnavailable tool={tool} said={picking && showBody} />;
+  // The picker says why its items can't run, while it lists any.
+  const reasonLine = (
+    <WhyUnavailable tool={tool} items={items} picking={picking && showBody} />
+  );
 
   return (
     <form
@@ -462,8 +464,18 @@ function RunButton({ look }: { look: RunCardLook }) {
 }
 
 /** Why the session would refuse a call, unless the picker already says it. */
-function WhyUnavailable({ tool, said }: { tool: RunnableTool; said: boolean }) {
-  if (!tool.present || tool.available || said) return null;
+function WhyUnavailable({
+  tool,
+  items,
+  picking,
+}: {
+  tool: RunnableTool;
+  items: readonly CollectionItem[];
+  /** Whether the picker shows. */
+  picking: boolean;
+}) {
+  if (!tool.present || tool.available) return null;
+  if (picking && items.length) return null;
   return <ReasonLine reason={whyNot(tool)} />;
 }
 
