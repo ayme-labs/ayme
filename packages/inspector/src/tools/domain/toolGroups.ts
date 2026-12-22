@@ -1,4 +1,4 @@
-import { pageObjectsToolName } from "../../runs/domain";
+import { pageObjectsToolName } from "../../shared/domain";
 
 /** Where a tool comes from, as the runtime groups it. */
 export type ToolGroup = "pageObject" | "agent" | "webmcp";

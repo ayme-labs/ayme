@@ -96,26 +96,28 @@ describe("the Inspector's looks at the page", () => {
   afterEach(() => vi.useRealTimers());
 
   it.each([
-    { where: "in a window of its own", external: true },
-    { where: "in the page", external: false },
+    { tool: "ListPage.addItem", where: "a window of its own", external: true },
+    { tool: "ListPage.addItem", where: "the page", external: false },
+    // What `ayme page-objects` and `ayme tools` run.
+    { tool: "page_objects", where: "a window of its own", external: true },
   ])(
-    "starts no look during a Page Object Tool's Run and one when it ends, $where",
-    async ({ external }) => {
+    "starts no look during a Run of $tool and one when it ends, in $where",
+    async ({ tool, external }) => {
       const probe = mount(external);
       await act(() => vi.advanceTimersByTimeAsync(300));
       const before = probe.looks();
 
-      probe.tellRun("ListPage.addItem", { status: "running" });
+      probe.tellRun(tool, { status: "running" });
       document.body.append(document.createElement("button"));
       await act(() => vi.advanceTimersByTimeAsync(4000));
-      probe.tellRun("ListPage.addItem", {
+      probe.tellRun(tool, {
         status: "running",
         interactions: [{ operation: "click" }],
       });
       await act(() => vi.advanceTimersByTimeAsync(4000));
       expect(probe.looks()).toBe(before);
 
-      probe.tellRun("ListPage.addItem", { status: "succeeded" });
+      probe.tellRun(tool, { status: "succeeded" });
       await act(() => vi.advanceTimersByTimeAsync(300));
       expect(probe.looks()).toBe(before + 1);
       probe.unmount();
