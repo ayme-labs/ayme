@@ -4337,6 +4337,59 @@ it("tells of a press the release of a click sent on ended as one no click follow
   });
 });
 
+// Letting go opens the gate for good (`stopGateAndWatch`), here after the
+// person let go and before the next task, in which the gate acts on a press
+// no click followed: what it held then, nothing would pass on.
+it.each([
+  ["a click sent on ended", pressOvertaken],
+  [
+    "no click followed",
+    async (body: string) => {
+      const browser = await onStockPlaywright(
+        `${body}<script>
+          document.getElementById("open").addEventListener("mousedown", (event) =>
+            event.currentTarget.remove()
+          );
+        </script>`
+      );
+      await holding(browser);
+      const box = (await browser.page.locator("#open").boundingBox())!;
+      const { mouse } = browser.page;
+      await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await mouse.down();
+      return browser;
+    },
+  ],
+])(
+  "holds nothing for a press %s once its gate was opened for good: the page takes clicks again",
+  async (_, press) => {
+    const browser = await press(`<button id="open">Open</button>${NOTING}`);
+    const before = heldOf(browser).length;
+    await browser.page.evaluate(() => {
+      const gate = (
+        window as unknown as {
+          __aymeRecorderGate: {
+            set: (on: boolean) => boolean;
+            letThrough: (upTo: number) => void;
+          };
+        }
+      ).__aymeRecorderGate;
+      window.addEventListener(
+        "mouseup",
+        () => {
+          gate.set(false);
+          gate.letThrough(Infinity);
+        },
+        { once: true }
+      );
+    });
+    await browser.page.mouse.up();
+
+    await clicksReach(browser, browser.page.mainFrame());
+    expect(heldOf(browser)).toHaveLength(before);
+  }
+);
+
 // The browser handles input before a timer that is due, and the gate waits
 // for the next task to know that no click came of a press.
 it("tells of a press no click followed before the click or the key a busy page handles right after its release", async () => {

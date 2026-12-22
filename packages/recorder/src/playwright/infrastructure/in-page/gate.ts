@@ -57,7 +57,7 @@ export type Gate = {
   /** Closes the gate after an input that never arrived. */
   close(): void;
   /** Lets what follows through, unless the document held an input after
-   * the `upTo`th. */
+   * the `upTo`th. Up to Infinity, it does for good. */
   letThrough(upTo: number): void;
   /** The click the gate told of that an event is: a held click as it
    * reached the page once sent on, or one that reached it untouched; null
@@ -278,6 +278,9 @@ export function gateIn(held: string, rules: GateWith): void {
     },
     letThrough: (upTo) => {
       if (seq <= upTo) holding = false;
+      // Telling of a press that just ended would hold what follows again,
+      // with nothing left to pass it on.
+      if (upTo === Infinity) conclude = undefined;
     },
     pick: (on) => {
       picking = on;
