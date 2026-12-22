@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
@@ -12,6 +13,7 @@ import { SourceMap } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { Effect, Fiber, Stream } from "effect";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 
@@ -389,29 +391,34 @@ it("a project without TypeScript fails the start, saying to install it, since th
   );
 });
 
-it("a Session told to install TypeScript still says to start again once it is installed, as Node goes on not finding it", async () => {
-  const { dir, installed } = await project({});
+it("a project that installed TypeScript while the Session ran is still told to start the Session again, as Node goes on not finding it", async () => {
+  const { dir, installed } = await project({
+    "ayme/page-objects.ts": "export default [];\n",
+    "importer.mjs": 'import "typescript";\n',
+    "install.mjs": `import { mkdir, writeFile } from "node:fs/promises";
+const load = () => import("./importer.mjs").catch((error) => error.message);
+await load();
+await mkdir("node_modules/typescript/lib", { recursive: true });
+await writeFile("node_modules/typescript/package.json", '{ "main": "lib/typescript.js" }');
+await writeFile("node_modules/typescript/lib/typescript.js", "");
+process.stdout.write(await load());
+`,
+  });
+  // In a Node of its own: under Vitest the second import fails with the
+  // first one's error, which is not what a Session gets.
+  const { stdout: said } = await promisify(execFile)(
+    process.execPath,
+    ["install.mjs"],
+    { cwd: dir }
+  );
   await writeFile(
     join(installed, "compiler.mjs"),
-    'import ts from "typescript";\nexport const createPomCompiler = ts;\n'
+    `throw new Error(${JSON.stringify(said)});\n`
   );
 
-  const outcomes = await buildsAcross(dir, [
-    () => write(dir, { "ayme/page-objects.ts": "export default [];\n" }),
-    () =>
-      write(dir, {
-        "node_modules/typescript/package.json":
-          '{ "name": "typescript", "main": "./lib/typescript.js" }',
-        "node_modules/typescript/lib/typescript.js": "module.exports = {};",
-        "ayme/page-objects.ts": "export default []; // saved again\n",
-      }),
-  ]);
-
-  expect(outcomes.slice(1)).toEqual([
-    expect.stringMatching(/, then start the Session again\.$/),
-    expect.stringMatching(/, then start the Session again\.$/),
-  ]);
-}, 15_000);
+  expect(said).toContain("Cannot find package");
+  expect(await refusal(dir)).toMatch(/, then start the Session again\.$/);
+});
 
 it("a compiler that does not load for another reason fails the start with that reason alone", async () => {
   const { dir, installed } = await project({

@@ -67,9 +67,9 @@ const importFile = <A>(
 
 /** What to do when the compiler did not load because the project has no
  * TypeScript: an optional peer of @ayme-dev/ayme, so nothing installs it
- * for the project. A Session that runs without Page Objects needs a new start
- * after the install: Node keeps that the package was missing, and then names
- * it by its path. */
+ * for the project. The install needs a new Session: Node remembers, for as
+ * long as it runs, that the package was not there, and then names it by the
+ * path of a file it never had. */
 const typeScriptAdvice = (cause: unknown) =>
   cause instanceof Error &&
   /Cannot find (?:package|module) '(?:typescript|[^']*[\\/]node_modules[\\/]typescript[\\/][^']*)'/.test(
