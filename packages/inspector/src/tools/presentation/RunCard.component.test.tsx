@@ -1338,6 +1338,25 @@ describe("a rooted action's picker", () => {
     ).toEqual([0]);
   });
 
+  it("gives the tool's reason on the card unless the picker lists its items", async () => {
+    const { card, change } = renderCard({
+      tool: { ...rename, ...refused },
+      items: [{ ...milk, ...refused }],
+    });
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Someone is editing it");
+
+    await card.openArguments();
+    await expect.poll(() => card.items.count()).toBe(1);
+    expect(await card.reason.count()).toBe(0);
+
+    change({ items: [] });
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Someone is editing it");
+  });
+
   it("chooses where it starts when the form opens, not before", async () => {
     const { card, change } = renderCard({
       tool: rename,
