@@ -27,7 +27,6 @@ The checks:
   - no relative import leaves the package.
 - [`src/layout.check.test.ts`](src/layout.check.test.ts) also checks that every folder of `src/` is a listed slice, and every file of a layered slice sits in one of its listed layer folders, so the slice has no `index.ts` of its own.
 - [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
-- [`src/outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
 
 Nothing checks the rules below, nor those under "Changing the lifecycle":
 
