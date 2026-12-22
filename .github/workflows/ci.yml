@@ -67,8 +67,9 @@ jobs:
           packages=$(pnpm exec turbo ls $affected --output=json)
           # Run the recorder and a Session on each supported Playwright when
           # the recorder's fixture app is affected, which it is by a change to
-          # anything either of them runs on: it depends on the ayme command,
-          # as the Session's fixture app does.
+          # any package either of them runs on: it depends on the ayme command,
+          # as the Session's fixture app does. A change to the Session's
+          # fixture app alone does not start it.
           echo "recorder_playwright=$(jq -r '[.packages.items[].name] | index("@ayme-dev/recorder-fixture") != null' <<< "$packages")" >> "$GITHUB_OUTPUT"
           # Run the tests on the Node.js floor when the ayme command is
           # affected, which it is by a change to anything it bundles, the
