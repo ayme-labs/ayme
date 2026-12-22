@@ -5,9 +5,10 @@
 // an agent carries it. Text only: no Structural Ref, tool name or schema
 // appears.
 import { StructuralTree } from "@ayme-dev/core/structural-observation";
-import { elementChanges, shortLine, type ChildElement } from "./elementText";
+import { elementChanges, type ChildElement } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
+import { shortLine } from "./shortLine";
 
 /** One Page Object in the tree. */
 export type PageObjectTreeNode = {

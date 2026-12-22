@@ -5,7 +5,7 @@ import {
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 import { treeRead } from "../../../testing/pageObjectTree.testSupport";
-import { elementText, MAX_LINE_LENGTH } from "./elementText";
+import { elementText } from "./elementText";
 import { pageObjectIdOf } from "./pageObjectId";
 import {
   elementLines,
@@ -13,6 +13,7 @@ import {
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
+import { MAX_LINE_LENGTH } from "./shortLine";
 
 /**
  * A survey editor named `name` with a question card for each of

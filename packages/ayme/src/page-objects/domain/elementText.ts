@@ -12,6 +12,7 @@ import {
   type StructuralPropertyChange,
   type StructuralTree,
 } from "@ayme-dev/core/structural-observation";
+import { end, MAX_LINE_LENGTH, start } from "./shortLine";
 
 type Child = StructuralNode["children"][number];
 
@@ -61,32 +62,6 @@ function indent(lines: readonly string[], depth: number): string[] {
   return lines.map((line) => "  ".repeat(depth) + line);
 }
 
-/** The longest line the tree and a change of it show. */
-export const MAX_LINE_LENGTH = 200;
-
-// Whole characters as a reader sees them: a cut inside an emoji, which is
-// several code units and often several code points, would print as `�`.
-const characters = new Intl.Segmenter();
-
-/** The whole characters in the first `length` code units of `text`. */
-function start(text: string, length: number): string {
-  return text.slice(0, characters.segment(text).containing(length)!.index);
-}
-
-/** The whole characters in the last `length` code units of `text`. */
-function end(text: string, length: number): string {
-  const from = text.length - length;
-  const { index, segment } = characters.segment(text).containing(from)!;
-  return text.slice(index === from ? from : index + segment.length);
-}
-
-/** `line` cut to {@link MAX_LINE_LENGTH}, with `…` for its end when it was longer. */
-export function shortLine(line: string): string {
-  return line.length <= MAX_LINE_LENGTH
-    ? line
-    : `${start(line, MAX_LINE_LENGTH - 1)}…`;
-}
-
 const MAX_SIDE_LENGTH = 90;
 // A change deeper than this leaves room for is past the lines a child shows, but is still written.
 const MIN_SIDE_LENGTH = 20;
@@ -112,7 +87,7 @@ function added(lines: readonly string[]): string[] {
 
 /** The lines of a listing that went away that are not nested in another,
  * each marked `(removed)`, to stand at `depth`. */
-function removed(lines: readonly string[], depth: number): string[] {
+function removed(lines: readonly string[], depth = 0): string[] {
   return lines
     .filter((line) => !line.startsWith(" "))
     .map((line) => `${side(line.replace(/:$/, ""), depth)} (removed)`);
@@ -369,7 +344,7 @@ export function elementChanges(
   }
   const left = before
     .filter(({ ref, text }) => !stayed.has(ref) && text)
-    .flatMap(({ text }) => removed(text.split("\n"), 0));
+    .flatMap(({ text }) => removed(text.split("\n")));
   const order = before.flatMap(({ ref }) => (stayed.has(ref) ? [ref] : []));
   const reordered = [...stayed].some((ref, index) => ref !== order[index]);
   return { head, lines: [...left, ...changes], reordered };
