@@ -65,7 +65,7 @@ export function ItemPicker({
     >
       {shown.map((candidate) => (
         <ItemChip
-          key={candidate.path}
+          key={candidate.id}
           item={candidate}
           on={candidate.path === target?.path}
           tabStop={candidate.path === tabStop}
