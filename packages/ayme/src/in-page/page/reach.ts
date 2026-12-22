@@ -210,7 +210,7 @@ function waitsForScroll(element: Element, point: HitTarget["point"]): boolean {
   for (const over of elementsAt(element.ownerDocument, point)) {
     if (excludedSubtreeOf(over)) continue;
     if (contains(element, over)) return true;
-    if (contains(over, element) || !scrollMayClear(element, over)) return false;
+    if (!scrollMayClear(element, over)) return false;
   }
   return false;
 }
