@@ -15,7 +15,11 @@ type Size = "sm" | "default";
 const SelectContext = React.createContext<{
   value: string;
   size: Size;
+  /** How often the list has opened. */
+  opened: number;
   open: () => void;
+  /** Closes the list where the focus has already moved on. */
+  dismiss: () => void;
   /** Closes the list and gives the trigger the focus at once, so the next key acts on the form. */
   close: () => void;
   choose: (value: string) => void;
@@ -33,8 +37,8 @@ function useSelect() {
  * shadcn's Select, on the Popover rather than on Radix's Select, which cannot
  * serve a panel inside a page:
  *
- * - It finds the focused option by `document.activeElement`, which inside a
- *   shadow root is the host, so an arrow key lands on the last option.
+ * - It moves the focus until `document.activeElement` changes, which inside a
+ *   shadow root stays the host, so an arrow key lands on the last option.
  * - While open it hides the page from assistive technology and from the
  *   pointer, which ayme reports as the page's tools being blocked, and it has
  *   no `modal={false}` to turn that off.
@@ -57,15 +61,19 @@ function Select({
   children: React.ReactNode;
 }) {
   const [isOpen, setOpen] = React.useState(false);
+  const [opened, setOpened] = React.useState(0);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const search = React.useRef(noSearch);
-  const onOpenChange = (next: boolean) => {
-    search.current = noSearch;
-    setOpen(next);
+  const open = () => {
+    setOpen(true);
+    setOpened(opened + 1);
   };
-
+  const dismiss = () => {
+    search.current = noSearch;
+    setOpen(false);
+  };
   const close = () => {
-    onOpenChange(false);
+    dismiss();
     triggerRef.current?.focus();
   };
 
@@ -76,8 +84,9 @@ function Select({
         size,
         triggerRef,
         search,
-        // Keeps the search: the letter that opened the list picks its option.
-        open: () => setOpen(true),
+        opened,
+        open,
+        dismiss,
         close,
         choose(next) {
           if (next !== value) onValueChange(next);
@@ -85,7 +94,10 @@ function Select({
         },
       }}
     >
-      <Popover open={isOpen} onOpenChange={onOpenChange}>
+      <Popover
+        open={isOpen}
+        onOpenChange={(next) => (next ? open() : dismiss())}
+      >
         {children}
       </Popover>
     </SelectContext.Provider>
@@ -98,7 +110,7 @@ type Search = { text: string; at: number };
 const noSearch: Search = { text: "", at: 0 };
 
 /** Adds a key to the search. Returns whether the key is part of it. */
-function type(
+function addToSearch(
   search: React.RefObject<Search>,
   { key, timeStamp, altKey, ctrlKey, metaKey }: React.KeyboardEvent
 ) {
@@ -146,17 +158,18 @@ function SelectTrigger({
         // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex w-fit cursor-default items-center justify-between gap-2 rounded-md border border-input bg-background text-left whitespace-nowrap focus-visible:border-transparent focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
         // The arrow has a margin inside its icon, so it sits closer to the border than the text.
-        // Stryker disable next-line all: Tailwind classes are styling, which no test reads.
+        // Stryker disable all: Tailwind classes are styling, which no test reads.
         size === "sm"
           ? "h-7.5 pr-1.5 pl-2.25 text-xs"
           : "h-9 pr-2 pl-3 text-sm",
+        // Stryker restore all
         className
       )}
       {...props}
       ref={triggerRef}
       onKeyDown={(event) => {
         if (
-          !type(search, event) &&
+          !addToSearch(search, event) &&
           event.key !== "ArrowDown" &&
           event.key !== "ArrowUp"
         )
@@ -192,11 +205,18 @@ function SelectContent({
   ...props
 }: Omit<
   React.ComponentProps<typeof PopoverContent>,
-  "onKeyDown" | "onOpenAutoFocus" | "onCloseAutoFocus" | "onEscapeKeyDown"
+  | "onBlur"
+  | "onKeyDown"
+  | "onOpenAutoFocus"
+  | "onCloseAutoFocus"
+  | "onEscapeKeyDown"
 >) {
-  const { search, close } = useSelect();
+  const { search, opened, close, dismiss, triggerRef } = useSelect();
   return (
     <PopoverContent
+      // A new list each time: one that opens again while it fades out would
+      // keep its old focus handling, and leave the focus on the trigger.
+      key={opened}
       data-slot="select-content"
       role="listbox"
       align={align}
@@ -232,6 +252,16 @@ function SelectContent({
       // Radix gives the trigger the focus once the list has faded out, which
       // would take it back from a field someone has moved on to.
       onCloseAutoFocus={(event) => event.preventDefault()}
+      // Radix hears a focus move on `document`, which one inside a shadow root
+      // never reaches. A press on the trigger closes the list by itself.
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (
+          relatedTarget &&
+          relatedTarget !== triggerRef.current &&
+          !currentTarget.contains(relatedTarget)
+        )
+          dismiss();
+      }}
       onKeyDown={(event) => {
         const options = optionsOf(event.currentTarget);
         const focused = options.indexOf(event.target as HTMLElement);
@@ -241,7 +271,7 @@ function SelectContent({
           return;
         }
         const move = moves[event.key];
-        if (type(search, event))
+        if (addToSearch(search, event))
           findOption(options, search.current, focused)?.focus();
         else if (event.key === "Enter" || event.key === " ")
           options[focused]?.click();
@@ -281,10 +311,11 @@ function SelectItem({
         // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex w-full cursor-default items-center justify-between gap-2 rounded-sm select-none focus:bg-accent focus:outline-hidden focus:text-accent-foreground",
         // Its text and its check sit under the trigger's text and arrow.
-        // Stryker disable next-line all: Tailwind classes are styling, which no test reads.
+        // Stryker disable all: Tailwind classes are styling, which no test reads.
         size === "sm"
           ? "py-1.25 pr-0.5 pl-1.25 text-xs"
           : "py-1.5 pr-1 pl-2 text-sm",
+        // Stryker restore all
         className
       )}
       {...props}

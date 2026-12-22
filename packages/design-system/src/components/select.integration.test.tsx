@@ -289,6 +289,27 @@ describe("Select", () => {
     expect(onValueChange).not.toHaveBeenCalled();
   });
 
+  it("closes when the focus moves on by itself, as assistive technology moves it", () => {
+    const { press, elsewhere, list, focused } = renderSelect();
+
+    press("ArrowDown");
+    act(() => elsewhere.focus());
+
+    expect(list()).toBeNull();
+    expect(focused()).toBe("Elsewhere");
+  });
+
+  it("stays open while the focus is on its trigger, whose press closes it", () => {
+    const { trigger, list, click } = renderSelect();
+
+    click(trigger);
+    act(() => trigger.focus());
+    expect(list()).not.toBeNull();
+    click(trigger);
+
+    expect(list()).toBeNull();
+  });
+
   it("takes no focus back from where someone went after it closed", async () => {
     const { press, elsewhere, focused } = renderSelect();
 

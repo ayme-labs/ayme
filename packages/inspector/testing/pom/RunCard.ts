@@ -1,7 +1,6 @@
 import { ayme } from "@ayme-dev/ayme";
 import type { Locator } from "@playwright/test";
 
-import { INSPECTOR_SELECTOR_ENGINE } from "./inspectorSelectors";
 import { PanelPart } from "./PanelPart";
 import { ValueRows } from "./ValueRows";
 
@@ -21,12 +20,11 @@ export class RunCard extends PanelPart {
   /**
    * @param root the card's form.
    * @param portalRoot an element holding the Inspector's portal, where a
-   *   dropdown's list opens, when it is not behind the mount's closed shadow
-   *   root: a component test renders the card into an open root it owns.
+   *   dropdown's list opens.
    */
   constructor(
     root: Locator,
-    private readonly portalRoot?: Locator
+    private readonly portalRoot: Locator
   ) {
     super(root);
   }
@@ -130,12 +128,7 @@ export class RunCard extends PanelPart {
 
   /** The options a dropdown's open list shows, by its field's path. */
   options(path: string): Locator {
-    const portal =
-      this.portalRoot ??
-      this.root
-        .page()
-        .locator(`${INSPECTOR_SELECTOR_ENGINE}=[data-ayme-inspector-portal]`);
-    return portal
+    return this.portalRoot
       .getByRole("listbox", { name: path, exact: true })
       .getByRole("option");
   }

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page as browserPage } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
@@ -754,7 +755,24 @@ describe("choices and defaults", () => {
     }
   });
 
+  it("is on an option when it opens again before it has faded out", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+    const focused = page.locator("[role=option]:focus");
+
+    await card.field("crust").press("ArrowDown");
+    await expect.poll(() => focused.textContent()).toBe("Deep");
+    await focused.press("Escape");
+    await card.field("crust").press("ArrowDown");
+
+    await expect.poll(() => focused.textContent()).toBe("Deep");
+    await focused.press("ArrowUp");
+    await expect.poll(() => focused.textContent()).toBe("Thin");
+  });
+
   it("scrolls a long list inside a small window, open at the chosen option", async () => {
+    const { innerWidth, innerHeight } = window;
+    await browserPage.viewport(520, 320);
+    onTestFinished(() => browserPage.viewport(innerWidth, innerHeight));
     const sauces = Array.from(
       { length: 26 },
       (_, at) =>
@@ -790,9 +808,14 @@ describe("choices and defaults", () => {
           outer.right <= window.innerWidth &&
           outer.bottom <= window.innerHeight,
         shows: option.y >= outer.y && option.bottom <= outer.bottom,
+        scrolls: await list.evaluate(
+          ({ scrollHeight, clientHeight }) => scrollHeight > 3 * clientHeight
+        ),
       };
     };
-    await expect.poll(inWindow).toEqual({ fits: true, shows: true });
+    await expect
+      .poll(inWindow)
+      .toEqual({ fits: true, shows: true, scrolls: true });
 
     await card.options("sauce").nth(21).press("z");
     await list.locator("[role=option]:focus").press("Enter");
