@@ -438,10 +438,8 @@ function sessionTabs(
       hostedNow.delete(tab);
       for (const [id, owner] of owners) if (owner === tab) owners.delete(id);
     });
-  const hostOf = (tab: BrowserTab) =>
+  const becomeHost = (tab: BrowserTab) =>
     Effect.gen(function* () {
-      const known = hosts.get(tab);
-      if (known) return yield* known;
       // Hosting starts JavaScript that an interrupt cannot stop.
       if (yield* ending) return yield* Effect.never;
       // Hosting a Tab waits on its page, which a dialog holds: a Tab whose
@@ -458,48 +456,56 @@ function sessionTabs(
         return yield* Effect.fail(
           new TabDialogOpen(idOf(tab), tab.url(), now.value.open)
         );
-      // Cached at once, so two requests that arrive together host the Tab
-      // once; a failed hosting is tried again by the next request.
       const startedWith = rebuilds.newest();
-      const hosting = yield* Effect.cached(
-        Effect.raceFirst(
-          tab.host(
-            {
-              given: (id) => owners.set(id, tab),
-              released: (id) => owners.delete(id),
-            },
-            startedWith
-          ),
-          dialogCounts(tab, idOf(tab))
-        ).pipe(
-          Effect.flatMap((hosted) => {
-            const turn = turns(ending);
-            return rebuilds
-              .swapping(atLoads(hosted, tab, idOf(tab)), startedWith, {
-                inTurn: turn.inTurn,
-                closed: tab.closed,
-              })
-              .pipe(
-                Effect.map((swapping) =>
-                  atDialogs(
-                    untilClosed(inTurns(swapping, turn, scope), tab.closed),
-                    tab,
-                    idOf(tab),
-                    scope
-                  )
+      return yield* Effect.raceFirst(
+        tab.host(
+          {
+            given: (id) => owners.set(id, tab),
+            released: (id) => owners.delete(id),
+          },
+          startedWith
+        ),
+        dialogCounts(tab, idOf(tab))
+      ).pipe(
+        Effect.flatMap((hosted) => {
+          const turn = turns(ending);
+          return rebuilds
+            .swapping(atLoads(hosted, tab, idOf(tab)), startedWith, {
+              inTurn: turn.inTurn,
+              closed: tab.closed,
+            })
+            .pipe(
+              Effect.map((swapping) =>
+                atDialogs(
+                  untilClosed(inTurns(swapping, turn, scope), tab.closed),
+                  tab,
+                  idOf(tab),
+                  scope
                 )
-              );
-          }),
-          Effect.tap((hosted) => Effect.sync(() => hostedNow.set(tab, hosted))),
-          Effect.tap(() =>
-            tab.closed.pipe(Effect.andThen(retire(tab)), Effect.forkIn(scope))
-          )
+              )
+            );
+        }),
+        Effect.tap((hosted) => Effect.sync(() => hostedNow.set(tab, hosted))),
+        Effect.tap(() =>
+          tab.closed.pipe(Effect.andThen(retire(tab)), Effect.forkIn(scope))
         )
       );
+    }).pipe(
+      // Here, in the hosting the requests share, so it runs once however many
+      // wait: a request that did it itself could drop the entry of a later try.
+      Effect.tapError(() => Effect.sync(() => hosts.delete(tab)))
+    );
+  const hostOf = (tab: BrowserTab) =>
+    Effect.gen(function* () {
+      // Made before the entry is read, because a fiber can yield at a `yield*`:
+      // one between the read and the write lets two requests both host the Tab.
+      const fresh = yield* Effect.cached(becomeHost(tab));
+      // Written before the hosting's first wait, so requests that arrive
+      // together host the Tab once, also while a dialog is opening; a failed
+      // hosting is tried again by the next request.
+      const hosting = hosts.get(tab) ?? fresh;
       hosts.set(tab, hosting);
-      return yield* hosting.pipe(
-        Effect.tapError(() => Effect.sync(() => hosts.delete(tab)))
-      );
+      return yield* hosting;
     });
   const choice = (tab: BrowserTab) => ({ id: idOf(tab), hosted: hostOf(tab) });
   /** The Tab whose id is `named`, or the most recently active Tab whose URL
