@@ -1754,9 +1754,10 @@ describe("derivePomManifests", () => {
         expect(inputOf("rename")).toStrictEqual({ name: { type: "string" } });
       });
 
-      it("leaves out a property's comment tagged @internal", () => {
+      it("leaves out a property's comment tagged @internal, and no other tag's", () => {
         expect(inputOf("archive")).toStrictEqual({
           reason: { type: "string" },
+          audience: { type: "string", description: "Who sees it afterwards." },
         });
       });
 

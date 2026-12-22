@@ -21,6 +21,12 @@ type Archiving = {
    * @internal
    */
   reason: string;
+  /**
+   * Who sees it afterwards.
+   *
+   * @default "nobody"
+   */
+  audience: string;
 };
 
 @ayme
@@ -62,7 +68,7 @@ export class DescribedParametersPom {
   }
 
   @ayme.action
-  archive({ reason }: Archiving) {
-    return reason;
+  archive({ reason, audience }: Archiving) {
+    return { reason, audience };
   }
 }
