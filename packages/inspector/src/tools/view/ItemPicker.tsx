@@ -50,7 +50,7 @@ export function ItemPicker({
   // Where Tab enters: the picked item, or the first that shows while none is.
   const first = [runs, ...refused.map(({ shown }) => shown)].flat()[0];
   const tabStop = (target ?? first)?.path;
-  const chips = (shown: readonly CollectionItem[], open = true) => (
+  const chips = (shown: readonly CollectionItem[], open?: boolean) => (
     <div
       // Drawn anew as its group opens, to scroll to the picked item then.
       key={String(open)}
