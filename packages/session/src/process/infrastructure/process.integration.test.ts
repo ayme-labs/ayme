@@ -590,7 +590,9 @@ it("a process that closes its IPC channel after its claim is written, and goes o
     request: { open: { headed: false } },
     processCommand: [
       "-e",
-      `process.disconnect(); require("node:fs").writeFileSync(${JSON.stringify(closed)}, ""); ${WAITS}`,
+      // Written on the event, which Node emits once the channel is closed:
+      // disconnect() returns before that, while the claim can still be sent.
+      `process.once("disconnect", () => require("node:fs").writeFileSync(${JSON.stringify(closed)}, "")); process.disconnect(); ${WAITS}`,
     ],
   });
 
