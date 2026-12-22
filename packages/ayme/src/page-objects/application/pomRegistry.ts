@@ -445,10 +445,12 @@ export function createPomRegistry(
    * run that began after this call: each present Page Object, nested as
    * the models nest, with the Page Object id of each one with a root, and
    * its element children read from the capture `capture` takes after it,
-   * which keeps the elements `keep` names as nodes of their own.
+   * which keeps the elements `keep` names as nodes of their own. Each ref
+   * of `follow`, an element of an earlier read, is followed to its ref now.
    */
   async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>
+    capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+    follow?: readonly string[]
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
     // Read before the capture, which may commit a newer observation, as the
@@ -458,7 +460,8 @@ export function createPomRegistry(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture
+      capture,
+      follow
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }
