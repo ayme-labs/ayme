@@ -701,6 +701,33 @@ describe("StructuralTree.toCurrentTree", () => {
     expect(textbox.ref).toBe("e2");
   });
 
+  it("preserves the current props of kept nodes, changed or not", () => {
+    const [beforeLinks, afterLinks] = parsePair(
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /old
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim(),
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /new
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim()
+    );
+
+    const current = StructuralTree.reconcile(
+      beforeLinks,
+      afterLinks
+    ).toCurrentTree();
+
+    expect(current.getNode(ref("e2"))?.props).toEqual({ url: "/new" });
+    expect(current.getNode(ref("e3"))?.props).toEqual({ url: "/keep" });
+  });
+
   it("keeps fragment roots while dropping removed top-level roots", () => {
     const beforeRoots = parse(
       `
@@ -801,6 +828,27 @@ describe("StructuralTree factory-identity reconciliation", () => {
       changes: [{ property: "disabled", to: "true" }],
     });
     expect(reconciled.getBeforeNode(ref("e3"))?.ref).toBe(ref("e2"));
+    expect(reconciled.getNodesByStatus("added")).toEqual([]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
+  });
+
+  it("takes the page's ref for a matched node whose before side had only a synthetic ref", () => {
+    const [before, after] = parsePair(
+      `
+- generic [ref=e1]:
+  - button "Save"
+`.trim(),
+      `
+- generic [ref=e1]:
+  - button "Save" [ref=e5]
+`.trim()
+    );
+    const syntheticRef = expectNode(before.getRootNodes()[0]!.children[0]).ref;
+
+    const reconciled = StructuralTree.reconcile(before, after);
+
+    expect(reconciled.getNode(ref("e5"))?.name).toBe("Save");
+    expect(reconciled.getNode(syntheticRef)).toBeNull();
     expect(reconciled.getNodesByStatus("added")).toEqual([]);
     expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });
