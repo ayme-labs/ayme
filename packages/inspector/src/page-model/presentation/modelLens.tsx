@@ -264,9 +264,9 @@ function modelSearchEntries(
         selection,
       },
       ...model.actions.map((action) => ({
-        key: `action:${model.className}.${action.name}`,
+        key: `action:${action.toolName}`,
         kind: "Action",
-        label: `${model.className}.${action.name}`,
+        label: action.toolName,
         description: [action.description, !action.live && "Not present."]
           .filter(Boolean)
           .join(" "),

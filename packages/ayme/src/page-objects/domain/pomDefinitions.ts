@@ -4,7 +4,7 @@ import type {
   PomDefinitionsResult,
   PomManifest,
 } from "../../shared";
-import { inputSchemaFor } from "./actionTool";
+import { actionFacts, inputSchemaFor } from "./actionTool";
 import { ToolInputError } from "../../shared";
 
 type DefinitionNode = {
@@ -92,16 +92,24 @@ function nodesFor(manifest: PomManifest) {
 }
 
 function definitionFor(node: DefinitionNode): PomDefinition {
-  const actions: PomDefinitionAction[] = node.tools.map((tool) => ({
-    name: tool.methodName,
-    ...(tool.description === undefined
-      ? {}
-      : { description: tool.description }),
-    inputSchema: inputSchemaFor(tool.parameters),
-    parameters: tool.parameters,
-    returnPoms: tool.returnPoms ?? [],
-    ...(tool.destructive ? { destructive: true as const } : {}),
-  }));
+  const actions = node.tools.map((tool): PomDefinitionAction => {
+    const {
+      authorDescription,
+      returnPoms = [],
+      ...facts
+    } = actionFacts(tool, node.name);
+    return {
+      name: tool.methodName,
+      toolName: tool.toolName,
+      ...(authorDescription === undefined
+        ? {}
+        : { description: authorDescription }),
+      inputSchema: inputSchemaFor(tool.parameters),
+      parameters: tool.parameters,
+      returnPoms,
+      ...facts,
+    };
+  });
   return {
     name: node.name,
     ...(node.description === undefined

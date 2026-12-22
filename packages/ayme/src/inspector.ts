@@ -54,6 +54,7 @@ export type {
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
 export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
+  actionFacts,
   inputSchemaFor,
   patternViolations,
   renderActionParameters,

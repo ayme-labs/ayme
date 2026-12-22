@@ -13,6 +13,7 @@ function action(
 ): PomDefinitionAction {
   return {
     name,
+    toolName: `Page.${name}`,
     returnPoms: [],
     inputSchema: inputSchemaFor(parameters),
     parameters,
