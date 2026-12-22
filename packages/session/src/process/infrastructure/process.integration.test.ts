@@ -9,7 +9,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { createServer } from "node:net";
+import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Effect, Exit, Scope } from "effect";
@@ -238,6 +238,68 @@ it("a command reaches the Session of its folder, and once the Session ends its f
     ok: false,
     text: expect.stringContaining("No Session is open"),
   });
+});
+
+/** A Session whose Runs wait until the test ends them, and the Runs that
+ * started. */
+async function servingHeldRuns() {
+  const { socket } = sessionFolder();
+  const { served, browser } = await serve({ socket });
+  if (served._tag !== "Success") throw served.failure;
+  await Effect.runPromise(served.success.started);
+  let endRuns = () => {};
+  const ended = new Promise<void>((resolve) => (endRuns = resolve));
+  browser.answerRuns(() => ended.then(() => ({ settled: true })));
+  return {
+    call: (tool: string) => send(socket, { call: { tool, input: {} } }),
+    /** The command `ayme call` of `tool`, whose process can be killed. */
+    killableCall: async (tool: string) => {
+      const connection = createConnection(socket);
+      await once(connection, "connect");
+      connection.write(`${JSON.stringify({ call: { tool, input: {} } })}\n`);
+      return {
+        kill: async () => {
+          // Its request, then its connection's end, reach the Session before
+          // the answer to a command sent later does.
+          await send(socket, { inspector: { window: {} } });
+          connection.destroy();
+          await send(socket, { inspector: { window: {} } });
+        },
+      };
+    },
+    /** Ends the Run under way, and each later one as it starts. */
+    endRuns: () => endRuns(),
+    started: () => browser.runs.map(({ tool }) => tool),
+  };
+}
+
+it("a command killed while it waits behind another Run never starts its action", async () => {
+  const { call, killableCall, endRuns, started } = await servingHeldRuns();
+  const busy = call("Shop.slow");
+  await vi.waitFor(() => expect(started()).toEqual(["Shop.slow"]));
+  const waiting = await killableCall("Shop.order");
+
+  await waiting.kill();
+  endRuns();
+  expect(await busy).toMatchObject({ ok: true });
+  expect(await call("Shop.readHeading")).toMatchObject({ ok: true });
+
+  expect(started()).toEqual(["Shop.slow", "Shop.readHeading"]);
+});
+
+it("a command killed once its action started leaves the action to end, and the next Run waits for it", async () => {
+  const { call, killableCall, endRuns, started } = await servingHeldRuns();
+  const ordering = await killableCall("Shop.order");
+  await vi.waitFor(() => expect(started()).toEqual(["Shop.order"]));
+
+  await ordering.kill();
+  const next = call("Shop.readHeading");
+  expect(await pendingAfter(next, 50)).toBe(true);
+  expect(started()).toEqual(["Shop.order"]);
+  endRuns();
+
+  expect(await next).toMatchObject({ ok: true });
+  expect(started()).toEqual(["Shop.order", "Shop.readHeading"]);
 });
 
 it("a start in a folder whose Session runs is refused, also when another process holds it", async () => {
