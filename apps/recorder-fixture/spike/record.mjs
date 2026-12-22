@@ -273,14 +273,16 @@ async function scripted(address) {
     await type("Dentist on Monday");
     await click("add", button("Add"));
   } else if (flow === "measure") {
-    for (let round = 0; round < 5; round += 1) {
+    // Each round archives a message, so a small page gives fewer rounds.
+    const rounds = Number(args.get("rounds") ?? Math.min(5, rows - 1));
+    for (let round = 0; round < rounds; round += 1) {
       await click(
         "star",
-        messages.nth(1).getByRole("button", { name: "Star" })
+        messages.nth(0).getByRole("button", { name: "Star" })
       );
       await click(
         "archive",
-        messages.nth(1).getByRole("button", { name: "Archive" })
+        messages.nth(0).getByRole("button", { name: "Archive" })
       );
       await click("confirm", button("Confirm archive"));
     }

@@ -6,6 +6,7 @@ import type {
 import {
   constructPageObject,
   compiledManifestOf,
+  lastReadPhases,
   reachableClasses,
   type Constructed,
   type PageObjectConstructor,
@@ -286,6 +287,8 @@ export type PageObjectReads = {
     readonly id: string;
     readonly tree: string;
     readonly actions: Readonly<Record<string, readonly string[]>>;
+    /** How long each part of the read took: the spike's measurements. */
+    readonly phases?: Readonly<Record<string, number>>;
   }>;
   /** How the tree changed from the read `before` to the read `after`, in
    * the notation of a Page Object Tool's `changes`: "" when nothing
@@ -297,6 +300,14 @@ export type PageObjectReads = {
 // before its first key, so a few steps back are needed, and each holds a
 // capture of the whole page, so not many are kept.
 const KEPT_READS = 12;
+
+// The most Page Objects a read for a Recorder may find. A read asks the page
+// about each one (0.2 s for 45 and 2.3 s for 125 on the spike's fixture), and a read that
+// began cannot be stopped: past this, it would still be loading the page
+// when the person makes their next steps.
+const RECORDER_READ_LIMIT = Number(
+  process.env["AYME_SPIKE_PAGE_OBJECT_LIMIT"] ?? 80
+);
 
 /** The session's reads of its Page Object Tree for a Recorder. */
 export function pageObjectReadsOf(ayme: Pick<Ayme, "tools">): PageObjectReads {
@@ -421,10 +432,13 @@ export function createAymeOn(
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
    */
-  const readPageObjectTreeNow = async () => {
+  const readPageObjectTreeNow = async (limit?: number) => {
     const read = await target
       .registry()
-      .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+      .readPageObjectTree(
+        (keep) => target.pageState().session.look({ keep }),
+        limit
+      );
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   /** SPIKE: the reads a Recorder takes, the last few kept by id. */
@@ -433,7 +447,7 @@ export function createAymeOn(
     let taken = 0;
     return {
       async read() {
-        const read = await readPageObjectTreeNow();
+        const read = await readPageObjectTreeNow(RECORDER_READ_LIMIT);
         const id = `r${++taken}`;
         kept.set(id, read);
         for (const old of kept.keys()) {
@@ -443,7 +457,12 @@ export function createAymeOn(
         const actions: Record<string, string[]> = {};
         for (const { tool } of target.registry().listRegisteredPomTools())
           (actions[tool.className] ??= []).push(tool.methodName);
-        return { id, tree: renderPageObjectTree(read.objects), actions };
+        return {
+          id,
+          tree: renderPageObjectTree(read.objects),
+          actions,
+          phases: { ...lastReadPhases },
+        };
       },
       changes(before, after) {
         const [from, to] = [kept.get(before), kept.get(after)];
@@ -543,7 +562,7 @@ export function createAymeOn(
         const lookedUp = readsFirst ? undefined : observedNow(name, input);
         return answerPageObjectTool(
           {
-            readPageObjectTree: readPageObjectTreeNow,
+            readPageObjectTree: () => readPageObjectTreeNow(),
             url: () => target.page.url(),
           },
           () => execute(lookedUp) as Promise<ActionResult>

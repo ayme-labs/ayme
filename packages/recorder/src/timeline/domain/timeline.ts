@@ -2092,7 +2092,9 @@ export class Timeline {
   /** SPIKE (recorder Page Objects): waits for the reads and comparisons
    * under way, asking for each entry's comparison first, so the package has
    * them. Nothing waits on a person by now: the recording is over. */
-  private async pageObjectsRead(): Promise<{ pageObjects?: true }> {
+  private async pageObjectsRead(): Promise<{
+    pageObjects?: "read" | "tooSlow" | "readUntilTooSlow";
+  }> {
     const log = this.pageObjects;
     if (!log) return {};
     for (let round = 0; round < 4; round += 1) {
@@ -2102,7 +2104,9 @@ export class Timeline {
       );
       if (!asked.includes(undefined) || !log.busy()) break;
     }
-    return log.any() ? { pageObjects: true } : {};
+    if (log.tooSlow() !== undefined)
+      return { pageObjects: log.any() ? "readUntilTooSlow" : "tooSlow" };
+    return log.any() ? { pageObjects: "read" } : {};
   }
 
   /** SPIKE: a Visit as the package writes it, with its Page Objects. */

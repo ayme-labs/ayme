@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 import { stockBrowser } from "../playwright/infrastructure";
 import { PageObjectsLog, type PageObjectsReader } from "../timeline/domain";
@@ -63,12 +64,13 @@ export type RecorderOptions = {
   readonly pageObjects?: PageObjectsReader;
 };
 
-// A read of a large page's Page Objects takes about a second; one that has
-// not come by then is given up, so the save at the end never hangs on it.
-const PAGE_OBJECTS_READ_MS = 8_000;
+// A Session reads about 30 Page Objects a second, so a read that has not
+// come by now is of a page too large to follow: it is given up, the log asks
+// for no more (SLOW_READ_MS), and the save at the end never hangs on it.
+const PAGE_OBJECTS_READ_MS = Number(process.env["AYME_SPIKE_READ_MS"] ?? 3_000);
 
 /** `work`, or null once it has taken longer than a read may. */
-const inTime = <T>(work: Promise<T | null>): Promise<T | null> =>
+const inTime = <T>(work: Promise<T>): Promise<T | null> =>
   new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), PAGE_OBJECTS_READ_MS);
     void work
@@ -126,6 +128,7 @@ export function stockOptionsOf(
               reading: (snapshot, page, url) =>
                 pageObjects.reading(snapshot, page, url),
               overtake: () => pageObjects.overtake(),
+              tooLarge: () => pageObjects.tooLarge(),
             },
           }
         : {}),
@@ -178,9 +181,14 @@ export async function startRecorder(
   // SPIKE: each read's time, for the spike's measurements.
   const timings = process.env["AYME_SPIKE_TIMINGS"];
   if (timings && pageObjects)
-    void recorder.done.then(() =>
-      writeFile(timings, JSON.stringify(pageObjects.timings)).catch(() => {})
-    );
+    void recorder.done.then(() => {
+      // At once: the command may exit right after the save.
+      try {
+        writeFileSync(timings, JSON.stringify(pageObjects.timings));
+      } catch {
+        // The measurements are for the spike only.
+      }
+    });
   if ("launch" in options.browser && options.browser.launch.startRecording)
     await recorder.send({ type: "record" });
   return recorder;
