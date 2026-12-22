@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { observePageObjects } from "../../internal";
 import {
+  agentCall,
   compiled,
   hostOn,
   pageShowing,
@@ -74,5 +75,58 @@ describe("A Page Object Action's Settled Page wait", () => {
     </script>`);
 
     expect(await pressButton(page)).toEqual({ settled: false });
+  });
+
+  it("waits for changes inside an open shadow root, and answers with the last", async () => {
+    const page = await pageShowing(`<button id="button">Press</button>
+      <section id="widget"></section><script>
+      const root = document.querySelector("#widget").attachShadow({ mode: "open" });
+      root.innerHTML = '<p id="status">Idle</p>';
+      document.querySelector("#button").addEventListener("click", () => {
+        const status = root.querySelector("#status");
+        setTimeout(() => (status.textContent = "Loading"), 150);
+        setTimeout(() => (status.textContent = "Saving"), 300);
+        setTimeout(() => (status.textContent = "Saved"), 450);
+      });
+    </script>`);
+    const StatusPage = compiled(
+      class StatusPage {
+        status;
+        constructor(readonly page: Page) {
+          this.status = page.locator("#status");
+        }
+        async press() {
+          await this.page.locator("#button").click();
+        }
+      },
+      {
+        className: "StatusPage",
+        members: [
+          {
+            memberName: "status",
+            kind: "locator",
+            access: "field",
+            collection: false,
+          },
+        ],
+        components: [],
+        tools: [
+          {
+            methodName: "press",
+            toolName: "StatusPage.press",
+            description: "Press the button.",
+            parameters: [],
+            returnPoms: [],
+          },
+        ],
+      }
+    );
+    const ayme = await hostOn(page, [StatusPage]);
+    await observePageObjects(ayme);
+
+    expect(await agentCall(ayme, "StatusPage.press", {})).toEqual({
+      settled: true,
+      changes: "StatusPage\n  status: paragraph: Idle → Saved",
+    });
   });
 });
