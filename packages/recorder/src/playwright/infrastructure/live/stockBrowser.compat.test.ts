@@ -3148,6 +3148,35 @@ it.each([
   }
 );
 
+// A private part of Playwright: the global it keeps its bindings in, and that
+// it installs them only where that is empty. Only a running browser has a page
+// that was there first.
+it.runIf(attaching)(
+  "leaves a click and typing to a page that took the global Playwright keeps its bindings in before the recorder came, tells that its inputs are not recorded, and throws no error into it (#1978)",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(
+      `<script>
+        window["__playwright__binding__controller__"] = { callBinding() {} };
+        window.errors = [];
+        addEventListener("error", (event) => window.errors.push(event.message));
+      </script>${MARK}`
+    );
+    await holding(browser);
+
+    // The page's changes are watched while the engine waits for it to settle.
+    await browser.ask({
+      kind: "waitForSettled",
+      page: "page_1",
+      input: "input_1",
+    });
+    await clickAndType(browser);
+
+    expect(await notRecorded(browser)).toBe("page_1");
+    expect(await browser.page.evaluate("window.errors")).toEqual([]);
+  }
+);
+
 it("holds a click on a page whose JSON.parse throws, which Playwright's calls do not use, and tells nothing of it", async () => {
   const browser = await onStockPlaywright(
     `<script>JSON.parse = () => { throw new Error("tampered JSON.parse"); };</script>${MARK}`
