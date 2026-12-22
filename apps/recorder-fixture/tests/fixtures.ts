@@ -45,17 +45,22 @@ export const toolbarScript = windowPackage.resolve(
 );
 
 // A browser's debugging port. It is free when drawn but the browser binds it
-// later, so it comes from below 32768: Linux hands out port 0 from 32768 and
-// macOS from 49152, so no server that asks for port 0 can take it in between.
+// later, so it comes from below 32768: by default Linux hands out port 0 from
+// 32768 and macOS from 49152, so no server that asks for port 0 can take it in
+// between.
 // Random, because agents share developers' machines and two runs of the suite
 // rarely draw the same port at once. Another program that picks a fixed port in
 // the range can still take it: the browser then starts anyway, and the test's
 // connection reaches that program instead.
 const pickDebugPort = async (): Promise<number> => {
   const port = 20000 + Math.floor(Math.random() * (32768 - 20000));
-  const free = await new Promise<boolean>((resolve) => {
+  // Only a taken port is worth another draw: any other error, such as running
+  // out of file descriptors, would fail every draw and so never end.
+  const free = await new Promise<boolean>((resolve, reject) => {
     const server = createNetServer()
-      .once("error", () => resolve(false))
+      .once("error", (error: NodeJS.ErrnoException) =>
+        error.code === "EADDRINUSE" ? resolve(false) : reject(error)
+      )
       .listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
   });
   return free ? port : pickDebugPort();
