@@ -830,6 +830,10 @@ function returnPomDeclarations(
       returnPomDeclarations(checker, member, seen)
     );
   }
+  if (checker.isArrayType(type) || checker.isTupleType(type)) {
+    const items = checker.getIndexTypeOfType(type, ts.IndexKind.Number)!;
+    return returnPomDeclarations(checker, items, seen);
+  }
   return pomDeclarations(checker, type);
 }
 

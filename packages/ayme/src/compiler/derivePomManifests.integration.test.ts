@@ -1047,6 +1047,31 @@ describe("derivePomManifests", () => {
     ]);
   });
 
+  it("names the Page Objects an action returns in an array or a tuple", () => {
+    const manifest = manifestForClass(
+      "returningContainersPom",
+      "ReturningContainersPom"
+    );
+
+    expect(
+      manifest?.tools.map(({ methodName, returnPoms }) => [
+        methodName,
+        returnPoms,
+      ])
+    ).toEqual([
+      ["list", ["RowPom"]],
+      ["readonlyList", ["RowPom"]],
+      ["genericList", ["RowPom"]],
+      ["nestedList", ["RowPom"]],
+      ["pair", ["RowPom", "DialogPom"]],
+      ["restPair", ["RowPom", "DialogPom"]],
+      ["maybeList", ["RowPom"]],
+      ["listOfMaybe", ["RowPom"]],
+      ["names", undefined],
+      ["empty", undefined],
+    ]);
+  });
+
   it("captures class descriptions and Promise-union return POMs", () => {
     const manifest = manifestFor("returningPom");
     if (!manifest) throw new Error("The POM manifest was not derived.");
