@@ -1855,6 +1855,9 @@ it.runIf(attaching).each([
       toolbar: TOOLBAR,
     });
     const other = await browser.page.context().newPage();
+    // An address opened while the recorder still joins the tab can start with
+    // two of its toolbars, of which one stays: a known limit, not this test's.
+    await browser.toldOf("pageOpened", ({ page }) => page === "page_2");
     await other.goto(browser.url);
     await browser.page.bringToFront();
     await holding(browser);
