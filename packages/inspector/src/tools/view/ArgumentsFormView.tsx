@@ -120,6 +120,10 @@ const leftOutNote = (field: Field) =>
     ? `Default: ${field.default}`
     : undefined;
 
+/** A list with rows, without the options its label names: each row's dropdown shows them. */
+const labelledByRows = (field: Field & { kind: "list" }): Field =>
+  field.item.kind === "choice" ? { ...field, typeLabel: "" } : field;
+
 function FieldLabel({
   field,
   htmlFor,
@@ -265,12 +269,9 @@ function FieldRow({
     const rows = Array.isArray(value) ? value : [];
     const setRows = (next: JsonValue[]) =>
       set(next.length || !field.optional ? next : undefined);
-    // Its options, until a row's dropdown shows them.
-    const typeLabel =
-      field.item.kind === "choice" && rows.length ? "" : field.typeLabel;
     return (
       <div className="flex flex-col gap-1">
-        <FieldLabel field={{ ...field, typeLabel }} />
+        <FieldLabel field={rows.length ? labelledByRows(field) : field} />
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-1.5">
             <ScalarControl

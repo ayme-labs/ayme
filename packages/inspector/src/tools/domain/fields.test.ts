@@ -261,7 +261,8 @@ describe("a stated default", () => {
     });
 
     expect(fields.filter((field) => "default" in field)).toEqual([]);
-    expect(initialValues(fields)).toEqual({});
+    // Strictly: an argument given as undefined still counts as given.
+    expect(initialValues(fields)).toStrictEqual({});
   });
 
   it("starts inside a required object, and leaves an optional one out", () => {
