@@ -57,6 +57,19 @@ it("keeps a member the page model knows, though it is not on the page", () => {
   ).toBe(false);
 });
 
+it("drops a member the page model knows once no lens shows it, though it is on the page", () => {
+  expect(
+    isStaleSelection(
+      { kind: "member", path: "ListPage.newItemInput" },
+      {
+        ...read,
+        hasView: false,
+        known: (path) => path === "ListPage.newItemInput",
+      }
+    )
+  ).toBe(true);
+});
+
 it("keeps a member until the page state has been read", () => {
   expect(
     isStaleSelection(

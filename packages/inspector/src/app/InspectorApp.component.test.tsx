@@ -457,6 +457,141 @@ describe("the Inspector", () => {
     }
   );
 
+  it("goes back to the page from a model's child an earlier Inspector stored without its model", async () => {
+    // An editor whose toolbar, a Toolbar, is on the page with its bold button.
+    const boldButton = document.createElement("button");
+    document.body.append(boldButton);
+    unmounts.push(() => boldButton.remove());
+    startedAyme.setPage({
+      projected: forest(node({ ref: "e1", role: "button", name: "Bold" })),
+      elementsByRef: new Map([["e1", boldButton]]),
+      targets: [
+        {
+          path: "Editor.toolbar.boldButton",
+          locator: "getByRole('button', { name: 'Bold' })",
+          element: boldButton,
+        },
+      ],
+    });
+    const boldButtonMember = {
+      memberName: "boldButton",
+      kind: "locator",
+      access: "field",
+    } as const;
+    startedAyme.setRegistry({
+      pageObjects: [
+        {
+          id: "Editor",
+          manifest: {
+            className: "Editor",
+            members: [
+              {
+                memberName: "toolbar",
+                kind: "component",
+                access: "field",
+                componentClassName: "Toolbar",
+                collection: false,
+              },
+            ],
+            components: [
+              { className: "Toolbar", members: [boldButtonMember], tools: [] },
+            ],
+            tools: [],
+          },
+          memberObservations: [
+            { memberName: "toolbar.root", kind: "component-root", count: 1 },
+            { memberName: "toolbar.boldButton", kind: "locator", count: 1 },
+          ],
+          presentPaths: ["", "toolbar"],
+          rootMemberPaths: [],
+          tools: [],
+        },
+      ],
+      pomDefinitions: [
+        { name: "Toolbar", children: [boldButtonMember], actions: [] },
+      ],
+    });
+    // Before 0.5, a model's child was stored without its model.
+    sessionStorage.setItem(
+      "ayme-inspector:view",
+      JSON.stringify({
+        selection: { kind: "member", path: "Toolbar.boldButton" },
+      })
+    );
+    renderApp();
+
+    await expect
+      .poll(() => inspector.detail.model.title.textContent())
+      .toBe("Page /");
+    await expect
+      .poll(() => inspector.runs.selectionScope.textContent())
+      .toBe("This page");
+  });
+
+  it("goes back to the page from a page's child once its page is gone", async () => {
+    // A page with nothing on the page leaves the page model; its model stays.
+    const saveButton = {
+      memberName: "saveButton",
+      kind: "locator",
+      access: "field",
+    } as const;
+    startedAyme.setRegistry({
+      pageObjects: [
+        {
+          id: "Editor",
+          manifest: {
+            className: "Editor",
+            members: [saveButton],
+            components: [],
+            tools: [],
+          },
+          memberObservations: [
+            { memberName: "saveButton", kind: "locator", count: 0 },
+          ],
+          presentPaths: [],
+          rootMemberPaths: [],
+          tools: [],
+        },
+      ],
+      pomDefinitions: [{ name: "Editor", children: [saveButton], actions: [] }],
+    });
+    // Pinned on the Page lens while the page was there.
+    sessionStorage.setItem(
+      "ayme-inspector:view",
+      JSON.stringify({
+        selection: { kind: "member", path: "Editor.saveButton" },
+      })
+    );
+    renderApp();
+
+    await expect
+      .poll(() => inspector.detail.model.title.textContent())
+      .toBe("Page /");
+    await expect
+      .poll(() => inspector.runs.selectionScope.textContent())
+      .toBe("This page");
+  });
+
+  it("comes back to a Page Object's child on its Page Object's detail after a reload", async () => {
+    const tool = saveTool("editor");
+    mockRegistry([editor("editor", tool)], [tool]);
+    renderApp();
+    const detail = inspector.detail.model;
+    await inspector.navigator.page.object("Editor").click();
+    await detail.member("saveButton").click();
+    await expect.poll(() => detail.memberPinned("saveButton")).toBe(true);
+
+    remountApp();
+
+    await expect.poll(() => detail.memberPinned("saveButton")).toBe(true);
+    // The app sends a stale selection back to the page right after it
+    // renders: give it the time to.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(await detail.title.textContent()).toMatch(/^Editor: /);
+    expect(await detail.memberPinned("saveButton")).toBe(true);
+  });
+
   it("comes back to the lens, the open tool and its runs after a reload", async () => {
     const tool = saveTool("editor");
     mockRegistry([editor("editor", tool)], [tool]);
