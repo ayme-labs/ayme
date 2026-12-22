@@ -56,12 +56,9 @@ export function ToolRow({
             aria-hidden
           />
         )}
-        {/* Stryker disable next-line LogicalOperator: without its span the count only loses its colour. */}
-        {count && (
-          <span className="flex-none text-xs text-muted-foreground">
-            {count}
-          </span>
-        )}
+        <span className="flex-none text-xs text-muted-foreground empty:hidden">
+          {count}
+        </span>
       </NavItem>
     </Tip>
   );

@@ -171,7 +171,8 @@ it("marks a tool that can't run, and says why to a pointer, to the keyboard and 
     .toBe("Can't run: Cookie banner in front");
   expect(
     await page.locator('[data-slot="tooltip-content"]').textContent()
-  ).toMatch(/^Can't run: Cookie banner in front/);
+    // What shows, then what assistive technology reads.
+  ).toBe("Can't run: Cookie banner in front".repeat(2));
   await other.press("Shift");
   await expect.poll(() => tooltip.count()).toBe(0);
   await tool.hover();

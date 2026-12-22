@@ -132,10 +132,7 @@ function ItemChip({
 function showPicked(box: HTMLElement | null) {
   const picked = box?.querySelector<HTMLElement>('[aria-checked="true"]');
   if (!box || !picked) return;
-  box.scrollTop =
-    picked.offsetTop -
-    box.offsetTop -
-    (box.clientHeight - picked.offsetHeight) / 2;
+  box.scrollTop = picked.offsetTop - box.offsetTop - box.clientHeight / 2;
 }
 
 /**
