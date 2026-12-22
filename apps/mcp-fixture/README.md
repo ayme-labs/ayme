@@ -46,3 +46,10 @@ Agent App, `agent-app.html` with `agentApp.ts`.
 Run from this directory inside the repository's Devbox shell. `pnpm test:e2e`
 tests the built packages, so build first; Turbo's `test:e2e` task does. The
 fixture pages are served on a free port (`AYME_E2E_PORT_MCP` overrides it).
+
+A test's Session runs on another Playwright version when
+`AYME_PLAYWRIGHT_PROJECT` names a folder with that version's `playwright`
+package and its Chromium installed: the test's project folder then links to it.
+The test's own connection, and `@ayme-dev/ayme`, stay the fixture's. CI runs the
+first test of `call.spec.ts` this way on every supported version; the other
+tests are not run on another version.
