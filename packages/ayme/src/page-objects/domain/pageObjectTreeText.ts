@@ -109,11 +109,18 @@ export function elementLines(
         ? [own[0]!.slice(2), ...own.slice(1).map((line) => line.slice(2))]
         : ["", ...own];
   } else lines = ["", ...present.flatMap((snapshot) => snapshot.split("\n"))];
-  lines = lines.map(shortLine);
-  if (lines.length <= MAX_CHILD_LINES) return lines;
-  const left = lines.length - MAX_CHILD_LINES;
+  return cut(lines);
+}
+
+/** A declared child's lines, its first one included, each shortened to
+ * `MAX_LINE_LENGTH` and cut after `MAX_CHILD_LINES`, saying how much was
+ * left out. */
+function cut(lines: readonly string[]): string[] {
+  const short = lines.map(shortLine);
+  if (short.length <= MAX_CHILD_LINES) return short;
+  const left = short.length - MAX_CHILD_LINES;
   return [
-    ...lines.slice(0, MAX_CHILD_LINES),
+    ...short.slice(0, MAX_CHILD_LINES),
     `- (${left} more line${left === 1 ? "" : "s"} not shown)`,
   ];
 }
@@ -346,10 +353,8 @@ class TreeChanges {
       if (old?.[0] === now?.[0] || !old || !now) return [];
       return [`${after.name}: ${old[0]} → ${now[0]}`];
     }
-    return [
-      head === undefined ? `${after.name}:` : `${after.name}: ${head}`,
-      ...indent(lines, 2),
-    ];
+    const [first, ...rest] = cut([head ?? "", ...lines]);
+    return [`${after.name}:${first ? ` ${first}` : ""}`, ...indent(rest, 2)];
   }
 
   /**

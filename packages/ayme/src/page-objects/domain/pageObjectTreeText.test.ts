@@ -10,6 +10,7 @@ import { pageObjectIdOf } from "./pageObjectId";
 import {
   elementLines,
   MAX_CHILD_LINES,
+  MAX_LINE_LENGTH,
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
@@ -137,6 +138,19 @@ describe("elementLines", () => {
     const lines = elementLines([snapshot], false)!;
     expect(lines).toHaveLength(MAX_CHILD_LINES + 1);
     expect(lines.at(-1)).toBe("- (11 more lines not shown)");
+  });
+
+  it("keeps a subtree of exactly the limit whole", () => {
+    const snapshot = [
+      "- list:",
+      ...Array.from(
+        { length: MAX_CHILD_LINES - 1 },
+        (_, index) => `  - listitem: ${index}`
+      ),
+    ].join("\n");
+    const lines = elementLines([snapshot], false)!;
+    expect(lines).toHaveLength(MAX_CHILD_LINES);
+    expect(lines.at(-1)).toBe(`- listitem: ${MAX_CHILD_LINES - 2}`);
   });
 
   it("shortens a very long line", () => {
@@ -1419,6 +1433,141 @@ describe("renderPageObjectTreeChanges", () => {
           "    - text: 2 tools → 3 tools",
         ].join("\n")
       );
+    });
+  });
+
+  describe("cuts each declared child as the tree does", () => {
+    const items = (prefix: string, refs = false) =>
+      Array.from(
+        { length: 50 },
+        (_, n) =>
+          `  - listitem${refs ? ` [ref=e${100 + n}]` : ""}: ${prefix}${n}`
+      );
+    const lines = (text: string | undefined) => text!.split("\n");
+
+    it("shows an element that joins a child at most 40 lines of it, then says how many more", () => {
+      const rows = (refs: string[]) =>
+        treeRead(
+          ['- row "a" [ref=e1]', '- list "Big" [ref=e2]:', ...items("")].join(
+            "\n"
+          ),
+          (elements) => [
+            { className: "Table", children: [elements("rows", refs)] },
+          ]
+        );
+      const shown = lines(
+        renderPageObjectTreeChanges(rows(["e1"]), rows(["e1", "e2"]))
+      );
+      expect(shown.slice(0, 3)).toEqual([
+        "Table",
+        "  rows:",
+        '    + - list "Big":',
+      ]);
+      expect(shown).toHaveLength(2 + MAX_CHILD_LINES);
+      expect(shown.at(-1)).toBe("    - (12 more lines not shown)");
+    });
+
+    it("cuts the changes inside one element after 40 lines", () => {
+      const list = (prefix: string) =>
+        treeRead(
+          ["- list [ref=e1]:", ...items(prefix, true)].join("\n"),
+          (elements) => [
+            { className: "Card", children: [elements("options", "e1")] },
+          ]
+        );
+      const shown = lines(renderPageObjectTreeChanges(list("a"), list("b")));
+      expect(shown.slice(0, 3)).toEqual([
+        "Card",
+        "  options:",
+        "    - listitem: a0 → b0",
+      ]);
+      expect(shown).toHaveLength(2 + MAX_CHILD_LINES);
+      expect(shown.at(-1)).toBe("    - (11 more lines not shown)");
+    });
+
+    it("shortens a long line of a change, as the tree does", () => {
+      const body = (text: string) =>
+        treeRead(`- paragraph [ref=e1]: ${text.repeat(300)}`, (elements) => [
+          { className: "Card", children: [elements("body", "e1")] },
+        ]);
+      const [, line] = lines(renderPageObjectTreeChanges(body("a"), body("b")));
+      expect(line!.length).toBeLessThanOrEqual(
+        "  body: ".length + MAX_LINE_LENGTH
+      );
+      expect(line).toMatch(/^ {2}body: paragraph: a+…a+ → b+…b+$/);
+    });
+
+    it("keeps both sides of a long changed property", () => {
+      const link = (url: string) =>
+        treeRead(
+          `- link "Docs" [ref=e1]:\n  - /url: /${url.repeat(150)}`,
+          (elements) => [
+            { className: "Card", children: [elements("docs", "e1")] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a"), link("b"))
+      );
+      expect(line).toMatch(/^ {4}- \/url: \/a+…a+ → \/b+…b+$/);
+    });
+
+    it("keeps a side of 90 characters whole and cuts a longer one to 90", () => {
+      // "/url: /" and 83 a's make 90; "/" and 90 b's make 91.
+      const link = (url: string) =>
+        treeRead(`- link "Docs" [ref=e1]:\n  - /url: /${url}`, (elements) => [
+          { className: "Card", children: [elements("docs", "e1")] },
+        ]);
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a".repeat(83)), link("b".repeat(90)))
+      );
+      expect(line).toBe(
+        `    - /url: /${"a".repeat(83)} → /${"b".repeat(43)}…${"b".repeat(45)}`
+      );
+    });
+
+    it("shows the state that changed on an element with a long name", () => {
+      const consent = (state: string) =>
+        treeRead(
+          `- checkbox "I accept ${"the terms ".repeat(10)}of sale"${state} [ref=e1]`,
+          (elements) => [
+            { className: "Order", children: [elements("consent", "e1")] },
+          ]
+        );
+      const [, line] = lines(
+        renderPageObjectTreeChanges(consent(""), consent(" [checked]"))
+      );
+      expect(line).toMatch(
+        /^ {2}consent: checkbox "I accept .+….+of sale" → checkbox "I accept .+….+of sale" \[checked\]$/
+      );
+    });
+
+    it("keeps (removed) on an element with a long line that left", () => {
+      const rows = (refs: string[]) =>
+        treeRead(
+          `- row "${"x".repeat(250)}" [ref=e1]\n- row "b" [ref=e2]`,
+          (elements) => [
+            { className: "Table", children: [elements("rows", refs)] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(rows(["e1", "e2"]), rows(["e2"]))
+      );
+      expect(line).toMatch(/^ {4}- row "x+…x+" \(removed\)$/);
+    });
+
+    it("cuts each declared child of a Page Object shown after +", () => {
+      const card = treeRead(
+        ["- list [ref=e1]:", ...items("")].join("\n"),
+        (elements) => [
+          { className: "Card", children: [elements("items", "e1")] },
+        ]
+      );
+      const shown = lines(
+        renderPageObjectTreeChanges({ ...card, objects: [] }, card)
+      );
+      expect(shown.slice(0, 2)).toEqual(["+ Card", "    items: list:"]);
+      expect(shown).toHaveLength(1 + MAX_CHILD_LINES + 1);
+      expect(shown.at(-1)).toBe("      - (11 more lines not shown)");
     });
   });
 

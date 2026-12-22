@@ -35,7 +35,8 @@ This screen has 3 Page Object Tools: ayme -s=default tools lists them with their
   such as `t1` that `--tab=t1` takes while the tab stays open. To read
   another tab, bring it to the front with your automation, or pass its id.
 - A declared element shows at most 40 lines of what a snapshot shows of it,
-  with long lines cut. Take a snapshot for more.
+  here and in a call's `changes`, with long lines cut. Take a snapshot for
+  more.
 - `ayme tools` lists each Page Object Tool of the screen with its
   parameters, and marks one that cannot run now:
   `ProjectRow.remove (unavailable: …)` with the app's reason, or
