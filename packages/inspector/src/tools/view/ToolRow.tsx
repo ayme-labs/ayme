@@ -39,12 +39,13 @@ export function ToolRow({
         className={cn(
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           "flex-1 font-mono text-xs",
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
           !available && "text-muted-foreground"
         )}
       />
-      {count && (
-        <span className="flex-none text-xs text-muted-foreground">{count}</span>
-      )}
+      <span className="flex-none text-xs text-muted-foreground empty:hidden">
+        {count}
+      </span>
     </NavItem>
   );
 }

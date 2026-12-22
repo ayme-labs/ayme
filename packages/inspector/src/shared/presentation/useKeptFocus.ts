@@ -7,22 +7,21 @@ import { useLayoutEffect, useRef } from "react";
  */
 export function useKeptFocus<T extends HTMLElement>() {
   const container = useRef<T>(null);
-  const focused = focusedKey(container.current);
+  // The control that has focus before this render moves it. Not by `:focus`,
+  // which matches nothing while the person is in another window.
+  const focused = controls(container.current).find(
+    (control) =>
+      (control.getRootNode() as Document | ShadowRoot).activeElement === control
+  )?.dataset.focusKey;
   useLayoutEffect(() => {
-    if (focused === undefined || focusedKey(container.current) === focused)
-      return;
-    container.current
-      ?.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(focused)}"]`)
+    controls(container.current)
+      .find(({ dataset }) => dataset.focusKey === focused)
       // The person did not ask for the list to scroll.
       ?.focus({ preventScroll: true });
   });
   return container;
 }
 
-/** The key of the control that has focus, before this render moves it. */
-function focusedKey(container: HTMLElement | null) {
-  const root = container?.getRootNode() as Document | ShadowRoot | undefined;
-  const active = root?.activeElement;
-  if (!active || !container?.contains(active)) return undefined;
-  return active.getAttribute("data-focus-key") ?? undefined;
-}
+const controls = (container: HTMLElement | null) => [
+  ...(container?.querySelectorAll<HTMLElement>("[data-focus-key]") ?? []),
+];

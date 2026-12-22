@@ -125,6 +125,14 @@ it("lists the live tools as Page Object Tools and Agent Tools, with page_objects
     });
 });
 
+it("names each group's section by its title", async () => {
+  renderTools();
+  for (const name of ["Page Object Tools · 2", "Agent Tools · 1"])
+    await expect
+      .poll(() => navigator.tools.root.getByRole("region", { name }).count())
+      .toBe(1);
+});
+
 it("marks only the tool whose page is open as the current one", async () => {
   renderTools();
 
@@ -175,6 +183,21 @@ it("lists the tools that can run first, and the others under the reason they can
   expect(Object.keys(await tools.listed())).toEqual([
     "Page Object Tools",
     "Agent Tools",
+  ]);
+  // Each heading names its list, and marks one that can't run.
+  const under = tools.root.getByRole("list", { name: /run/ });
+  expect(
+    await under.evaluateAll((lists) =>
+      lists.map((list) => [
+        list.getAttribute("aria-label"),
+        list.previousElementSibling!.querySelectorAll("svg").length,
+      ])
+    )
+  ).toEqual([
+    ["Can run now · 2", 0],
+    ["Can't run · 2: Covered", 1],
+    ["Can't run · 1: Archived", 1],
+    ["Can't run · 1: For more than one reason", 1],
   ]);
   const row = async (name: string) => [
     await tools.tool(name).textContent(),

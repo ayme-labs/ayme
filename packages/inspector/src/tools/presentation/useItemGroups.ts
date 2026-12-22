@@ -18,9 +18,8 @@ export function useItemGroups(
 ) {
   const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(new Map());
   const container = useKeptFocus<HTMLDivElement>();
-  const held = picked && !canRun(picked) ? whyNot(picked) : undefined;
-  if (held !== undefined && !opened.has(held))
-    setOpened(new Map(opened).set(held, true));
+  if (picked && !canRun(picked) && !opened.has(whyNot(picked)))
+    setOpened(new Map(opened).set(whyNot(picked), true));
   const { runs, refused } = groupByReason(items, (item) => item);
   return {
     container,

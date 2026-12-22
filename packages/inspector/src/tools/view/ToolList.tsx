@@ -75,9 +75,9 @@ function Verdict({
         )}
         <span className="flex min-w-0 flex-col wrap-anywhere">
           <span>{title}</span>
-          {reason && (
-            <span className="font-normal text-muted-foreground">{reason}</span>
-          )}
+          <span className="font-normal text-muted-foreground empty:hidden">
+            {reason}
+          </span>
         </span>
       </h4>
       <ul aria-label={reason ? `${title}: ${reason}` : title}>{children}</ul>

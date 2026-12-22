@@ -118,6 +118,15 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   };
 }
 
+/** The errors event handlers throw from here on, which fail no test alone. */
+function thrownErrors() {
+  const errors: string[] = [];
+  const listen = ({ message }: ErrorEvent) => errors.push(message);
+  window.addEventListener("error", listen);
+  unmounts.push(() => window.removeEventListener("error", listen));
+  return errors;
+}
+
 /** How a field's outline is drawn: on focus it stands in for the field's border. */
 function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
   return field.evaluate((element) => getComputedStyle(element).outlineStyle);
@@ -1095,35 +1104,69 @@ describe("a rooted action's picker", () => {
     ).toBe(true);
   });
 
-  it("scrolls more than eight items of one group, to the picked one", async () => {
+  it("keeps more than eight items of one group in a box, scrolled to the picked one", async () => {
     const many = (count: number) =>
       Array.from({ length: count }, (_, index) =>
         anItem(`ListPage.items[${index}]`, {
           id: `po${index}`,
           ref: `e${index}`,
-          label: `A list item with a longer name, number ${index}`,
-          ...runs,
+          label: `An item with a name so long that it takes a row of its own in the picker, even in a wide panel, number ${index}`,
+          ...refused,
         })
       );
-    const scrolls = (card: RunCardPart) =>
-      card.pickedItem.evaluate(({ parentElement: box }) => [
-        box!.scrollHeight > box!.clientHeight,
-        box!.scrollTop > 0,
-      ]);
+    const boxOf = (card: RunCardPart) =>
+      card.pickedItem.evaluate((picked) => {
+        const box = picked.parentElement!;
+        const [inner, outer] = [picked, box].map((element) =>
+          element.getBoundingClientRect()
+        );
+        return {
+          scrolls: box.scrollHeight > box.clientHeight,
+          pickedShows:
+            inner!.top >= outer!.top && inner!.bottom <= outer!.bottom,
+        };
+      });
     const eight = renderCard({ tool: rename, items: many(8), head: false });
     await expect.poll(() => eight.card.items.count()).toBe(8);
-    expect(await scrolls(eight.card)).toEqual([false, false]);
-    expect(await eight.card.itemsSummary.textContent()).toBe("");
+    expect((await boxOf(eight.card)).scrolls).toBe(false);
+    expect(await eight.card.itemsSummary.textContent()).toBe(
+      "Can't run on any of 8"
+    );
     unmounts.pop()!();
 
-    const { card } = renderCard({ tool: rename, items: many(40) });
-    await card.openArguments();
-    await card.items.last().click();
-    await card.argumentsToggle.click();
-    await card.argumentsToggle.click();
+    const { card } = renderCard({ tool: rename, items: many(40), head: false });
+    await expect.poll(() => card.items.count()).toBe(40);
+    await card.items.nth(20).click();
+    const group = card.refusedGroups.first();
+    await group.click();
+    await expect.poll(() => card.items.count()).toBe(1);
+    await group.click();
 
     await expect.poll(() => card.items.count()).toBe(40);
-    expect(await scrolls(card)).toEqual([true, true]);
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
+  });
+
+  it("leaves the pick alone when a key is pressed on a reason, and marks each item that can't run", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...runs },
+        { ...jam, ...refused },
+      ],
+      head: false,
+    });
+    const reason = card.refusedGroups.first();
+    await reason.click();
+
+    for (const key of ["ArrowDown", "End"]) await reason.press(key);
+
+    expect(await card.pickedItem.textContent()).toBe("[0]Milk");
+    expect(
+      await card.items.evaluateAll((items) =>
+        items.map((item) => item.querySelectorAll("svg").length)
+      )
+    ).toEqual([0, 0, 1]);
   });
 
   it("is a Tab stop on the first item that shows once the picked one is gone", async () => {
@@ -1201,7 +1244,50 @@ describe("a rooted action's picker", () => {
     expect(await press("Control+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Meta+ArrowRight")).toEqual(["[0]Milk", true]);
     expect(await press("Shift+ArrowRight")).toEqual(["[0]Milk", true]);
-    expect(await press("a")).toEqual(["[0]Milk", true]);
+    await press("End");
+    expect(await press("a")).toEqual(["[2]Jam", true]);
+  });
+
+  it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    const errors = thrownErrors();
+    const kept: string[] = [];
+    const listen = ({ key, defaultPrevented }: KeyboardEvent) => {
+      if (defaultPrevented) kept.push(key);
+    };
+    window.addEventListener("keydown", listen);
+    unmounts.push(() => window.removeEventListener("keydown", listen));
+
+    for (const key of ["ArrowDown", "a", "Shift+ArrowDown"])
+      await card.pickedItem.press(key);
+
+    expect(kept).toEqual(["ArrowDown"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("highlights the item under the pointer, on a card that is told how", async () => {
+    const onHover = vi.fn();
+    const errors = thrownErrors();
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    await card.items.first().hover();
+    await card.runButton.hover();
+    expect(errors).toEqual([]);
+
+    change({ onHover });
+    await card.items.nth(1).hover();
+    await expect
+      .poll(() => onHover.mock.calls)
+      .toEqual([[{ path: "ListPage.items[1]" }]]);
+    await card.runButton.hover();
+    await expect.poll(() => onHover.mock.lastCall).toEqual([undefined]);
   });
 
   it("is a Tab stop on its first item once the picked one is gone", async () => {

@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 
-const targets: Partial<Record<string, (at: number) => number>> = {
+const moves: Partial<Record<string, (at: number) => number>> = {
   ArrowRight: (at) => at + 1,
   ArrowDown: (at) => at + 1,
   ArrowLeft: (at) => at - 1,
@@ -15,22 +15,16 @@ const targets: Partial<Record<string, (at: number) => number>> = {
  * the last. A modified key belongs to the browser or the page.
  */
 export function pickByKey(event: KeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const radios = [
     ...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'),
   ];
   const at = radios.indexOf(event.target as HTMLElement);
-  const target = targets[event.key];
-  if (
-    at < 0 ||
-    !target ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  )
-    return;
+  const to = moves[event.key]?.(at);
+  // Among the radios may be other buttons, whose keys pick nothing.
+  if (at < 0 || to === undefined) return;
   event.preventDefault();
-  const radio = radios.at(target(at) % radios.length)!;
+  const radio = radios.at(to % radios.length)!;
   radio.focus();
   radio.click();
 }

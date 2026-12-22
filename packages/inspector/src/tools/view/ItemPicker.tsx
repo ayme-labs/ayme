@@ -48,30 +48,33 @@ export function ItemPicker({
   onHover?: OnHover;
 }) {
   // Where Tab enters: the picked item, or the first that shows while none is.
-  const tabStop =
-    target ?? [runs, ...refused.map(({ shown }) => shown)].flat()[0];
-  const chips = (shown: readonly CollectionItem[]) =>
-    shown.length > 0 && (
-      <div
-        ref={showPicked}
-        className={cn(
-          "flex flex-wrap gap-1.5",
-          shown.length > unboxedItems &&
-            "max-h-37 overflow-auto rounded-md border border-input p-1.5"
-        )}
-      >
-        {shown.map((candidate) => (
-          <ItemChip
-            key={candidate.path}
-            item={candidate}
-            on={candidate.path === target?.path}
-            tabStop={candidate.path === tabStop?.path}
-            onPick={onPick}
-            onHover={onHover}
-          />
-        ))}
-      </div>
-    );
+  const first = [runs, ...refused.map(({ shown }) => shown)].flat()[0];
+  const tabStop = (target ?? first)?.path;
+  const chips = (shown: readonly CollectionItem[], open = true) => (
+    <div
+      // Drawn anew as its group opens, to scroll to the picked item then.
+      key={String(open)}
+      ref={showPicked}
+      className={cn(
+        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+        "flex flex-wrap gap-1.5 empty:hidden",
+        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+        shown.length > unboxedItems &&
+          "max-h-37 overflow-auto rounded-md border border-input p-1.5"
+      )}
+    >
+      {shown.map((candidate) => (
+        <ItemChip
+          key={candidate.path}
+          item={candidate}
+          on={candidate.path === target?.path}
+          tabStop={candidate.path === tabStop}
+          onPick={onPick}
+          onHover={onHover}
+        />
+      ))}
+    </div>
+  );
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-1.5 text-xs">
@@ -108,7 +111,9 @@ export function ItemPicker({
               >
                 <ChevronRightIcon
                   className={cn(
+                    // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
                     "mt-px size-3.5 flex-none text-muted-foreground",
+                    // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
                     open && "rotate-90"
                   )}
                   aria-hidden
@@ -118,7 +123,7 @@ export function ItemPicker({
                   <span className="text-muted-foreground">{reason}</span>
                 </span>
               </button>
-              {chips(shown)}
+              {chips(shown, open)}
             </div>
           ))}
         </div>
@@ -160,7 +165,9 @@ function ItemChip({
         "inline-flex h-6.5 max-w-full items-center gap-1.25 rounded-full border border-input bg-background px-2.25 text-xs hover:border-ring",
         focusRing,
         pressable,
+        // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
         !runs && "border-dashed text-muted-foreground",
+        // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
         on && "border-primary bg-primary/10 font-semibold text-primary"
       )}
       onClick={() => onPick(item)}
@@ -176,13 +183,11 @@ function ItemChip({
   );
 }
 
-/** Scrolls the box, as it opens, to a picked item below its edge. */
+/** Scrolls the box, as it opens, to have the picked item in its middle. */
 function showPicked(box: HTMLElement | null) {
-  const picked = box?.querySelector('[aria-checked="true"]');
+  const picked = box?.querySelector<HTMLElement>('[aria-checked="true"]');
   if (!box || !picked) return;
-  const below =
-    picked.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-  if (below > 0) box.scrollTop += below + 6;
+  box.scrollTop = picked.offsetTop - box.offsetTop - box.clientHeight / 2;
 }
 
 /**
