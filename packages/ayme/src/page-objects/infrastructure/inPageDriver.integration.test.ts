@@ -2,6 +2,7 @@ import type { Locator } from "@playwright/test";
 import { expect, it } from "vitest";
 
 import type { InPage } from "../../in-page";
+import { noteLocatorOrigin, type LocatorOrigin } from "../../runs/domain";
 import { inPageDriver } from "./inPageDriver";
 
 // When one read pins a collection, and what it reads an item through then.
@@ -11,25 +12,54 @@ function reading(pin: () => Promise<string[]>) {
   const probed: string[] = [];
   const pins: string[] = [];
   const counted: string[] = [];
-  const frame = { locator: (selector: string) => locator(selector) };
-  const locator = (selector: string) =>
-    ({
-      _selector: selector,
-      _frame: frame,
+  // A Locator as a wrapped Page hands it out: noted with the call that made it.
+  const made = (selector: string, origin: Omit<LocatorOrigin, "locator">) => {
+    const locator = {
+      selector,
+      page: () => page,
       count: async () => counted.push(selector),
-    }) as unknown as Locator;
+      locator: (part: string) =>
+        made(`${selector} >> ${part}`, {
+          from: locator,
+          method: "locator",
+          args: [part],
+        }),
+      nth: (index: number) =>
+        made(`${selector} >> nth=${index}`, {
+          from: locator,
+          method: "nth",
+          args: [index],
+        }),
+    };
+    noteLocatorOrigin(locator, { ...origin, locator });
+    return locator;
+  };
+  const page = {
+    locator: (selector: string) =>
+      made(selector, { from: page, method: "locator", args: [selector] }),
+  };
+  const selectorOf = (locator: Locator) =>
+    (locator as unknown as { selector: string }).selector;
   const inPage = {
     probe: async (root: Locator) => {
-      probed.push((root as unknown as { _selector: string })._selector);
+      probed.push(selectorOf(root));
       return { count: 1 };
     },
     pin: (target: Locator) => {
-      pins.push((target as unknown as { _selector: string })._selector);
+      pins.push(selectorOf(target));
       return pin();
     },
   } as unknown as InPage;
   const driver = inPageDriver(() => inPage).reading();
-  const read = (selector: string) => driver.probe(locator(selector), "row");
+  // Made by the same calls on every read, as a getter makes its Locator.
+  const read = (selector: string) => {
+    const [first, ...parts] = selector.split(" >> ");
+    const locator = parts.reduce((at, part) => {
+      const nth = /^nth=(\d+)$/.exec(part);
+      return nth ? at.nth(Number(nth[1])) : at.locator(part);
+    }, page.locator(first!));
+    return driver.probe(locator as unknown as Locator, "row");
+  };
   return { read, probed, pins, counted };
 }
 

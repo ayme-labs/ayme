@@ -8,6 +8,7 @@ import {
 } from "../domain/interactions";
 import { mayHold } from "../domain/playwrightCalls";
 import { memberPathOf, noteCollectionElement } from "../domain/memberReads";
+import { noteLocatorOrigin } from "../domain/locatorOrigins";
 import type { ActionCalls } from "../application/run";
 
 // The Page's input devices, which a Page Object may save as properties.
@@ -134,7 +135,18 @@ export function instrumentedPage(
       (
         Reflect.get(target, property, target) as (...args: unknown[]) => unknown
       ).apply(target, args);
-    const bindLocator = (locator: object) => wrapped("locator", locator);
+    // Noted with the call that made it, as `all()`'s items are with the
+    // `nth` that makes each.
+    const bindLocator = (
+      locator: object,
+      method: string | symbol,
+      args: readonly unknown[]
+    ) => {
+      const bound = wrapped("locator", locator);
+      if (typeof method === "string")
+        noteLocatorOrigin(bound, { from: proxy, method, args, locator });
+      return bound;
+    };
     // An element taken from a member's Locator collection is that member's
     // element at its index.
     const element = (locator: object, index: number) => {
@@ -148,7 +160,7 @@ export function instrumentedPage(
     ): unknown => {
       if (isPage(result)) return proxyPage;
       if (isLocator(result)) {
-        const bound = bindLocator(result as object);
+        const bound = bindLocator(result as object, property, args);
         const [index] = args;
         if (property === "first") return element(bound, 0);
         if (property === "nth" && typeof index === "number" && index >= 0)
@@ -158,7 +170,7 @@ export function instrumentedPage(
       if (result instanceof Promise && property === "all")
         return result.then((locators: unknown[]) =>
           locators.map((locator, index) =>
-            element(bindLocator(locator as object), index)
+            element(bindLocator(locator as object, "nth", [index]), index)
           )
         );
       return gatedResult(result);

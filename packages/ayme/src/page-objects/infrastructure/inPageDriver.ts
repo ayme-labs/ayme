@@ -1,6 +1,7 @@
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import type { Locator } from "@playwright/test";
 import type { InPage } from "../../in-page";
+import { locatorOriginOf, type LocatorOrigin } from "../../runs/domain";
 import type { PageDriver } from "../application/pageDriver";
 
 /** What every Playwright Locator, over Playwright Lite or Playwright, can do. */
@@ -38,25 +39,26 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
 }
 
 /**
- * `driver` for one read. Playwright resolves `items >> nth=3` by resolving
+ * `driver` for one read. Playwright resolves `items.nth(3)` by resolving
  * all of `items` again, so reading each of n items costs n² (#1021). Once
  * the read reaches a second item of the same `items`, it pins the elements
- * `items` holds, once, and reaches its `nth=k` item, and anything under it,
+ * `items` holds, once, and reaches its `nth(k)` item, and anything under it,
  * through its element's pinned ref instead.
  */
 function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   // The item each collection was first read at, until another one pins it.
   const firstRead = new Map<string, number>();
   const pinned = new Map<string, Promise<string[]>>();
+  const keyOf = callKeys();
   let engineChecked = false;
-  async function pin(frame: Frame, prefix: string): Promise<string[]> {
+  async function pin(collection: Locator): Promise<string[]> {
     // Through an outer collection's pin, so its items aren't resolved again.
-    const items = (await through(frame.locator(prefix))).locator;
+    const items = (await through(collection)).locator;
     const refs = await inPageOf().pin(items);
     if (refs[0] !== undefined && !engineChecked) {
       // Throws on a Page from another copy of Playwright than the one that
       // has the `ayme-ref` engine: no ref can be read through there.
-      await frame.locator(selectorForRef(refs[0])).count();
+      await pinnedBy(collection, refs[0]).count();
       engineChecked = true;
     }
     return refs;
@@ -64,28 +66,31 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   /** The Locator to read `target` through, and the collection it pinned. */
   async function through(
     target: Locator
-  ): Promise<{ locator: Locator; prefix?: string }> {
+  ): Promise<{ locator: Locator; pinned?: string }> {
     const items = itemsOf(target);
-    if (!items) return { locator: target };
-    const { frame, splits } = items;
     // Every collection, as a read may reach rows only through their cells.
     // A lone `first()`, or one item read again, is not worth pinning.
-    for (const { prefix, index } of splits) {
-      const first = firstRead.get(prefix);
-      if (first === undefined) firstRead.set(prefix, index);
-      else if (first !== index && !pinned.has(prefix))
+    for (const { collection, index } of items) {
+      const key = keyOf(collection);
+      const first = firstRead.get(key);
+      if (first === undefined) firstRead.set(key, index);
+      else if (first !== index && !pinned.has(key))
         pinned.set(
-          prefix,
-          pin(frame, prefix).catch(() => [])
+          key,
+          pin(collection).catch(() => [])
         );
     }
-    for (const { prefix, index, rest } of [...splits].reverse()) {
-      const ref = (await pinned.get(prefix))?.[index];
+    for (const { collection, index, rest } of [...items].reverse()) {
+      const key = keyOf(collection);
+      const ref = (await pinned.get(key))?.[index];
       // An item its collection's pin has no ref for reads through an outer pin.
       if (ref !== undefined)
         return {
-          locator: frame.locator(`${selectorForRef(ref)}${rest}`),
-          prefix,
+          locator: rest.reduce(
+            (made, { method, args }) => callOn(made, method, args),
+            pinnedBy(collection, ref)
+          ),
+          pinned: key,
         };
     }
     return { locator: target };
@@ -93,78 +98,105 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   return {
     ...driver,
     async probe(root, label) {
-      const { locator, prefix } = await through(root);
-      const state = await driver.probe(locator, label);
-      if (prefix === undefined || state.count !== 0) return state;
+      const read = await through(root);
+      const state = await driver.probe(read.locator, label);
+      if (read.pinned === undefined || state.count !== 0) return state;
       // A re-render may have replaced the pinned elements, an outer
       // collection's too: pin afresh. Not for `refs`, where an item without
       // the member is common.
-      for (const split of itemsOf(root)!.splits) pinned.delete(split.prefix);
+      for (const { collection } of itemsOf(root))
+        pinned.delete(keyOf(collection));
       return driver.probe((await through(root)).locator, label);
     },
     refs: async (locator) => driver.refs((await through(locator)).locator),
   };
 }
 
-type Frame = { locator(selector: string): Locator };
+/**
+ * The element `ref` pins, on `collection`'s page. Through Playwright's own
+ * Locator, as the read is no call of a Page Object Action for the Page's
+ * wrapper to ask the Host about.
+ */
+const pinnedBy = (collection: Locator, ref: string) =>
+  ((locatorOriginOf(collection)?.locator ?? collection) as Locator)
+    .page()
+    .locator(selectorForRef(ref));
+
+/** A call that made a Locator, made again on `locator`. */
+const callOn = (locator: Locator, method: string, args: readonly unknown[]) =>
+  (locator as unknown as Record<string, (...args: unknown[]) => Locator>)[
+    method
+  ]!(...args);
 
 /**
- * Package-internal: where `target`'s selector reads an item of a collection: each top-level
- * `nth=k` part, the selector before it, and the parts after it. Playwright's
- * Locator keeps its selector and frame in fields of its own; a Locator
- * without them, or one into a frame, whose elements no `ayme-ref` of this
- * document names, has none.
+ * Package-internal: where the calls that made `target` take an item of a
+ * collection, outermost first: the collection each `nth(k)`, `first()` or
+ * item of `all()` was taken from, its place there, and the calls made on the
+ * item since. Empty for a Locator whose calls no wrapped Page noted, such as
+ * one into a frame, whose elements no `ayme-ref` of this document names.
  */
 export function itemsOf(target: Locator) {
-  const { _selector: selector, _frame: frame } = target as unknown as {
-    _selector?: unknown;
-    _frame?: Partial<Frame>;
-  };
-  if (
-    typeof selector !== "string" ||
-    typeof frame?.locator !== "function" ||
-    selector.includes("internal:control=enter-frame")
-  )
-    return undefined;
-  const parts = topLevelParts(selector);
-  const splits = parts.flatMap((part, index) => {
-    const nth = /^nth=(\d+)$/.exec(part);
-    return nth && index > 0
-      ? [
-          {
-            prefix: parts.slice(0, index).join(" >> "),
-            index: Number(nth[1]),
-            rest: parts
-              .slice(index + 1)
-              .map((after) => ` >> ${after}`)
-              .join(""),
-          },
-        ]
-      : [];
-  });
-  return splits.length ? { frame: frame as Frame, splits } : undefined;
+  const items: {
+    collection: Locator;
+    index: number;
+    rest: LocatorOrigin[];
+  }[] = [];
+  const since: LocatorOrigin[] = [];
+  for (
+    let origin = locatorOriginOf(target);
+    origin;
+    origin = locatorOriginOf(origin.from)
+  ) {
+    const index = itemIndex(origin);
+    if (index !== undefined)
+      items.unshift({
+        collection: origin.from as Locator,
+        index,
+        rest: [...since],
+      });
+    since.unshift(origin);
+  }
+  return items;
+}
+
+/** The place `origin`'s call takes; none for `last()` or `nth(-1)`, which count from the end: no ref list says which element that is. */
+function itemIndex({ method, args: [index] }: LocatorOrigin) {
+  if (method === "first") return 0;
+  return method === "nth" && Number.isInteger(index) && (index as number) >= 0
+    ? (index as number)
+    : undefined;
 }
 
 /**
- * `selector`'s parts between top-level ` >> `, outside quotes. A quote this
- * misreads only hides a split, which leaves the Locator as it is.
+ * A key for each Locator of one read, by the calls that made it: a getter
+ * builds its collection afresh on every read, and all of them are one
+ * collection to pin. A Locator no noted call made, and an argument that is
+ * neither plain data nor a Locator, is only itself.
  */
-function topLevelParts(selector: string): string[] {
-  const parts: string[] = [];
-  let quote: string | undefined;
-  let start = 0;
-  for (let index = 0; index < selector.length; index += 1) {
-    const char = selector[index];
-    if (quote) {
-      if (char === "\\") index += 1;
-      else if (char === quote) quote = undefined;
-    } else if (char === '"' || char === "'" || char === "`") quote = char;
-    else if (selector.startsWith(" >> ", index)) {
-      parts.push(selector.slice(start, index));
-      start = index + 4;
-      index += 3;
+function callKeys(): (value: object) => string {
+  const keys = new WeakMap<object, string>();
+  let unknowns = 0;
+  const keyOf = (value: object): string => {
+    let key = keys.get(value);
+    if (key === undefined) {
+      const origin = locatorOriginOf(value);
+      key = origin
+        ? `${keyOf(origin.from)}.${origin.method}(${origin.args.map(argumentKey).join(",")})`
+        : `#${++unknowns}`;
+      keys.set(value, key);
     }
-  }
-  parts.push(selector.slice(start));
-  return parts;
+    return key;
+  };
+  const argumentKey = (value: unknown): string => {
+    if (typeof value === "function") return keyOf(value);
+    if (typeof value !== "object" || value === null)
+      return JSON.stringify(value) ?? "undefined";
+    if (value instanceof RegExp) return String(value);
+    if (Array.isArray(value)) return `[${value.map(argumentKey).join(",")}]`;
+    if (Object.getPrototypeOf(value) !== Object.prototype) return keyOf(value);
+    return `{${Object.entries(value)
+      .map(([name, each]) => `${JSON.stringify(name)}:${argumentKey(each)}`)
+      .join(",")}}`;
+  };
+  return keyOf;
 }
