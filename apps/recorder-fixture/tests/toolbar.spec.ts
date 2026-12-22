@@ -148,6 +148,11 @@ test.describe("the in-page toolbar", () => {
     // It is no command and no change: the recorder heard nothing of it.
     expect(updates).toHaveLength(1);
 
+    const opening = page.context().waitForEvent("page");
+    await person.click(shop.helpLink);
+    const newTab = await RecorderToolbar.on(await opening, selectors);
+    await expect.poll(() => newTab.isDark()).toBe(true);
+
     await person.click(shop.checkoutLink);
     await page.waitForURL(/checkout\.html$/);
     await expect.poll(() => toolbar.isDark()).toBe(true);
