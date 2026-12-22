@@ -1323,7 +1323,7 @@ function toolParameter(
     checker,
     className,
     methodName,
-    parameter: parameter.name.getText(),
+    parameter: oneLine(parameter.name),
     declaration: parameter,
     enclosing: new Set(),
   };
@@ -1525,7 +1525,12 @@ function arrayPatternFields(
 
 /** A destructured parameter as the source declares it, e.g. `[x, y]: Point`. */
 function patternLabel(parameter: TypeScript.ParameterDeclaration) {
-  return `${parameter.name.getText()}${parameter.type ? `: ${parameter.type.getText()}` : ""}`;
+  return `${oneLine(parameter.name)}${parameter.type ? `: ${oneLine(parameter.type)}` : ""}`;
+}
+
+/** A node's source on one line, since a Session shows a failed rebuild on one. */
+function oneLine(node: TypeScript.Node) {
+  return node.getText().replace(/\s+/g, " ");
 }
 
 /** The value of a literal default (`"a"`, `3`, `-1`, `true`), if it is one. */

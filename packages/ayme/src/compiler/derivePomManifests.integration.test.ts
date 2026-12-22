@@ -1880,6 +1880,24 @@ describe("derivePomManifests", () => {
         }
       );
 
+      it.each([
+        [
+          "wrappedIndexSignaturePom",
+          "Page Object Action WrappedIndexSignaturePom.createProject destructures { projectTitle, ...customFields }: { projectTitle: string; [customField: string]: string; }, whose type has an index signature; a destructured parameter's type must list its properties.",
+        ],
+        [
+          "wrappedArrayPropertyPatternPom",
+          "Unsupported Page Object Tool input type for WrappedArrayPropertyPatternPom.countProjects({ length: numberOfProjects, at: projectAtThatPosition, }): string[].",
+        ],
+      ])(
+        "shows the parameter of %s, written over several lines, on one line",
+        (fixture, message) => {
+          expect(() => manifestsOf(`unsupportedPatterns/${fixture}`)).toThrow(
+            message
+          );
+        }
+      );
+
       it("builds a model whose unmarked method destructures an index signature, and reports why it can be no action", () => {
         const file = path.resolve(
           "src/compiler/fixtures/unsupportedPatterns/unmarkedIndexSignaturePatternPom.ts"
