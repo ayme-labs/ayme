@@ -12,7 +12,10 @@ export function isRendered(element: Element): boolean {
           isRendered(child as Element)) ||
         (child.nodeType === Node.TEXT_NODE && sizeOfText(child))
     );
-  return style.visibility === "visible" && element.checkVisibility();
+  // jsdom, which the Inspector's tests run in, has no `checkVisibility`.
+  return (
+    style.visibility === "visible" && (element.checkVisibility?.() ?? true)
+  );
 }
 
 /** What `locator.isVisible()` answers for `element`: rendered, with a size. */
