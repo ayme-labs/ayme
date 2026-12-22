@@ -4,6 +4,7 @@ import type {
   InspectorLook,
   InspectorPageObject,
   InspectorRootedInstance,
+  InspectorState,
   InspectorTarget,
   PomDefinition,
   ProjectedStructuralNodeForest,
@@ -57,7 +58,7 @@ const EXTERNAL_POLL_MS = 1500;
  * page through the Inspector contract, and that one look feeds the member
  * mapping (the structure is built from it) and, through `onLook`, the
  * highlights. Page changes, input, focus and registry changes schedule
- * refreshes.
+ * refreshes, which wait for a Page Object Tool's Run under way to end.
  */
 export function usePageLook({
   onLook,
@@ -113,6 +114,11 @@ export function usePageLook({
 
   const [scheduler] = useState(() => createRefreshScheduler(() => look()));
   const refreshPageState = useCallback(() => scheduler.request(), [scheduler]);
+
+  // A look shares the page's main thread with the Run's own reads of the page,
+  // so one that lands inside a Run makes its Caller wait.
+  const running = pageObjectRunUnderWay(state);
+  useEffect(() => scheduler.hold(running), [running, scheduler]);
 
   // The registry changes, and with it the look: a Page Object registered,
   // unregistered or with new definitions. Also at mount, for the first look.
@@ -200,6 +206,18 @@ async function lookAtPage(client: InspectorClient): Promise<Look> {
       ])
     ),
   };
+}
+
+/**
+ * Whether a Page Object Tool runs on the page now. A WebMCP Tool's Run does
+ * not count: ayme reads no page for it, and it may never end.
+ */
+function pageObjectRunUnderWay({ runs, pageObjects }: InspectorState) {
+  return runs.some(
+    ({ status, tool }) =>
+      status === "running" &&
+      pageObjects.some(({ tools }) => tools.some(({ name }) => name === tool))
+  );
 }
 
 const INSPECTOR_HOST = "[data-ayme-inspector-host]";

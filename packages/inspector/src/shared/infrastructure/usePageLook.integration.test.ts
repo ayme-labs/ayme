@@ -2,13 +2,17 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { InspectorContract } from "@ayme-dev/ayme/inspector";
+import type {
+  InspectorContract,
+  InspectorObserver,
+  InspectorRun,
+  InspectorState,
+} from "@ayme-dev/ayme/inspector";
 
 import { createInspectorClient, emptyInspectorState } from "./inspectorClient";
 import { isInspectorOwnMutation, usePageLook } from "./usePageLook";
 
-// Integration tests: which page changes are the Inspector's own, and so start no
-// new look at the page.
+// Integration tests: what starts a new look at the page, and what holds one back.
 
 const attributeChange = (attributeName: string) =>
   ({
@@ -33,7 +37,7 @@ it("counts the page's own changes as the page's", () => {
   expect(isInspectorOwnMutation(attributeChange(""))).toBe(false);
 });
 
-describe("an Inspector in a window of its own", () => {
+describe("the Inspector's looks at the page", () => {
   const emptyLook = {
     projected: { roots: [] },
     refs: [],
@@ -47,9 +51,19 @@ describe("an Inspector in a window of its own", () => {
   /** Mounts the hook over a transport that counts the looks. */
   function mount(external: boolean) {
     let looks = 0;
+    let state: InspectorState = {
+      ...emptyInspectorState,
+      pageObjects: [
+        { id: "po1", tools: [{ name: "ListPage.addItem" }] },
+      ] as unknown as InspectorState["pageObjects"],
+    };
+    let observer: InspectorObserver | undefined;
     const transport = {
-      getState: async () => emptyInspectorState,
-      subscribe: () => () => {},
+      getState: async () => state,
+      subscribe: (subscribed: InspectorObserver) => {
+        observer = subscribed;
+        return () => {};
+      },
       look: async () => (looks++, emptyLook),
     } as unknown as InspectorContract;
     const client = createInspectorClient(transport, { external });
@@ -65,12 +79,60 @@ describe("an Inspector in a window of its own", () => {
     act(() => root.render(createElement(Probe)));
     return {
       looks: () => looks,
+      /** The Run log tells of a Run of `tool`, as far as it has come. */
+      tellRun: (tool: string, run: Partial<InspectorRun>) => {
+        state = {
+          ...state,
+          revision: state.revision + 1,
+          runs: [{ id: "1", tool, interactions: [], ...run } as InspectorRun],
+        };
+        act(() => observer?.onEvent({ type: "state", state }));
+      },
       unmount: () => act(() => root.unmount()),
     };
   }
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it.each([
+    { where: "in a window of its own", external: true },
+    { where: "in the page", external: false },
+  ])(
+    "starts no look during a Page Object Tool's Run and one when it ends, $where",
+    async ({ external }) => {
+      const probe = mount(external);
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      const before = probe.looks();
+
+      probe.tellRun("ListPage.addItem", { status: "running" });
+      document.body.append(document.createElement("button"));
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      probe.tellRun("ListPage.addItem", {
+        status: "running",
+        interactions: [{ operation: "click" }],
+      });
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(probe.looks()).toBe(before);
+
+      probe.tellRun("ListPage.addItem", { status: "succeeded" });
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(probe.looks()).toBe(before + 1);
+      probe.unmount();
+    }
+  );
+
+  it("keeps looking during a WebMCP Tool's Run, which may never end", async () => {
+    const probe = mount(true);
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    const before = probe.looks();
+
+    probe.tellRun("place-order", { status: "running" });
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+
+    expect(probe.looks()).toBeGreaterThan(before + 1);
+    probe.unmount();
+  });
 
   it("looks at the page on a timer, which its own document's changes do not start", async () => {
     const probe = mount(true);
