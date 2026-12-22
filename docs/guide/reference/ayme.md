@@ -152,6 +152,8 @@ ayme asks it for each instance on the page, and the tool stays listed either way
   RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
   ```
 
+`available` guards the tool call only. An action that calls another action as a method runs it without asking that action's `available`, as a Playwright test that calls the method does.
+
 Without `available`, an action can run while its Page Object can: its root is on the page and a click would reach it.
 
 ### Action descriptions
