@@ -50,6 +50,8 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 
 It answers with whether the page settled, what the action returned, the URL when the action changed it, and how the Page Objects on the page changed. The [Inspector](inspector.md) shows the same, and every call your agent makes.
 
+**Passwords show in clear text.** ayme prints a password field as Playwright's `ariaSnapshot()` does, with the password typed in it. `ayme page-objects` shows it when a child you declare is the field or contains it, and so do the changes of a call. The Inspector also shows a password an action filled, in the Run's fills.
+
 ## Sessions
 
 - **Names.** Each Session has a name: `default`, unless the agent passes `-s=<name>`. Two agents in one project folder each use a name of their own. `ayme list` lists the Sessions of the folder.
