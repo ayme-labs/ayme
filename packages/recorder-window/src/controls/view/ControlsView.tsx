@@ -63,7 +63,8 @@ export function ControlsView({
  * What the controls do not show already. A wrap-up or a save lasts a moment,
  * so it stays on the controls' line, or below it over the recording where
  * the window is narrow: neither moves the recording. How the recorder ended
- * stays, with a path or a reason to read in full, so it takes its own lines.
+ * stays, with a path or a reason to read in full, so it takes its own lines,
+ * and scrolls past a few so that the recording keeps its room.
  */
 function Status({
   text,
@@ -78,7 +79,7 @@ function Status({
       className={cn(
         "text-xs text-muted-foreground",
         ended
-          ? "order-last mt-1 mb-0.5 flex basis-full items-start gap-1.5 wrap-anywhere"
+          ? "order-last mt-1 mb-0.5 flex max-h-32 basis-full items-start gap-1.5 overflow-y-auto wrap-anywhere"
           : "min-w-0 flex-1 truncate",
         text &&
           !ended &&

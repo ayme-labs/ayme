@@ -1748,6 +1748,19 @@ it("fits a narrow window, with why the recorder failed to be read in full", asyn
         cut: scrollWidth > clientWidth,
       }))
     ).toEqual({ cut: false });
+
+    // One that runs on and on scrolls, and leaves the recording its room.
+    tell({
+      phase: "ended",
+      outcome: { kind: "failed", reason: "no space left. ".repeat(80) },
+    });
+    await expect
+      .poll(() =>
+        status.evaluate((shown) => shown.scrollHeight > shown.clientHeight)
+      )
+      .toBe(true);
+    const bar = (await recorderWindow.controls.root.boundingBox())!;
+    expect(bar.height).toBeLessThan(height / 3);
   } finally {
     await browserPage.viewport(width, height);
   }

@@ -448,7 +448,7 @@ function FoldedRow({
           if (expanded && leave) void onCommand(leave);
           setExpanded(!expanded);
         }}
-        className="flex items-center gap-1 rounded-sm border bg-background py-px pr-1.5 pl-1 text-xs font-medium outline-none hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-1 rounded-sm border bg-background py-px pr-1.5 pl-1 text-xs font-medium focus-visible:outline-hidden hover:border-ring focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronRight
           aria-hidden
