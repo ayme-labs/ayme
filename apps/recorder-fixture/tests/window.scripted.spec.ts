@@ -171,7 +171,7 @@ test.describe("the recorder window", () => {
     expect(await last!.whatChanged()).toEqual([
       { element: "list “Cart”", effect: "was removed" },
     ]);
-    await expect(window.controls.status).toHaveText(/^Saved /);
+    await expect(window.controls.status).toContainText("Recording saved");
     expect(await window.controls.offered()).toEqual([]);
   });
 
@@ -293,6 +293,6 @@ test.describe("the recorder window", () => {
     await expect(entry!.title).toHaveText("Click");
     await window.controls.finishButton.click();
     await expect(finished()).resolves.toMatchObject({ kind: "saved" });
-    await expect(window.controls.status).toHaveText(/^Saved /);
+    await expect(window.controls.status).toContainText("Recording saved");
   });
 });

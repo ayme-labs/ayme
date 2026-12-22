@@ -8,7 +8,7 @@ import { Separator } from "@ayme-dev/design-system/components/separator";
 import { ThemeSwitch } from "@ayme-dev/design-system/components/theme-switch";
 import { Tip } from "@ayme-dev/design-system/components/tip";
 import { cn } from "@ayme-dev/design-system/lib/utils";
-import { CircleCheck, CircleX, Eye, ListX } from "lucide-react";
+import { Check, Eye, ListX, Minus, X } from "lucide-react";
 
 import { controlsOf, type Controls } from "../domain/controls";
 import type { ThemePreference } from "../domain/theme";
@@ -33,7 +33,7 @@ export function ControlsView({
     onChange: (preference: ThemePreference) => void;
   };
 }) {
-  const controls = controlsOf(state);
+  const { ending, ...controls } = controlsOf(state);
   return (
     <header
       role="toolbar"
@@ -48,12 +48,19 @@ export function ControlsView({
           className="mx-0.5 data-[orientation=vertical]:h-5"
         />
       )}
-      <AssertButton control={controls.assert} onCommand={onCommand} />
-      <Status text={controls.status} ended={controls.ended} />
+      {/* Nothing can be pressed again once the recorder has ended. */}
+      {!ending && (
+        <AssertButton control={controls.assert} onCommand={onCommand} />
+      )}
+      <Status text={controls.status} ending={ending} />
       <span className="ml-auto flex items-center gap-1.5">
-        <ClearButton control={controls.clear} onCommand={onCommand} />
+        {!ending && (
+          <ClearButton control={controls.clear} onCommand={onCommand} />
+        )}
         <ThemeSwitch theme={theme.preference} onChange={theme.onChange} />
-        <FinishButton control={controls.finish} onCommand={onCommand} />
+        {!ending && (
+          <FinishButton control={controls.finish} onCommand={onCommand} />
+        )}
       </span>
     </header>
   );
@@ -63,44 +70,57 @@ export function ControlsView({
  * What the controls do not show already. A wrap-up or a save lasts a moment,
  * so it stays on the controls' line, or below it over the recording where
  * the window is narrow: neither moves the recording. How the recorder ended
- * stays, with a path or a reason to read in full, so it takes its own lines,
- * and scrolls past a few so that the recording keeps its room.
+ * stays, so it takes a strip of its own under the controls, and scrolls past
+ * a few lines so that the recording keeps its room. Both are one element, as
+ * a screen reader announces only what changes in one it knows already.
  */
 function Status({
   text,
-  ended,
+  ending,
 }: {
   text: Controls["status"];
-  ended: Controls["ended"];
+  ending: Controls["ending"];
 }) {
   return (
-    <p
+    <div
       role="status"
       className={cn(
-        "text-xs text-muted-foreground",
-        ended
-          ? "order-last mt-1 mb-0.5 flex max-h-32 basis-full items-start gap-1.5 overflow-y-auto wrap-anywhere"
-          : "min-w-0 flex-1 truncate",
+        "text-xs",
+        ending
+          ? "order-last mt-2 -mr-2 -mb-2 -ml-3.5 flex max-h-36 grow basis-full items-start gap-2 overflow-y-auto border-t px-3.5 py-2.5"
+          : "min-w-0 flex-1 truncate text-muted-foreground",
         text &&
-          !ended &&
           "max-sm:absolute max-sm:inset-x-0 max-sm:top-full max-sm:border-b max-sm:bg-background max-sm:px-3.5 max-sm:py-1.5",
-        ended === "failed" && "text-foreground"
+        ending && ENDINGS[ending.kind].strip
       )}
     >
-      {ended === "saved" && (
-        <CircleCheck
-          aria-hidden
-          className="mt-px size-3.5 shrink-0 text-success"
-        />
-      )}
-      {ended === "failed" && (
-        <CircleX
-          aria-hidden
-          className="mt-px size-3.5 shrink-0 text-destructive"
-        />
-      )}
-      {text}
-    </p>
+      {ending ? <EndingText ending={ending} /> : text}
+    </div>
+  );
+}
+
+/** Tinted and marked as the Inspector's last result of a tool is. */
+const ENDINGS = {
+  saved: { Icon: Check, icon: "text-success", strip: "bg-success/10" },
+  empty: { Icon: Minus, icon: "text-muted-foreground", strip: "" },
+  failed: { Icon: X, icon: "text-destructive", strip: "bg-destructive/10" },
+} as const;
+
+function EndingText({ ending }: { ending: NonNullable<Controls["ending"]> }) {
+  const { Icon, icon } = ENDINGS[ending.kind];
+  return (
+    <>
+      <Icon aria-hidden className={cn("mt-px size-3.5 shrink-0", icon)} />
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <p className="font-medium">{ending.title}</p>
+        {ending.note && <p>{ending.note}</p>}
+        {ending.detail && (
+          <p className="mt-1 font-mono text-2xs text-muted-foreground">
+            {ending.detail}
+          </p>
+        )}
+      </div>
+    </>
   );
 }
 

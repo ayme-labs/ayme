@@ -1538,11 +1538,11 @@ it("says where an ended recorder saved its package, and offers nothing more", as
 
   await expect
     .poll(() => recorderWindow.controls.status.textContent())
-    .toBe("Saved /project/ayme/recordings/rec_1/package.yaml");
-  expect(await recorderWindow.controls.offered()).toEqual([]);
-  expect(await recorderWindow.controls.assertVisibility.isEnabled()).toBe(
-    false
-  );
+    .toBe("Recording saved/project/ayme/recordings/rec_1/package.yaml");
+  // What can never be pressed again is gone; the theme still switches.
+  const { controls } = recorderWindow;
+  expect(await controls.root.getByRole("button").count()).toBe(1);
+  expect(await controls.themeSwitch.isEnabled()).toBe(true);
 });
 
 it("goes on after a command the recorder could not be asked", async () => {
@@ -1741,7 +1741,7 @@ it("fits a narrow window, with why the recorder failed to be read in full", asyn
     const reason = `write '/project/${"recordings".repeat(12)}/trace.zip'`;
     tell({ phase: "ended", outcome: { kind: "failed", reason } });
     const status = recorderWindow.controls.status;
-    await expect.poll(() => status.textContent()).toBe(`Failed: ${reason}`);
+    await expect.poll(() => status.textContent()).toContain(reason);
     expect(overflow()).toBe(0);
     expect(
       await status.evaluate(({ scrollWidth, clientWidth }) => ({

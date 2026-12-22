@@ -2,10 +2,9 @@ import type {
   RecorderCommand,
   RecorderCommandType,
   RecorderState,
-  RecordingOutcome,
 } from "@ayme-dev/recorder/contract";
 
-import { statusText } from "./status";
+import { endingOf, statusText, type Ending } from "./status";
 
 /** One control: what pressing it asks, what it is called, and whether it
  * can be pressed now. Which can comes from the engine (`commands`): the
@@ -22,7 +21,7 @@ export type Controls = {
    * already (`statusText`). */
   readonly status: string | null;
   /** How the recorder ended; null until it has. */
-  readonly ended: RecordingOutcome["kind"] | null;
+  readonly ending: Ending | null;
   /** The recorder wraps up or saves: nothing can be pressed meanwhile. */
   readonly busy: boolean;
   /** The one control that records, stops or continues, by the phase; none
@@ -44,7 +43,7 @@ export function controlsOf(state: RecorderState | null): Controls {
   if (!state)
     return {
       status: statusText(null),
-      ended: null,
+      ending: null,
       busy: false,
       primary: null,
       assert: null,
@@ -64,7 +63,7 @@ export function controlsOf(state: RecorderState | null): Controls {
   const leave = applies("leaveAssertVisibility");
   return {
     status: statusText(state),
-    ended: state.phase === "ended" ? state.outcome.kind : null,
+    ending: endingOf(state),
     busy: state.phase === "wrappingUp" || state.phase === "saving",
     primary:
       state.phase === "notRecording"
