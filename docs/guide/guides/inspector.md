@@ -68,6 +68,6 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
 ## Running tools
 
-Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first.
+Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first. The card keeps to that instance when others come and go around it, and so does the card on a Page Object's own detail. Once it leaves the page, the card says so, and **Run** stays off until you pick another.
 
 A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round. Until its turn comes, its run card says **Waiting for its turn…**, and **Run** stays off until the Run ends. Your agent gets the same answers with the Inspector open or closed.

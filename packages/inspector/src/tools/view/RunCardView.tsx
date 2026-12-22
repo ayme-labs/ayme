@@ -54,6 +54,7 @@ export function RunCardView({
   open,
   picking,
   target,
+  goneItem,
   look,
   last,
   lastSuccess,
@@ -89,6 +90,8 @@ export function RunCardView({
   picking: boolean;
   /** The item it runs on. */
   target: CollectionItem | undefined;
+  /** The item it ran on, once that one left the page while others are there. */
+  goneItem: CollectionItem | undefined;
   /** What pressing Run does, whether Run is off, and whether the form shows. */
   look: RunCardLook;
   /** Its last run, and its last successful one. */
@@ -98,7 +101,7 @@ export function RunCardView({
   waiting: boolean;
   submit: (event: FormEvent) => void;
   toggleOpen: () => void;
-  pickItem: (path: string) => void;
+  pickItem: (item: CollectionItem) => void;
   showJson: (shown: boolean) => void;
   /** The form: the typed form or the JSON editor. */
   form: ReactNode;
@@ -221,7 +224,7 @@ export function RunCardView({
                           on &&
                             "border-primary bg-primary/10 font-semibold text-primary"
                         )}
-                        onClick={() => pickItem(candidate.path)}
+                        onClick={() => pickItem(candidate)}
                         onMouseEnter={() => onHover?.({ path: candidate.path })}
                         onMouseLeave={() => onHover?.(undefined)}
                       >
@@ -243,6 +246,7 @@ export function RunCardView({
                   No items are on the page.
                 </p>
               )}
+              <GoneItem item={goneItem} />
             </div>
           )}
 
@@ -396,6 +400,20 @@ const statusStyle = {
   succeeded: "bg-success/10 text-success",
   failed: "bg-destructive/10 text-destructive",
 } as const;
+
+/** That the item the card ran on left the page, under those still there. */
+function GoneItem({ item }: { item: CollectionItem | undefined }) {
+  if (!item) return null;
+  return (
+    <p
+      role="status"
+      aria-label="Picked instance"
+      className="m-0 text-xs wrap-anywhere text-destructive"
+    >
+      {item.label || item.name} is no longer on the page. Pick another instance.
+    </p>
+  );
+}
 
 /** The last run's result, once there is one. */
 function LastResult({

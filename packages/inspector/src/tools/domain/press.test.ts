@@ -94,6 +94,7 @@ const shown = {
   args,
   collection: false,
   target: undefined,
+  itemGone: false,
 };
 
 it.each([
@@ -115,6 +116,12 @@ it.each([
     { collection: true },
     true,
     "No item on the page to run on",
+  ],
+  [
+    "a rooted action whose item left the page",
+    { collection: true, itemGone: true },
+    true,
+    "Pick an instance, then run",
   ],
   [
     "opening the form",

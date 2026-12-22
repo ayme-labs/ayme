@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
@@ -87,22 +88,34 @@ const eggs = anItem("ListPage.items[1]", {
 function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   const onRun = vi.fn();
   const onShowRun = vi.fn();
-  unmounts.push(
-    renderPart(
+  let change!: (changed: Partial<RunCardProps>) => void;
+  function ChangingCard() {
+    const [shown, setShown] = useState(props);
+    useEffect(() => {
+      change = (changed) => setShown((current) => ({ ...current, ...changed }));
+    }, []);
+    return (
       <RunCard
         schemaText={schemaText}
         runs={[]}
         onRun={onRun}
         onShowRun={onShowRun}
         argumentViolations={argumentViolationsOf(props.tool)}
-        {...props}
+        {...shown}
       />
-    )
-  );
+    );
+  }
+  unmounts.push(renderPart(<ChangingCard />));
   const card = new RunCardPart(
     page.getByRole("form", { name: props.tool.action, exact: true })
   );
-  return { card, onRun, onShowRun };
+  return {
+    card,
+    onRun,
+    onShowRun,
+    /** Shows the card again with some props changed, as when the page changed. */
+    change: (changed: Partial<RunCardProps>) => change(changed),
+  };
 }
 
 /** How a field's outline is drawn: on focus it stands in for the field's border. */
@@ -875,6 +888,221 @@ describe("a rooted action", () => {
     expect(onRun).toHaveBeenCalledExactlyOnceWith(
       { id: "po3", args: { text: "Oat milk" } },
       milk
+    );
+  });
+});
+
+describe("a rooted action, once the items on the page change", () => {
+  const jam = anItem("ListPage.items[2]", {
+    id: "po9",
+    ref: "e9",
+    label: "Jam",
+  });
+  // The same items one place up, as when Milk went.
+  const eggsFirst = { ...eggs, path: "ListPage.items[0]", name: "[0]" };
+  const jamSecond = { ...jam, path: "ListPage.items[1]", name: "[1]" };
+
+  it("still runs on the item picked when it moved", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+    });
+    await card.fill({ text: "Oat milk" });
+    await card.pickItem("Eggs");
+
+    change({ items: [eggsFirst, jamSecond] });
+
+    await expect.poll(() => card.items.count()).toBe(2);
+    expect(await card.pickedItem.textContent()).toBe("[0]Eggs");
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      eggsFirst
+    );
+  });
+
+  it("still runs on the first item, marked before any pick, when another comes in before it", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      items: [eggsFirst],
+    });
+    await card.fill({ text: "Oat milk" });
+
+    change({ items: [milk, eggs] });
+
+    await expect.poll(() => card.items.count()).toBe(2);
+    expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      eggs
+    );
+  });
+
+  it("says the item picked is gone, and runs only once another is picked", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+    });
+    await card.fill({ text: "Oat milk" });
+    await card.pickItem("Eggs");
+    expect(await card.goneItem.count()).toBe(0);
+
+    change({ items: [milk, jamSecond] });
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe("Eggs is no longer on the page. Pick another instance.");
+    expect(await card.pickedItem.count()).toBe(0);
+    expect(await card.runButton.isDisabled()).toBe(true);
+    expect(await card.runButton.getAttribute("title")).toBe(
+      "Pick an instance, then run"
+    );
+
+    await card.pickItem("Jam");
+    await card.runButton.click();
+    expect(await card.goneItem.count()).toBe(0);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po9", args: { text: "Oat milk" } },
+      jamSecond
+    );
+  });
+
+  it("names an item picked that shows no text by its place once it is gone", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [{ ...milk, label: "" }, eggs],
+    });
+    await card.openArguments();
+
+    change({ items: [eggsFirst] });
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe("[0] is no longer on the page. Pick another instance.");
+  });
+
+  it("shows the last run on the item picked, not the one on the item that was in its place", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      runs: [
+        aRun({
+          toolName: rename.name,
+          item: milk,
+          status: "failed",
+          error: "No.",
+        }),
+        aRun({ toolName: rename.name, item: eggs }),
+      ],
+    });
+    await card.openArguments();
+    await card.pickItem("Eggs");
+
+    change({ items: [eggsFirst] });
+
+    await expect.poll(() => card.items.count()).toBe(1);
+    expect(await card.lastResult.textContent()).toContain("Succeeded");
+  });
+
+  it("shows an earlier page's last run by the item's place, since a page load gives new ids", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      runs: [
+        aRun({
+          toolName: rename.name,
+          item: { ...eggs, id: milk.id },
+          status: "failed",
+          error: "No.",
+          earlierDocument: true,
+        }),
+        aRun({
+          toolName: rename.name,
+          item: { ...milk, id: "po1" },
+          earlierDocument: true,
+        }),
+      ],
+    });
+
+    await expect
+      .poll(() => card.lastResult.textContent())
+      .toContain("Succeeded");
+  });
+
+  it("still runs on the item its view was opened on, showing the picker once another is in its place", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      item: eggs,
+      items: [milk, eggs, jam],
+    });
+    await card.fill({ text: "Oat milk" });
+    expect(await card.items.count()).toBe(0);
+
+    change({ item: jamSecond, items: [eggsFirst, jamSecond] });
+
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Eggs");
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      eggsFirst
+    );
+  });
+
+  it("says the item its view was opened on is gone, and does not run on the one in its place", async () => {
+    const { card, onRun, change } = renderCard({
+      tool: { ...rename, argumentsSchema: { type: "object", properties: {} } },
+      item: eggs,
+      items: [milk, eggs, jam],
+    });
+    await expect.poll(() => card.runButton.count()).toBe(1);
+
+    change({ item: jamSecond, items: [milk, jamSecond] });
+    await expect
+      .poll(() => card.runButton.getAttribute("title"))
+      .toBe("Fill in the arguments, then run");
+    await card.runButton.click();
+
+    await expect
+      .poll(() => card.goneItem.textContent())
+      .toBe("Eggs is no longer on the page. Pick another instance.");
+    expect(await card.runButton.isDisabled()).toBe(true);
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("runs on a view's item that was not on the page when the view opened", async () => {
+    const { card, onRun, change } = renderCard({ tool: rename, items: [] });
+
+    change({ item: milk, items: [milk, eggs] });
+    await card.run({ text: "Oat milk" });
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po3", args: { text: "Oat milk" } },
+      milk
+    );
+  });
+
+  it("runs on the Page Object a view shows under one name when it left the page and came back", async () => {
+    const dialog = anItem("ListPage.dialog", {
+      id: "po3",
+      ref: "e3",
+      label: "",
+    });
+    const again = { ...dialog, id: "po6", ref: "e6" };
+    const { card, onRun, change } = renderCard({
+      tool: rename,
+      item: dialog,
+      items: [dialog],
+    });
+    await card.fill({ text: "Oat milk" });
+
+    change({ item: again, items: [again] });
+    await card.runButton.click();
+
+    expect(await card.items.count()).toBe(0);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      again
     );
   });
 });

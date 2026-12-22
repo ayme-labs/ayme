@@ -98,6 +98,8 @@ export function runCardLook(card: {
   args: ToolArguments;
   collection: boolean;
   target: CollectionItem | undefined;
+  /** Whether it has no item because the one it ran on left the page. */
+  itemGone: boolean;
 }): RunCardLook {
   const showBody = card.present && (!card.head || card.open);
   const pressed = press({ ...card, formOpen: showBody });
@@ -106,7 +108,9 @@ export function runCardLook(card: {
     runDisabled: pressed.kind === "busy" || pressed.kind === "blocked",
     runTitle:
       pressed.kind === "blocked" && pressed.why === "no-item"
-        ? "No item on the page to run on"
+        ? card.itemGone
+          ? "Pick an instance, then run"
+          : "No item on the page to run on"
         : asksForArguments(pressed)
           ? "Fill in the arguments, then run"
           : `Run ${card.action}`,
