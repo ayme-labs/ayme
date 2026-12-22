@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { RecordedDialog } from "../../contract";
 import { pressedWords } from "./packageText";
-import type { TimelineAddition } from "./recorded";
+import type { InteractionReport, TimelineAddition } from "./recorded";
 import { Timeline, type PackageHeader } from "./timeline";
-import { entryId, pageId, snapshotId } from "../../../testing/ids";
+import {
+  clickDocumentId,
+  entryId,
+  pageId,
+  snapshotId,
+} from "../../../testing/ids";
 
 // How a recording is written: the released layout of the Recording Package,
 // where the fixture of three clicks does not reach.
@@ -23,6 +28,7 @@ async function clicked(input: {
   after: string;
   selector?: string | null;
   values?: Record<string, unknown>;
+  heldClick?: InteractionReport["heldClick"];
   dialog?: RecordedDialog;
 }) {
   const timeline = new Timeline();
@@ -47,6 +53,7 @@ async function clicked(input: {
           selector: input.selector ?? null,
           target: null,
           values: input.values ?? {},
+          heldClick: input.heldClick,
         },
         before: snapshotId("snapshot_1"),
         after: snapshotId("snapshot_2"),
@@ -132,6 +139,30 @@ describe("the Recording Package's text", () => {
   });
 
   // Ticket #1765.
+  // Issue #1558.
+  it("marks a double click that selected text, after what Playwright said of it", async () => {
+    const page = `- paragraph [ref=e1]: The quick brown fox`;
+    const timeline = await clicked({
+      before: page,
+      after: page,
+      values: { button: "left", modifiers: 0, clickCount: 2 },
+      heldClick: {
+        document: clickDocumentId("document"),
+        seq: 2,
+        count: 2,
+        selectedText: true,
+      },
+    });
+
+    expect(await timeline.package(header)).toContain(
+      lines(
+        `          clickCount: 2`,
+        `          selectedText: true`,
+        `traceActionPoints:`
+      )
+    );
+  });
+
   it("lists the dialog a click opened last, with the person's answer", async () => {
     const timeline = await clicked({
       before: idle,

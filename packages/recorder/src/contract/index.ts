@@ -82,6 +82,11 @@ export type InteractionDetails = {
    * It is the recorder's, not Playwright's, and comes with no selector: its
    * element is known by `targetRef` alone. Absent for any other. */
   readonly pressOnly?: true;
+  /** A double click that selected text on the page, as a word, or a triple
+   * click, as a paragraph: the person may have meant only that, or the page
+   * may act on it too. It is the recorder's, not Playwright's, and says
+   * nothing of which text. Absent for any other. */
+  readonly selectedText?: true;
   /** A press no click followed with no `targetRef`, in the words the page
    * gave its element, such as `option "Paris"`: no read lists the element,
    * as one the page took away with its whole list, or two elements fit it
