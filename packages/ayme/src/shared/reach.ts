@@ -3,20 +3,18 @@
 // (ADR-0049).
 
 /**
- * What the layout shows of one element, measured without scrolling or
- * sending input: `present` while some part of it shows, or would once its
- * scroll containers and the viewport scrolled to it; `available` while a
- * click would reach it; and, for a present element a click would not reach,
- * `inTheWay`, what an Availability Reason names as in the way of it. That is
- * the open native modal the element is not in or its inert ancestor, or the
- * ancestor a modal layer hid it behind, which blocks every click; else the
- * nearest of the element the click would hit instead and its ancestors up to
- * the first that holds the element. It is named by its role and accessible
- * name as Playwright's snapshot prints them, as `dialog "Delete"`, or its
- * role alone when the snapshot prints no name; it is left out when what is
- * in the way has no role but generic, none or presentation, or no snapshot
- * shows it: the document element, or one in an excluded subtree or hidden
- * from the accessibility tree.
+ * What the page says of one element, measured without scrolling or sending
+ * input: `present` while some part of it shows, or would once its scroll
+ * containers and the viewport scrolled to it; `available` unless the page's
+ * own marks say no click lands on it, whatever is drawn over it: an open
+ * native modal the element is not in, an inert ancestor, or an ancestor a
+ * modal layer hid it behind; and, for a present element that is not
+ * available, `inTheWay`, that modal or ancestor as an Availability Reason
+ * names it: by its role and accessible name as Playwright's snapshot prints
+ * them, as `dialog "Delete"`, or its role alone when the snapshot prints no
+ * name; it is left out when what is in the way has no role but generic, none
+ * or presentation, or no snapshot shows it: the document element, or one in
+ * an excluded subtree or hidden from the accessibility tree.
  */
 export type ReachMeasurement = {
   present: boolean;

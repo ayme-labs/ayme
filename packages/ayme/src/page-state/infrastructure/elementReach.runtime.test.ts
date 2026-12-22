@@ -15,7 +15,7 @@ import {
 
 // A modal library such as Radix hides the rest of the page from assistive
 // technology and turns off its pointer events; a root out of view there is
-// refused where it is, before the call's own scroll.
+// refused where it is, without scrolling.
 
 useChromium();
 
@@ -131,22 +131,22 @@ describe("a call on a Page Object Root out of view behind a modal layer", () => 
     expect(onNextRead).toBeUndefined();
   });
 
-  it("leaves it to the hit test after the scroll when part of it takes pointer events again", async () => {
-    const { answer, scrollY } = await callBehindLayer(
+  it("runs it when part of it takes pointer events again", async () => {
+    const { answer } = await callBehindLayer(
       '<section id="row"><button style="pointer-events: auto; width: 100%">Row</button></section>'
     );
 
     expect(answer).toBe("no error");
-    expect(scrollY).toBeGreaterThan(0);
+    expect(opened).toBe(1);
   });
 
-  it("leaves it to the hit test after the scroll when its shadow content takes pointer events again", async () => {
-    const { answer, scrollY } = await callBehindLayer(
+  it("runs it when its shadow content takes pointer events again", async () => {
+    const { answer } = await callBehindLayer(
       '<section id="row"></section>',
       '<button style="pointer-events: auto; width: 100%">Row</button>'
     );
 
     expect(answer).toBe("no error");
-    expect(scrollY).toBeGreaterThan(0);
+    expect(opened).toBe(1);
   });
 });

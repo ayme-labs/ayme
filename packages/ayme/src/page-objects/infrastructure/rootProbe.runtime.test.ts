@@ -288,40 +288,17 @@ describe("POM root reachability", () => {
     await expect(probePomReachability()).resolves.toBe(true);
   });
 
-  it("rejects covered roots and restores them after the overlay disappears", async () => {
-    const { page, probePomReachability } = await rootsOn(
-      '<section id="root" style="width:240px;height:200px">Sidebar</section><div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-    );
-    await expect(probePomReachability()).resolves.toBe(false);
-    await page.locator("#overlay").evaluate((overlay) => overlay.remove());
-    await expect(probePomReachability()).resolves.toBe(true);
-  });
-
-  // A click lands at the centre of the part the viewport shows: a root bare
-  // elsewhere is still out of reach there (ayme-labs/ayme#828).
-  it("rejects a root covered only where a click would land, naming the cover", async () => {
-    const { observePomRoot } = await rootsOn(
-      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Sidebar</section><div id="badge" role="region" aria-label="badge" style="position:fixed;left:80px;top:80px;width:40px;height:40px;z-index:10"></div>'
-    );
-    await expect(observePomRoot()).resolves.toEqual({
-      present: true,
-      available: false,
-      inTheWay: 'region "badge"',
-    });
-  });
-
-  // Nothing shows of a below-fold root now, so there is no point to
-  // hit-test: a call scrolls to it and tests it there (ADR-0062).
-  it("accepts a below-fold root under a fullscreen overlay, which a call finds", async () => {
+  // What is drawn over a root says nothing sure about a click on it, which
+  // scrolls first, so ayme leaves it to the Page Object's author.
+  it.each([
+    ["everything it shows", "inset:0"],
+    [
+      "only where a click would land",
+      "left:80px;top:80px;width:40px;height:40px",
+    ],
+  ])("accepts a root another element covers, over %s", async (_, place) => {
     const { probePomReachability } = await rootsOn(
-      '<div style="height:2000px"></div><section id="root" style="height:100px">Below fold</section><div style="position:fixed;inset:0;z-index:10"></div>'
-    );
-    await expect(probePomReachability()).resolves.toBe(true);
-  });
-
-  it("accepts an offscreen root covered by a sibling that scrolls with it, which a call finds", async () => {
-    const { probePomReachability } = await rootsOn(
-      '<div style="overflow:auto;height:200px;position:relative"><div style="height:500px"></div><div style="position:relative;height:100px"><section id="root" style="position:absolute;inset:0">Panel</section><div style="position:absolute;inset:0;z-index:10"></div></div></div>'
+      `<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Sidebar</section><div role="dialog" aria-label="Cover" style="position:fixed;${place};z-index:10"></div>`
     );
     await expect(probePomReachability()).resolves.toBe(true);
   });
@@ -364,55 +341,41 @@ describe("POM root reachability", () => {
     await expect(probePomReachability()).resolves.toBe(true);
   });
 
-  it("observes roots and obstruction inside open shadow DOM", async () => {
-    const { page, probePomReachability } = await rootsOn(
-      '<div id="host"></div>'
+  it("observes roots inside open shadow DOM, and the inert host around them", async () => {
+    const { page, observePomRoot } = await rootsOn(
+      '<div id="host" role="region" aria-label="host"></div>'
     );
-    await page.locator("#host").evaluate((host) => {
+    const host = page.locator("#host");
+    await host.evaluate((host) => {
       host.attachShadow({ mode: "open" }).innerHTML =
-        '<section id="root" style="height:100px">Shadow root</section><div id="overlay" style="position:fixed;inset:0;z-index:10"></div>';
+        '<section id="root" style="height:100px">Shadow root</section>';
     });
-    await expect(probePomReachability()).resolves.toBe(false);
-    await page.locator("#overlay").evaluate((overlay) => overlay.remove());
-    await expect(probePomReachability()).resolves.toBe(true);
-  });
-
-  it("keeps an obstructed root structurally present", async () => {
-    const { observePomRoot } = await rootsOn(
-      '<section id="root" style="width:200px;height:100px">Panel</section><div id="overlay" role="region" aria-label="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-    );
+    await expect(observePomRoot()).resolves.toEqual({
+      present: true,
+      available: true,
+    });
+    await host.evaluate((host) => host.setAttribute("inert", ""));
     await expect(observePomRoot()).resolves.toEqual({
       present: true,
       available: false,
-      inTheWay: 'region "overlay"',
+      inTheWay: 'region "host"',
     });
   });
 
-  it("uses modal opening order rather than DOM order", async () => {
+  it("blocks nothing in either of two open modals, whose order the page does not say", async () => {
     const { page, observePomRoot } = await rootsOn(
-      '<dialog id="first"><button id="active">Confirm</button></dialog><dialog id="second"><button id="blocked">Earlier dialog</button></dialog>',
-      { Active: "#active", Blocked: "#blocked" }
+      '<dialog id="first"><button id="active">Confirm</button></dialog><dialog id="second"><button id="earlier">Earlier dialog</button></dialog>',
+      { Active: "#active", Earlier: "#earlier" }
     );
     await page.evaluate(() => {
       document.querySelector<HTMLDialogElement>("#second")!.showModal();
       document.querySelector<HTMLDialogElement>("#first")!.showModal();
     });
-    await expect(observePomRoot("Active")).resolves.toEqual({
-      present: true,
-      available: true,
-    });
-    await expect(observePomRoot("Blocked")).resolves.toEqual({
-      present: true,
-      available: false,
-      inTheWay: 'button "Confirm"',
-    });
-    await page.evaluate(() =>
-      document.querySelector<HTMLDialogElement>("#first")!.close()
-    );
-    await expect(observePomRoot("Blocked")).resolves.toEqual({
-      present: true,
-      available: true,
-    });
+    for (const root of ["Active", "Earlier"])
+      await expect(observePomRoot(root)).resolves.toEqual({
+        present: true,
+        available: true,
+      });
   });
 
   it("lets a modal escape inherited inertness but respects inert inside it", async () => {
@@ -468,7 +431,7 @@ describe("POM root reachability", () => {
 });
 
 describe("what is in the way of a present root a click would not reach", () => {
-  it("names the last opened native modal the root is not in, over whatever covers it", async () => {
+  it("names the last native modal in the document that is open and does not hold the root", async () => {
     const { page, observePomRoot: observeRoot } = await rootsOn(
       '<section id="root" style="width:200px;height:100px">Content</section><dialog id="first" aria-label="first"><button>First</button></dialog><dialog id="second" aria-label="second"><button>Second</button></dialog>'
     );
@@ -481,22 +444,6 @@ describe("what is in the way of a present root a click would not reach", () => {
       present: true,
       available: false,
       inTheWay: 'dialog "second"',
-    });
-  });
-
-  it("names a modal it hits over a root in an earlier modal by itself, not what holds it", async () => {
-    const { page, observePomRoot: observeRoot } = await rootsOn(
-      '<dialog id="lower"><section id="root" style="width:200px;height:100px">Content</section></dialog><div id="region" role="region" aria-label="region"><dialog id="upper" aria-label="upper" style="width:100vw;height:100vh;max-width:none;max-height:none;padding:0;border:0"></dialog></div>'
-    );
-    await page.evaluate(() => {
-      document.querySelector<HTMLDialogElement>("#lower")!.showModal();
-      document.querySelector<HTMLDialogElement>("#upper")!.showModal();
-    });
-
-    expect(await observeRoot()).toEqual({
-      present: true,
-      available: false,
-      inTheWay: 'dialog "upper"',
     });
   });
 
@@ -514,17 +461,6 @@ describe("what is in the way of a present root a click would not reach", () => {
     });
   });
 
-  it("names what covers a root inside the open modal, not the modal", async () => {
-    const { page, observePomRoot: observeRoot } = await rootsOn(
-      '<dialog id="modal" aria-label="modal" style="width:300px;height:200px"><section id="root" style="width:200px;height:100px">Content</section><div id="cover" role="region" aria-label="cover" style="position:absolute;inset:0"></div></dialog>'
-    );
-    await page.evaluate(() =>
-      document.querySelector<HTMLDialogElement>("#modal")!.showModal()
-    );
-
-    expect((await observeRoot()).inTheWay).toBe('region "cover"');
-  });
-
   it("names the inert ancestor", async () => {
     const { observePomRoot: observeRoot } = await rootsOn(
       '<div id="wrapper" role="region" aria-label="wrapper" inert><section id="root" style="width:200px;height:100px">Content</section></div>'
@@ -534,69 +470,6 @@ describe("what is in the way of a present root a click would not reach", () => {
       present: true,
       available: false,
       inTheWay: 'region "wrapper"',
-    });
-  });
-
-  it("names nothing when only the root's own ancestor with no role takes the click", async () => {
-    const { observePomRoot: observeRoot } = await rootsOn(
-      '<body style="pointer-events:none"><section id="root" style="width:200px;height:100px">Content</section></body>'
-    );
-
-    expect(await observeRoot()).toEqual({ present: true, available: false });
-  });
-
-  it("names the covering element inside an open shadow root", async () => {
-    const { page, observePomRoot: observeRoot } = await rootsOn(
-      '<section id="root" style="width:200px;height:100px">Content</section><div id="host" role="region" aria-label="host"></div>'
-    );
-    await page.locator("#host").evaluate((host) => {
-      host.attachShadow({ mode: "open" }).innerHTML =
-        '<div id="cover" style="position:fixed;inset:0;background:white"></div>';
-    });
-
-    // Walked up from the cover, which has no role, through the shadow root
-    // to the host, which does not hold the root.
-    expect((await observeRoot()).inTheWay).toBe('region "host"');
-  });
-
-  it("names what covers the part of a root the viewport shows when its centre is out of view", async () => {
-    const { page, observePomRoot: observeRoot } = await rootsOn("");
-    await page.evaluate(() => {
-      document.documentElement.style.overflow = "hidden";
-      const height = document.documentElement.clientHeight;
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        `<section id="root" style="position:absolute;left:0;top:${height - 50}px;width:200px;height:200px">Content</section><div id="footer" role="region" aria-label="footer" style="position:fixed;left:0;right:0;bottom:0;height:60px"></div>`
-      );
-    });
-
-    expect(await observeRoot()).toEqual({
-      present: true,
-      available: false,
-      inTheWay: 'region "footer"',
-    });
-  });
-
-  it("keeps the root available when it is covered away from where a click would land", async () => {
-    const { observePomRoot: observeRoot } = await rootsOn(
-      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Content</section><div style="position:fixed;left:0;top:0;width:200px;height:80px;z-index:10"></div>'
-    );
-
-    expect(await observeRoot()).toEqual({
-      present: true,
-      available: true,
-    });
-  });
-
-  it("names what covers where a click would land though most of the root is bare", async () => {
-    const { observePomRoot: observeRoot } = await rootsOn(
-      '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:200px">Content</section><div id="cover" role="region" aria-label="cover" style="position:fixed;left:0;top:0;width:200px;height:120px;z-index:10"></div>'
-    );
-
-    expect(await observeRoot()).toEqual({
-      present: true,
-      available: false,
-      inTheWay: 'region "cover"',
     });
   });
 });

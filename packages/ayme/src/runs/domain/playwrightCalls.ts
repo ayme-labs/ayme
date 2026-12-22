@@ -7,8 +7,7 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
  * What a Playwright call does to the page, for every reader of a call on
  * the runtime's Page, such as Interaction recording.
  * - `none` reads, waits, builds a locator, configures or scrolls; it runs
- *   as it is. A scroll is ayme's own before every click it measures
- *   (ADR-0062).
+ *   as it is.
  * - `navigate` is one of the Page's navigations: it acts on no element
  *   and is not an Interaction.
  * - `act` acts on the page but is no input (a blur, a focus): recording

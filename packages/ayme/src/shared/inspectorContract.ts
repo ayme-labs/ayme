@@ -58,8 +58,8 @@ export type PublishedToolInfo = Readonly<{
  * the component instance it acts on) is and its action's availability
  * predicate, if it has one, holds; every other tool always is. `reason`,
  * when the tool is unavailable and there is one, is its Availability Reason:
- * the runtime's, naming what a click would reach instead by its role and
- * name, or the predicate's string (ADR-0062).
+ * the runtime's, naming what blocks the page by its role and name, or the
+ * predicate's string (ADR-0062).
  */
 export type ToolInfo = PublishedToolInfo &
   Readonly<{ available: boolean; reason?: string }>;

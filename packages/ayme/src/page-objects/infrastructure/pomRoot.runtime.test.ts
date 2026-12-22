@@ -372,15 +372,13 @@ describe("Page Object Root by option", () => {
 
     await drawer.evaluate((element) => {
       element.style.display = "";
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      );
+      document.body.insertAdjacentHTML("beforeend", "<dialog></dialog>");
+      document.querySelector("dialog")!.showModal();
     });
     await observePageObjects(host);
     expect(listed(host, "SideDrawer.open")).toMatchObject({
       available: false,
-      reason: "a click would not reach it",
+      reason: "a click would not reach it; dialog is in the way",
     });
     expect((await lookAtPage(host)).text).toContain("SideDrawer");
   });
@@ -557,21 +555,19 @@ describe("Page Object Root by option", () => {
     await host.tools.run("SideDrawer.open", { id } as never);
     expect(drawer.opened).toBe(1);
 
-    await page.evaluate(() =>
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      )
-    );
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", "<dialog></dialog>");
+      document.querySelector("dialog")!.showModal();
+    });
     await observePageObjects(host);
     // A predicate asked now would name no element, so a call that asked it
     // would run unmeasured: the call measures at the root the observation
-    // found, under the overlay.
+    // found, behind the modal.
     anchor = page.locator("#nowhere");
     await expect(
       host.tools.run("SideDrawer.open", { id } as never)
     ).rejects.toThrow(
-      `SideDrawer "${id}" is unavailable: a click would not reach it.`
+      `SideDrawer "${id}" is unavailable: a click would not reach it; dialog is in the way.`
     );
     expect(drawer.opened).toBe(1);
 

@@ -162,7 +162,7 @@ class InputPage {
 compiled(InputPage, manifest);
 
 describe("the one input check every Run passes", () => {
-  let removeOverlay: () => Promise<void>;
+  let thaw: () => Promise<void>;
   let run: (name: string, input: unknown) => Promise<unknown>;
   let tree: () => Promise<string>;
   /** "ran", or the error text an agent gets. */
@@ -172,13 +172,11 @@ describe("the one input check every Run passes", () => {
   const itemId = async () => (await tree()).match(/ Item (po\d+)/)?.[1];
 
   beforeEach(async () => {
-    // The fixed overlay covers the item, which leaves its tool unavailable.
-    // The button sits above it, so a click reaches it, but it is disabled,
-    // so the click times out.
+    // The item is inert, which leaves its tool unavailable. The button is
+    // not, but it is disabled, so the click times out.
     const page = await pageShowing(`
-      <button id="publish" disabled style="position: relative; z-index: 1">Publish</button>
-      <ul><li id="item">Draft</li></ul>
-      <div id="overlay" style="position: fixed; inset: 0"></div>
+      <button id="publish" disabled>Publish</button>
+      <ul id="frozen" inert><li id="item">Draft</li></ul>
     `);
     const ayme = await hostOn(page, [InputPage]);
     await observePageObjects(ayme);
@@ -189,8 +187,10 @@ describe("the one input check every Run passes", () => {
         ? ayme.tools.run(name, input as never)
         : agentCall(ayme, name, input);
     tree = () => pageObjectTree(ayme);
-    removeOverlay = async () => {
-      await page.locator("#overlay").evaluate((overlay) => overlay.remove());
+    thaw = async () => {
+      await page
+        .locator("#frozen")
+        .evaluate((list) => list.removeAttribute("inert"));
       await observePageObjects(ayme);
     };
   });
@@ -262,7 +262,7 @@ describe("the one input check every Run passes", () => {
   });
 
   it("refuses an available tool's good input whose id names no Page Object on the page", async () => {
-    await removeOverlay();
+    await thaw();
 
     expect(await call("Item.archive", { id: "po404404", args: {} })).toBe(
       'RefResolutionError: Cannot call Item.archive on Page Object "po404404": it is not on the page.'
@@ -270,7 +270,7 @@ describe("the one input check every Run passes", () => {
   });
 
   it("checks a collection tool's arguments as part of its input", async () => {
-    await removeOverlay();
+    await thaw();
 
     expect(await call("Item.archive", { id: "po404404", args: { x: 1 } })).toBe(
       "ToolInputError: Input property args.x is not supported."
@@ -278,7 +278,7 @@ describe("the one input check every Run passes", () => {
   });
 
   it("hands a tool only the input properties it checked", async () => {
-    await removeOverlay();
+    await thaw();
     const id = await itemId();
     pin.mockClear();
 
@@ -312,7 +312,7 @@ describe("the one input check every Run passes", () => {
   });
 
   it("takes a defaulted pattern all or nothing", async () => {
-    await removeOverlay();
+    await thaw();
     expect(await call("InputPage.save", { email: "a@b.c" })).toBe(
       "ToolInputError: Input property password is required when email is given."
     );

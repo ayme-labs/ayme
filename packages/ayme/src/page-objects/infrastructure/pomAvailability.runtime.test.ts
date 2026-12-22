@@ -65,7 +65,7 @@ const marks = async (host: NodeHost) =>
     .filter((name) => name !== undefined);
 
 describe("live Page Object availability", () => {
-  it("distinguishes absent roots from present but obstructed roots", async () => {
+  it("distinguishes absent roots from present roots behind a modal", async () => {
     const page = await pageShowing(
       '<aside id="sidebar" style="display:none;width:240px;height:120px">Sidebar</aside>' +
         '<script>window.clicks = 0; document.getElementById("sidebar").addEventListener("click", () => window.clicks++)</script>'
@@ -104,12 +104,13 @@ describe("live Page Object availability", () => {
     ]);
     expect((await lookAtPage(host)).text).toContain("Panel");
 
-    await page.evaluate(() =>
+    await page.evaluate(() => {
       document.body.insertAdjacentHTML(
         "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      )
-    );
+        '<dialog id="overlay"></dialog>'
+      );
+      document.querySelector<HTMLDialogElement>("#overlay")!.showModal();
+    });
     await observePageObjects(host);
     expect(pageObjectToolNames(host, { available: true })).toEqual([
       "Shell.open",

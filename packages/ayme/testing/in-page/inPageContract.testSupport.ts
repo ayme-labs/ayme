@@ -391,26 +391,6 @@ export function inPageContract(lane: InPageLane) {
         refOf(capture.fullText, '"Panel"'),
       ]);
     });
-
-    it("reach sees through a marked subtree that covers an element, and leaves the page as it was", async () => {
-      const page = await lane.newPage();
-      await setBody(
-        page,
-        `<button>Save</button><div data-ayme-exclude style="position:fixed;inset:0"><style>[data-ayme-hit-test-through], [data-ayme-hit-test-through] * { pointer-events: none !important }</style></div>`
-      );
-      const inPageOf = lane.createHost(page).inPage(page);
-      const { fullText } = await inPageOf.capture();
-
-      expect(await inPageOf.measureReach(refOf(fullText, '"Save"'))).toEqual({
-        present: true,
-        available: true,
-      });
-      expect(
-        await page.evaluate(
-          'document.querySelector("[data-ayme-exclude]").hasAttribute("data-ayme-hit-test-through")'
-        )
-      ).toBe(false);
-    });
   });
 
   it("the elements a Locator matched exclude what a selector does, in the captures of the host that handed them", async () => {
@@ -530,9 +510,6 @@ export function inPageContract(lane: InPageLane) {
   });
 
   describe("reach", () => {
-    const covered =
-      '<button>Save</button><div role="dialog" aria-label="Cover" style="position:fixed;inset:0"></div>';
-
     /** The refs a capture of the page's body gave, by what its line names. */
     async function reachPage(html: string) {
       const page = await lane.newPage();
@@ -551,14 +528,17 @@ export function inPageContract(lane: InPageLane) {
       });
     });
 
-    it("a button covered by an overlay is unavailable, and the overlay's role and name say what is in the way", async () => {
-      const { inPageOf, ref } = await reachPage(covered);
+    it("a button another element covers is available, wherever it is scrolled: only the page's own marks block it", async () => {
+      const { page, inPageOf, ref } = await reachPage(
+        '<button>Save</button><div style="height:3000px"></div><button>Far</button><div role="dialog" aria-label="Cover" style="position:fixed;inset:0"></div>'
+      );
 
-      expect(await inPageOf.measureReach(ref('"Save"'))).toEqual({
-        present: true,
-        available: false,
-        inTheWay: 'dialog "Cover"',
-      });
+      for (const name of ['"Save"', '"Far"'])
+        expect(await inPageOf.measureReach(ref(name))).toEqual({
+          present: true,
+          available: true,
+        });
+      expect(await page.evaluate("window.scrollY")).toBe(0);
     });
 
     it("an element nothing lays out any more is absent", async () => {
@@ -573,43 +553,26 @@ export function inPageContract(lane: InPageLane) {
       });
     });
 
-    it("what is in the way is the nearest from the hit up to what holds the element with a role, by its role and name", async () => {
-      const { inPageOf, ref } = await reachPage(
-        '<button>Save</button><nav aria-label="Menu" style="position:fixed;inset:0"><div style="height:100%"><span style="display:block;height:100%"></span></div></nav>'
-      );
-
-      expect(await inPageOf.measureReach(ref('"Save"'))).toEqual({
-        present: true,
-        available: false,
-        inTheWay: 'navigation "Menu"',
-      });
-    });
-
-    it("what is in the way goes unnamed when nothing from the hit up has a role but generic", async () => {
-      const { inPageOf, ref } = await reachPage(
-        '<button>Save</button><div style="position:fixed;inset:0"><span style="display:block;height:100%"></span></div>'
-      );
-
-      expect(await inPageOf.measureReach(ref('"Save"'))).toEqual({
-        present: true,
-        available: false,
-      });
-    });
-
-    it("what is in the way is named as Playwright's snapshot prints it: its name quoted, and left out past 900 characters", async () => {
+    it("what is in the way is named as Playwright's snapshot prints it: its name quoted, left out past 900 characters, and its role alone without one", async () => {
       const { page, inPageOf, ref } = await reachPage(
-        `<button>Save</button><div id="cover" role="dialog" aria-label='Delete "Draft"' style="position:fixed;inset:0"></div>`
+        `<div id="frozen" role="group" aria-label='Delete "Draft"' inert><button>Save</button></div>`
       );
+      const named = (label: string) =>
+        page.evaluate(
+          `document.querySelector("#frozen").setAttribute("aria-label", ${JSON.stringify(label)})`
+        );
 
-      expect(await inPageOf.measureReach(ref('"Save"'))).toMatchObject({
-        inTheWay: 'dialog "Delete \\"Draft\\""',
+      expect(await inPageOf.measureReach(ref('"Save"'))).toEqual({
+        present: true,
+        available: false,
+        inTheWay: 'group "Delete \\"Draft\\""',
       });
-      await page.evaluate(
-        `document.querySelector("#cover").setAttribute("aria-label", "x".repeat(901))`
-      );
-      expect(await inPageOf.measureReach(ref('"Save"'))).toMatchObject({
-        inTheWay: "dialog",
-      });
+      for (const label of ["x".repeat(901), ""]) {
+        await named(label);
+        expect(await inPageOf.measureReach(ref('"Save"'))).toMatchObject({
+          inTheWay: "group",
+        });
+      }
     });
 
     it("an open native modal in an excluded subtree blocks, unnamed", async () => {
@@ -621,18 +584,6 @@ export function inPageContract(lane: InPageLane) {
       expect(await inPageOf.measureReach(ref('"Behind"'))).toEqual({
         present: true,
         available: false,
-      });
-    });
-
-    it("what is in the way with no name is named by its role alone", async () => {
-      const { inPageOf, ref } = await reachPage(
-        '<button>Save</button><div role="dialog" style="position:fixed;inset:0"></div>'
-      );
-
-      expect(await inPageOf.measureReach(ref('"Save"'))).toEqual({
-        present: true,
-        available: false,
-        inTheWay: "dialog",
       });
     });
 
@@ -669,20 +620,6 @@ export function inPageContract(lane: InPageLane) {
       expect(await inPageOf.measureReach(ref('"Stuck"'))).toEqual({
         present: true,
         available: false,
-      });
-    });
-
-    it("at call time the element is scrolled into view first, and an overlay over the place it lands is found", async () => {
-      const { inPageOf, ref } = await reachPage(
-        '<div style="height:3000px"></div><button>Far</button><div role="dialog" aria-label="Cover" style="position:fixed;inset:0"></div>'
-      );
-
-      expect(
-        await inPageOf.measureReach(ref('"Far"'), { atCall: true })
-      ).toEqual({
-        present: true,
-        available: false,
-        inTheWay: 'dialog "Cover"',
       });
     });
   });
@@ -890,7 +827,7 @@ export function inPageContract(lane: InPageLane) {
       const page = await lane.newPage();
       await setBody(
         page,
-        '<button id="save">Save</button><div id="cover" role="dialog" aria-label="Cover" style="position:fixed;inset:0"></div>'
+        '<div role="group" aria-label="Frozen" inert><button id="save">Save</button></div>'
       );
       const inPageOf = lane.createHost(page).inPage(page);
 
@@ -899,7 +836,7 @@ export function inPageContract(lane: InPageLane) {
       expect(state).toMatchObject({
         present: true,
         available: false,
-        inTheWay: 'dialog "Cover"',
+        inTheWay: 'group "Frozen"',
       });
     });
 
@@ -1381,14 +1318,12 @@ export function inPageContract(lane: InPageLane) {
       await expect.poll(available).toEqual([toolName]);
       expect(listed()).toEqual([[toolName, true, true]]);
 
-      // An overlay now covers the root: present, but a click would not reach it.
-      await page.evaluate(
-        `document.body.insertAdjacentHTML("beforeend", '<div id="cover" style="position:fixed;inset:0"></div>')`
-      );
+      // The page is inert now: the root is present, but no click reaches it.
+      await page.evaluate(`document.body.inert = true`);
       await expect.poll(listed).toEqual([[toolName, true, false]]);
       expect(available()).toEqual([]);
 
-      await page.evaluate(`document.getElementById("cover").remove()`);
+      await page.evaluate(`document.body.inert = false`);
       await expect.poll(available).toEqual([toolName]);
 
       await page.evaluate(
