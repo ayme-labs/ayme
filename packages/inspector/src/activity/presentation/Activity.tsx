@@ -126,6 +126,11 @@ export function Activity({
   );
   const total = useMemo(() => tally(everything), [everything]);
   const causes = useMemo(() => removalCauses(everything), [everything]);
+  // When anything last happened, whatever the filters show.
+  const latest = useMemo(
+    () => rowsOf(everything).reduce((at, row) => Math.max(at, row.at), 0),
+    [everything]
+  );
   const rows = useMemo(() => rowsOf(blocks), [blocks]);
   const newest = rows.reduce((at, row) => Math.max(at, row.at), 0);
   const fresh =
@@ -339,7 +344,7 @@ export function Activity({
       }}
       pulse={
         <Pulse
-          lastAt={newest > 0 ? newest : null}
+          lastAt={latest > 0 ? latest : null}
           running={
             running
               ? { name: running.toolName, since: running.startedAt }
