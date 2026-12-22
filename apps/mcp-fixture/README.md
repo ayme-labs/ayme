@@ -9,6 +9,7 @@ app/         the fixture pages, the stand-in Agent App and the Vite config
 command/     the ayme folder of the `ayme` command's projects: the entry and
              the Page Objects of its pages, written as for a Playwright test
 tests/       the `ayme` fixture (aymeCommand.ts) and one spec per concern
+measure/     the time of one `ayme call` on a large page, which is no test
 ```
 
 Every spec runs the built `ayme` command of `@ayme-dev/cli` as a child
@@ -33,7 +34,9 @@ hides its own, and then clicks there. `dialogs.html` has
 `DialogPage`, whose action clicks a button that asks a confirm and then clicks
 Mark, leaving the confirm to the browser automation; its link opens
 `alert-at-once.html`, which shows an alert as it loads. `plain.html` is a
-document of the same origin that no Page Object describes. The test's own Playwright
+document of the same origin that no Page Object describes. `rows.html` has
+`RowsPage` and as many plain rows as its address asks for, for the measurement.
+The test's own Playwright
 connection, at the address `ayme open` printed, plays the developer's browser
 automation. `inspectSession.spec.ts` opens the address `ayme inspect` prints in the
 test's own browser, which stands in for the browser a person opens it in, and
@@ -55,3 +58,8 @@ The test's own connection, and `@ayme-dev/ayme`, stay the fixture's. CI runs the
 main `ayme call` test of `call.spec.ts` this way on every supported version,
 picked by its title (`recorder-playwright` in `ci.yml`); the other tests are
 not run on another version.
+
+`pnpm measure` times `ayme call` on a page of 5000 rows and prints the median.
+CI runs it after this suite and shows it in the summary of the run, under "E2E
+mcp-fixture". To compare two builds, build and measure one after the other on
+the same machine, with nothing else running.

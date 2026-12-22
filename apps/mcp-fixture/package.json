@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "lint": "eslint . --max-warnings 0",
+    "measure": "playwright test --config measure.config.ts",
     "test:e2e": "playwright test --reporter=list",
     "typecheck": "tsc --noEmit && tsc --noEmit -p command/ayme"
   },

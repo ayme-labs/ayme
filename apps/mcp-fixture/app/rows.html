@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Rows</title>
+  </head>
+  <body>
+    <h1>Rows</h1>
+    <button>Count</button>
+    <p role="status"></p>
+    <ul></ul>
+    <script>
+      // As many plain rows as the address asks for, as in `?rows=5000`.
+      const rows = Number(new URLSearchParams(location.search).get("rows"));
+      document.querySelector("ul").innerHTML = Array.from(
+        { length: rows },
+        (_, index) =>
+          `<li><label><input type="checkbox" /> Row ${index + 1}</label></li>`
+      ).join("");
+      let clicks = 0;
+      document.querySelector("button").addEventListener("click", () => {
+        clicks += 1;
+        document.querySelector("[role=status]").textContent =
+          `Clicks: ${clicks}`;
+      });
+    </script>
+  </body>
+</html>
