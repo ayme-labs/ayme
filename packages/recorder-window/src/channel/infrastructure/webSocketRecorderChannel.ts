@@ -31,5 +31,6 @@ export function openRecorderChannel(url: string): RecorderChannel {
       });
       return () => subscription.unsubscribe();
     },
+    close: () => void socket.close(),
   };
 }

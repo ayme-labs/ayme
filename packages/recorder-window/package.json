@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./parts": "./src/parts.ts",
     "./testing": "./testing/index.ts",
     "./window/index.html": "./dist/window/index.html",
     "./toolbar.js": "./dist/toolbar/toolbar.js",

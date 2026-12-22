@@ -7,6 +7,8 @@
 @import "@ayme-dev/design-system/theme.css";
 
 @source "../";
+/* SPIKE (one window): the Recorder window's cards, which the window shows. */
+@source "../../../recorder-window/src";
 
 /*
  * The panel's own sizes, which no design-system step covers: the navigator

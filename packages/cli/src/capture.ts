@@ -258,7 +258,14 @@ async function start(
     return await startRecorder({
       projectDir: process.cwd(),
       browser,
-      window: { folder: windowFolder(import.meta.url) },
+      window: {
+        folder: windowFolder(import.meta.url),
+        // SPIKE (one window): the Session that started this recorder names
+        // its Inspector window's origin, which may then open the channel.
+        ...(process.env["AYME_SPIKE_WINDOW_ORIGIN"]
+          ? { admits: process.env["AYME_SPIKE_WINDOW_ORIGIN"] }
+          : {}),
+      },
       toolbar: { script: toolbarScript(import.meta.url) },
       // SPIKE (recorder Page Objects): only a joined browser can have a
       // Session on it.

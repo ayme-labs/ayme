@@ -34,9 +34,20 @@ const allowedSlices = {
   runs: ["structure", "page-model", "navigation", "panel", "shared"],
   // The tool list, the run card and its fields, and ref picking.
   tools: ["runs", "structure", "page-model", "navigation", "panel", "shared"],
+  // SPIKE (one window): the Recorder's steps among the Runs, and its lens.
+  activity: [
+    "tools",
+    "runs",
+    "structure",
+    "page-model",
+    "navigation",
+    "panel",
+    "shared",
+  ],
   // Mounting, in the page or filling the external build's window, the
   // stylesheet and the wiring of every slice.
   app: [
+    "activity",
     "tools",
     "runs",
     "structure",

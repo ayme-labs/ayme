@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 
 import { renderInShadowRoot } from "../shared/infrastructure";
 import { InspectorApp } from "./InspectorApp";
@@ -12,7 +12,10 @@ import { InspectorApp } from "./InspectorApp";
  */
 export function renderInspector(
   shadowRoot: ShadowRoot,
-  options: ComponentProps<typeof InspectorApp> = {}
+  options: ComponentProps<typeof InspectorApp> = {},
+  /** SPIKE (one window): what a Session's window puts around the app. */
+  Around?: ComponentType<{ children: ReactNode }>
 ) {
-  return renderInShadowRoot(shadowRoot, <InspectorApp {...options} />);
+  const app = <InspectorApp {...options} />;
+  return renderInShadowRoot(shadowRoot, Around ? <Around>{app}</Around> : app);
 }

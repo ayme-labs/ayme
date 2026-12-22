@@ -19,7 +19,7 @@ import {
   Undo2,
   type LucideIcon,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import {
   entryCardOf,
@@ -91,11 +91,11 @@ export function TimelineView({
 }
 
 /** What a page that broke Playwright's reports says under its heading. */
-const INPUTS_NOT_RECORDED =
+export const INPUTS_NOT_RECORDED =
   "What you do on this page may not be recorded. Tell your agent what you did here.";
 
 /** A problem that holds for all it stands above: the recording, or a page. */
-function Banner({ note }: { note: string }) {
+export function Banner({ note }: { note: string }) {
   return (
     <div
       role="note"
@@ -169,16 +169,24 @@ function VisitSection({
  * when it is hovered or has focus, and a discarded entry, struck through,
  * offers to come back. How it shows is read from it (`entryCardOf`): the
  * view only lays it out. */
-function EntryCard({
+export function EntryCard({
   entry,
   line,
   card,
   onCommand,
+  before,
+  foldChanges = false,
 }: {
   entry: CardEntry;
   line: boolean;
   card: Card;
   onCommand: OnCommand;
+  /** SPIKE (one window): what the card says above its change rows, such as
+   * how the project's Page Objects changed. */
+  before?: ReactNode;
+  /** SPIKE (one window): the change rows fold behind one row, for a card
+   * whose `before` already says what the step did. */
+  foldChanges?: boolean;
 }) {
   const heading = useId();
   return (
@@ -217,7 +225,21 @@ function EntryCard({
           </p>
         )}
         {card.note && <EntryNote note={card.note} />}
-        <Changes card={card} onCommand={onCommand} />
+        {before}
+        {foldChanges && card.changes.length > 0 ? (
+          <details className="group/fold mt-2 border-t pt-2">
+            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs font-semibold tracking-wider text-muted-foreground uppercase [&::-webkit-details-marker]:hidden">
+              <ChevronRight
+                aria-hidden
+                className="size-3 group-open/fold:rotate-90"
+              />
+              Page structure · {card.changes.length}
+            </summary>
+            <Changes card={card} onCommand={onCommand} plain />
+          </details>
+        ) : (
+          <Changes card={card} onCommand={onCommand} />
+        )}
       </article>
     </EntryFrame>
   );
@@ -228,7 +250,7 @@ function EntryCard({
  * more (the package names what was missed for the agent). It offers
  * Discard and Restore as a step does, so the person can dismiss it as seen
  * or done again. */
-function GapRow({
+export function GapRow({
   id,
   line,
   review,
@@ -377,12 +399,25 @@ function EntryNote({ note: { text, asks } }: { note: Note }) {
 
 /** The roots of what the entry changed: each element, and what happened to
  * it, with elements of one role in one parent folded into one row. */
-function Changes({ card, onCommand }: { card: Card; onCommand: OnCommand }) {
+function Changes({
+  card,
+  onCommand,
+  plain = false,
+}: {
+  card: Card;
+  onCommand: OnCommand;
+  /** Inside a fold, which draws the line above it. */
+  plain?: boolean;
+}) {
   if (card.changes.length === 0) return null;
   return (
     <ul
       aria-label="What changed"
-      className="mt-2 flex flex-col gap-1.5 border-t pt-2"
+      className={
+        plain
+          ? "mt-2 flex flex-col gap-1.5"
+          : "mt-2 flex flex-col gap-1.5 border-t pt-2"
+      }
     >
       {card.changes.map((change, index) =>
         // A folded row holds whether it is expanded: it keeps it by what it
@@ -494,7 +529,7 @@ function Effect({ text }: { text: string }) {
 
 /** An entry's place on the timeline: its icon on the left, with a line down
  * to the next entry of its Visit, and its card. */
-function EntryFrame({
+export function EntryFrame({
   Icon,
   line,
   children,

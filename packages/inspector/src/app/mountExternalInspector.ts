@@ -1,3 +1,4 @@
+import { OneWindowProvider } from "./OneWindowProvider";
 import { renderInspector } from "./renderInspector";
 import type { WindowFullscreen } from "../panel/domain";
 import { exposeInspectorShadowRoot } from "../shared/infrastructure";
@@ -11,14 +12,25 @@ import { exposeInspectorShadowRoot } from "../shared/infrastructure";
  */
 export function mountExternalInspector({
   fullscreen,
-}: { fullscreen?: WindowFullscreen } = {}) {
+  recorder = false,
+}: {
+  fullscreen?: WindowFullscreen;
+  /** SPIKE (one window): the window also records, through the Recorder its
+   * Session starts. Not in an Agent App's chat, whose page is not the
+   * Session's own. */
+  recorder?: boolean;
+} = {}) {
   const host = document.createElement("ayme-inspector");
   host.dataset.aymeInspectorHost = "";
   // Closed, as inline: tests reach the root through the hook.
   const shadowRoot = host.attachShadow({ mode: "closed" });
   exposeInspectorShadowRoot(host, shadowRoot);
   document.body.append(host);
-  const unmount = renderInspector(shadowRoot, { windowed: true, fullscreen });
+  const unmount = renderInspector(
+    shadowRoot,
+    { windowed: true, fullscreen },
+    recorder ? OneWindowProvider : undefined
+  );
   return {
     dispose() {
       unmount();

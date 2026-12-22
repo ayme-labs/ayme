@@ -67,24 +67,27 @@ export function useRunning(
     );
   };
 
+  // SPIKE (one window): also handed out, for the region that lists the
+  // recording's steps among the Runs.
+  const runsInput = {
+    runs: shownRuns,
+    unscopedRuns: runs,
+    scopeLabel: scope.label,
+    allRuns,
+    onAllRunsChange: setAllRuns,
+    open,
+    onOpenChange: setOpen,
+    onClear: runtime.clearRuns,
+    focus,
+    onFocusShown: () => setFocus(undefined),
+    onHover: highlight.hover,
+    canHighlight: highlight.canHighlight,
+  };
   const runsRegion = (
     <RunsRegion collapsed={!open}>
-      <Runs
-        runs={shownRuns}
-        unscopedRuns={runs}
-        scopeLabel={scope.label}
-        allRuns={allRuns}
-        onAllRunsChange={setAllRuns}
-        open={open}
-        onOpenChange={setOpen}
-        onClear={runtime.clearRuns}
-        focus={focus}
-        onFocusShown={() => setFocus(undefined)}
-        onHover={highlight.hover}
-        canHighlight={highlight.canHighlight}
-      />
+      <Runs {...runsInput} />
     </RunsRegion>
   );
 
-  return { renderRun, runsRegion };
+  return { renderRun, runsRegion, runsInput };
 }

@@ -55,14 +55,14 @@ export function startExternalInspector() {
     // mounts again and picks up what it kept for the tab.
     onNewPage() {
       mounted?.dispose();
-      mounted = mountExternalInspector({ fullscreen });
+      mounted = mountExternalInspector({ fullscreen, recorder: !agentApp });
     },
     // A client of its own forgets the Tab before, which no state of a
     // next Tab has yet come to replace.
     onNoTab() {
       mounted?.dispose();
       replaceInspectorTransport(contract, { external: true });
-      mounted = mountExternalInspector({ fullscreen });
+      mounted = mountExternalInspector({ fullscreen, recorder: !agentApp });
     },
     onEnded(notice, inChat) {
       mounted?.dispose();
@@ -77,7 +77,7 @@ export function startExternalInspector() {
     },
   });
   replaceInspectorTransport(contract, { external: true });
-  mounted = mountExternalInspector({ fullscreen });
+  mounted = mountExternalInspector({ fullscreen, recorder: !agentApp });
   return {
     dispose() {
       mounted?.dispose();

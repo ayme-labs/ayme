@@ -30,7 +30,7 @@ export const defaultViewState: ViewState = {
   objectTree: { open: {} },
 };
 
-const lenses: readonly LensId[] = ["page", "model", "tools"];
+const lenses: readonly LensId[] = ["page", "model", "tools", "record"];
 
 /**
  * The view state with a new selection. The object tree has not opened the

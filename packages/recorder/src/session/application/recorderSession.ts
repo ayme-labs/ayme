@@ -144,6 +144,8 @@ export class RecorderSession extends Context.Service<
             ...told(),
             visits,
             ...(browser.playwright ? { playwright: browser.playwright } : {}),
+            // SPIKE (one window): entries are stamped with performance.now().
+            clockOrigin: performance.timeOrigin,
           },
         });
         let update = now(0);

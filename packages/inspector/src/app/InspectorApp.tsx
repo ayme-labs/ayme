@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 
 import { useInspectorRuntime } from "./useInspectorRuntime";
 import { Empty } from "../shared/view";
@@ -8,7 +8,7 @@ import {
   useTabState,
 } from "../shared/infrastructure";
 import { InspectorRoot } from "../shared/presentation";
-import { DetailPane } from "../panel/view";
+import { DetailPane, RunsRegion } from "../panel/view";
 import {
   InspectorBody,
   InspectorShell,
@@ -30,6 +30,7 @@ import { pageLens } from "../structure/presentation";
 import { modelLens } from "../page-model/presentation";
 import { knowsMember, walk } from "../page-model/domain";
 import { toolsLens } from "../tools/presentation";
+import { OneWindowContext } from "./oneWindowContext";
 import { useRunning } from "./useRunning";
 import { decodeViewState, viewStateKey, withSelection } from "./viewState";
 
@@ -54,7 +55,12 @@ export function InspectorApp({
   const [preferences, updatePreferences] = usePreferences(layout);
   const reserveHost = useHostReservation();
   const [viewState, setViewState] = useTabState(viewStateKey, decodeViewState);
-  const { lens: activeLens, selection } = viewState;
+  // SPIKE (one window): a Session's window records too; null anywhere else.
+  const oneWindow = useContext(OneWindowContext);
+  const { selection } = viewState;
+  // The Record lens is concept A's: with it gone, its tab shows the page's.
+  const activeLens =
+    viewState.lens === "record" && !oneWindow?.lens ? "page" : viewState.lens;
   const setActiveLens = (lens: LensId) =>
     setViewState((current) => ({ ...current, lens }));
   const setSelection = (selection: Selection) =>
@@ -66,7 +72,7 @@ export function InspectorApp({
   const unserved = windowed && client.external && heardNothing;
   const runtime = useInspectorRuntime();
   const dark = useDarkTheme(preferences.theme);
-  const { renderRun, runsRegion } = useRunning(runtime, selection, {
+  const { renderRun, runsRegion, runsInput } = useRunning(runtime, selection, {
     view: viewState.runs,
     onViewChange: (runs) => setViewState((current) => ({ ...current, runs })),
   });
@@ -104,6 +110,14 @@ export function InspectorApp({
       renderRun,
     }),
   ];
+  if (oneWindow?.lens)
+    lenses.push({
+      id: "record",
+      label: "Record",
+      tree: oneWindow.lens.tree,
+      searchEntries: [],
+      detail: () => undefined,
+    });
   // One pin, and it is the selection: the solid highlight follows it.
   const pinKey = JSON.stringify(pinTarget(lenses, selection) ?? null);
   const { pin } = runtime.highlight;
@@ -147,11 +161,63 @@ export function InspectorApp({
         selection: { kind: "object", path: storedPart },
       }));
   }, [storedPart, setViewState]);
+  // SPIKE (one window): the classes of the Page Objects the selection
+  // names, which scope the recording's steps as the selection scopes Runs.
+  const objectAt = (path: string) =>
+    [...walk(runtime.pageModel.objects)].find((node) => node.path === path);
+  const scopeClasses =
+    selection.kind === "page"
+      ? undefined
+      : new Set(
+          [
+            selection.kind === "object"
+              ? objectAt(selection.path)?.className
+              : selection.kind === "model"
+                ? selection.className
+                : selection.kind === "tool"
+                  ? selection.name.split(".")[0]
+                  : (selection.model ??
+                    objectAt(selection.path.replace(/\.[^.]*$/, ""))
+                      ?.className),
+          ].filter((name): name is string => name !== undefined)
+        );
+  const pickClass = (className: string) => {
+    const object = [...walk(runtime.pageModel.objects)].find(
+      (node) => node.className === className && node.kind !== "collection"
+    );
+    setViewState((current) => ({
+      ...withSelection(
+        current,
+        object
+          ? { kind: "object", path: object.path }
+          : { kind: "model", className }
+      ),
+      lens: object ? "page" : "model",
+    }));
+  };
+  const region = oneWindow?.region ? (
+    <RunsRegion
+      label="Activity"
+      collapsed={!viewState.runs.open}
+      maximized={oneWindow.maximized}
+    >
+      {oneWindow.region({
+        ...runsInput,
+        scopeClasses,
+        onPickClass: pickClass,
+      })}
+    </RunsRegion>
+  ) : (
+    runsRegion
+  );
+
   const detail = unserved ? (
     <Empty>
       This Session has no Tab open. Once a tab is open in its browser, the
       Inspector shows it.
     </Empty>
+  ) : activeLens === "record" && oneWindow?.lens ? (
+    oneWindow.lens.pane
   ) : (
     ((stale ? viewOf(pageSelection) : view) ?? (
       <Empty>Nothing to show for this selection.</Empty>
@@ -172,7 +238,8 @@ export function InspectorApp({
         />
       }
       detail={<DetailPane>{detail}</DetailPane>}
-      runs={runsRegion}
+      runs={region}
+      runsOnly={oneWindow?.maximized === true}
       regions={preferences.regions}
       onRegionsChange={(regions) => updatePreferences({ regions })}
     />
@@ -185,6 +252,9 @@ export function InspectorApp({
           theme={preferences.theme}
           onThemeChange={(theme) => updatePreferences({ theme })}
           fullscreen={fullscreen}
+          headerExtra={oneWindow?.header({
+            toRecordLens: () => setActiveLens("record"),
+          })}
         >
           {inspectorBody}
         </WindowShell>

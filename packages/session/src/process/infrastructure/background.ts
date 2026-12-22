@@ -26,6 +26,7 @@ import {
   type SessionPlace,
 } from "./record";
 import { serveInspectorWindow } from "./inspectorWindow";
+import { recorderHost } from "./recorderHost";
 import { listen } from "./wire";
 
 /** What the command that starts a Session tells its process, over the
@@ -64,9 +65,16 @@ export const serveSession = ({
   request,
   name,
   inspectorScript,
+  recorder,
 }: Omit<ProcessOptions, keyof SessionPlace> & {
   readonly name: string;
   readonly inspectorScript?: string;
+  /** SPIKE (one window): how the Inspector window starts a Recorder on
+   * this Session's browser: the `ayme` command and the project's folder. */
+  readonly recorder?: {
+    readonly command: readonly [string, ...string[]];
+    readonly projectDir: string;
+  };
 }): Effect.Effect<
   Session,
   SessionStartError,
@@ -107,6 +115,32 @@ export const serveSession = ({
                   name,
                   script: inspectorScript,
                   started: Deferred.await(served),
+                  ...(recorder
+                    ? {
+                        recorder: (origin) =>
+                          recorderHost({
+                            ...recorder,
+                            name,
+                            origin: () => origin,
+                            address: () =>
+                              Effect.runPromise(
+                                Deferred.await(served).pipe(
+                                  Effect.flatMap((session) => session.started)
+                                )
+                              ).then((answer) => {
+                                const address =
+                                  answer.ok &&
+                                  (answer.data as { address?: string })
+                                    ?.address;
+                                if (!address)
+                                  throw new Error(
+                                    "The Session has no browser to record."
+                                  );
+                                return address;
+                              }),
+                          }),
+                      }
+                    : {}),
                 }),
               catch: (cause) =>
                 new SessionStartError(
@@ -176,7 +210,15 @@ export const runSessionProcess = (
   inspectorScript: string
 ): Promise<number> =>
   serveProcess(
-    { ...options, inspectorScript },
+    {
+      ...options,
+      inspectorScript,
+      // SPIKE (one window): this process is the `ayme` command itself.
+      recorder: {
+        command: [process.execPath, process.argv[1]!],
+        projectDir: options.projectDir,
+      },
+    },
     process,
     Layer.merge(
       stockBrowser(options.projectDir),
@@ -187,7 +229,13 @@ export const runSessionProcess = (
 /** The background process on the browser and build `layer` gives, for the
  * command `opener` that started it. */
 export async function serveProcess(
-  options: ProcessOptions & { readonly inspectorScript?: string },
+  options: ProcessOptions & {
+    readonly inspectorScript?: string;
+    readonly recorder?: {
+      readonly command: readonly [string, ...string[]];
+      readonly projectDir: string;
+    };
+  },
   opener: Opener,
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>
 ): Promise<number> {

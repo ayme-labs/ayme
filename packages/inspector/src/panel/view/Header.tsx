@@ -1,4 +1,4 @@
-import type { PointerEvent, Ref } from "react";
+import type { PointerEvent, ReactNode, Ref } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -44,6 +44,7 @@ export function Header({
   onPointerDown,
   collapseRef,
   fullscreen,
+  extra,
 }: {
   layout: Layout;
   theme: ThemePreference;
@@ -57,6 +58,8 @@ export function Header({
   collapseRef?: Ref<HTMLButtonElement>;
   /** Without it, no fullscreen control: nothing offers fullscreen. */
   fullscreen?: { active: boolean; onToggle: () => void };
+  /** SPIKE (one window): what a Session's window adds before the theme. */
+  extra?: ReactNode;
 }) {
   return (
     <header
@@ -83,6 +86,7 @@ export function Header({
       <AymeMark className="h-4.5 w-5.5 flex-none dark:fill-foreground" />
       <h2 className="text-sm font-semibold">ayme</h2>
       <span className="flex-1" />
+      {extra}
       <ThemeSwitch theme={theme} onChange={onThemeChange} />
       {onLayoutChange && (
         <LayoutMenu layout={layout} onChange={onLayoutChange} />

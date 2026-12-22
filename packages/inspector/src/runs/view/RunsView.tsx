@@ -158,7 +158,7 @@ export function RunsView({
   );
 }
 
-type RowProps = Pick<
+export type RowProps = Pick<
   RunsViewProps,
   | "closedRuns"
   | "openResults"
@@ -279,7 +279,7 @@ function RunStatus({ status }: { status: ChildRun["status"] }) {
  * in the same card, with its time and Result. Its reads share their Caller
  * and tool, so a line repeats neither.
  */
-function ReadFold({
+export function ReadFold({
   reads,
   open,
   onToggle,
@@ -368,11 +368,12 @@ function ReadFold({
  * A run: its card, and under it, while it's open, the runs it started, each
  * a run of its own.
  */
-function RunRow({
+export function RunRow({
   run,
   earlierDocument = run.earlierDocument === true,
   nested = false,
   entering = false,
+  after,
   closedRuns,
   openResults,
   flashing,
@@ -391,6 +392,9 @@ function RunRow({
   nested?: boolean;
   /** Whether it slides in as it appears. */
   entering?: boolean;
+  /** SPIKE (one window): what the row says under its card, such as the
+   * steps a recording took of it. */
+  after?: ReactNode;
 }) {
   const open = !closedRuns.has(run.id);
   return (
@@ -436,6 +440,7 @@ function RunRow({
             ))}
           </ol>
         )}
+        {after}
       </div>
     </li>
   );
