@@ -65,17 +65,17 @@ describe("StructuralObservationSession", () => {
     ]);
   });
 
-  it("orders visits by the session timeline and ignores normalized duplicate URLs", () => {
-    const session = sessionWithClock([20, 10, 30]);
+  it("orders visits as they were recorded and ignores normalized duplicate URLs", () => {
+    const session = sessionWithClock([10, 20, 30]);
 
     session.recordNavigation({
       pageId: PAGE,
-      url: "https://example.test/two",
+      url: "https://example.test/one",
       cause: "initial",
     });
     session.recordNavigation({
       pageId: PAGE,
-      url: "https://example.test/one",
+      url: "https://example.test/two",
       cause: "navigate",
     });
     const duplicate = session.recordNavigation({

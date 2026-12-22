@@ -25,38 +25,29 @@ export type StructuralVisitSnapshot = {
 };
 
 function nextVisitBoundaryIndex(
-  entries: ReadonlyArray<StructuralTimelineEntry>,
+  entries: ReadonlyArray<StructuralNavigationEntry>,
   fromIndex: number
 ): number {
   const pageId = entries[fromIndex]?.pageId;
   for (let index = fromIndex + 1; index < entries.length; index += 1) {
     const entry = entries[index]!;
-    if (
-      entry.kind === "navigation" &&
-      entry.startedVisitId !== undefined &&
-      entry.pageId === pageId
-    )
+    if (entry.startedVisitId !== undefined && entry.pageId === pageId)
       return index;
   }
   return entries.length;
 }
 
 function collectVisitUrls(
-  entries: ReadonlyArray<StructuralTimelineEntry>,
+  entries: ReadonlyArray<StructuralNavigationEntry>,
   openingIndex: number
 ): string[] {
   const opening = entries[openingIndex];
-  if (opening?.kind !== "navigation")
-    throw new Error("Expected a visit-opening navigation entry.");
+  if (!opening) throw new Error("Expected a visit-opening navigation entry.");
   const urls = [opening.toUrl];
   const endIndex = nextVisitBoundaryIndex(entries, openingIndex);
   for (let index = openingIndex + 1; index < endIndex; index += 1) {
     const entry = entries[index]!;
-    if (
-      entry.kind !== "navigation" ||
-      entry.startedVisitId !== undefined ||
-      entry.pageId !== opening.pageId
-    )
+    if (entry.startedVisitId !== undefined || entry.pageId !== opening.pageId)
       continue;
     if (!urls.includes(entry.toUrl)) urls.push(entry.toUrl);
   }
@@ -64,13 +55,12 @@ function collectVisitUrls(
 }
 
 function deriveVisitsFromEntries(
-  entries: ReadonlyArray<StructuralTimelineEntry>
+  entries: ReadonlyArray<StructuralNavigationEntry>
 ): StructuralVisitSnapshot[] {
   const visits: StructuralVisitSnapshot[] = [];
   for (let index = 0; index < entries.length; index += 1) {
     const entry = entries[index]!;
-    if (entry.kind !== "navigation" || entry.startedVisitId === undefined)
-      continue;
+    if (entry.startedVisitId === undefined) continue;
     visits.push({
       id: entry.startedVisitId,
       pageId: entry.pageId,
@@ -124,14 +114,12 @@ export type StructuralObservationEntry = {
   readonly tree: StructuralTreeEvidence;
 };
 
-export type StructuralTimelineEntry = StructuralNavigationEntry;
-
 /**
- * A session-wide store of navigations, visit starts among them, kept in the order of their
- * monotonic `at` timestamp. Observations go to the identity ledger only.
+ * A session-wide store of navigations, visit starts among them, kept in the order they were
+ * recorded. Observations go to the identity ledger only.
  */
 export class StructuralTimeline {
-  private readonly _entries: StructuralTimelineEntry[] = [];
+  private readonly _entries: StructuralNavigationEntry[] = [];
 
   visits(): ReadonlyArray<StructuralVisitSnapshot> {
     return deriveVisitsFromEntries(this._entries);
@@ -140,20 +128,14 @@ export class StructuralTimeline {
   latestNavigationUrlForPage(pageId: PageId): string | null {
     let latest: string | null = null;
     for (const entry of this._entries) {
-      if (entry.kind !== "navigation" || entry.pageId !== pageId) continue;
+      if (entry.pageId !== pageId) continue;
       latest = entry.toUrl;
     }
     return latest;
   }
 
   recordNavigation<T extends StructuralNavigationEntry>(entry: T): T {
-    this._insert(entry);
+    this._entries.push(entry);
     return entry;
-  }
-
-  private _insert(entry: StructuralTimelineEntry): void {
-    let index = this._entries.length;
-    while (index > 0 && this._entries[index - 1]!.at > entry.at) index -= 1;
-    this._entries.splice(index, 0, entry);
   }
 }
