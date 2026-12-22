@@ -114,6 +114,8 @@ export type Slot = {
   ): RootState;
   /** The Structural Ref of each of the elements, named where it has none. */
   mint(host: HostKey, elements: readonly Element[]): string[];
+  /** A ref for each of the elements that names it for as long as it lives. */
+  pin(host: HostKey, elements: readonly Element[]): string[];
   /** Whether `ref`, now or before, names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
   /** `host`'s probe run `round` completed: its roots are the ones captures place now. */
@@ -276,6 +278,8 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     ) => roots.probe(host, elements, request),
     mint: (_host: HostKey, elements: readonly Element[]) =>
       elements.map(refs.nameOf),
+    pin: (_host: HostKey, elements: readonly Element[]) =>
+      elements.map(refs.syntheticRefOf),
     names: (
       _host: HostKey,
       [element, ...others]: readonly Element[],

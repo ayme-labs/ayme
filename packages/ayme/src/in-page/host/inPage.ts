@@ -121,6 +121,11 @@ export type InPage = {
    */
   mint(target: Locator): Promise<string[]>;
   /**
+   * A ref for each element `target` matches that names it for as long as it
+   * lives, however often captures rename it.
+   */
+  pin(target: Locator): Promise<string[]>;
+  /**
    * The ref each of `refs` names its element by now, in the order given: one
    * a probe or a reach gave before a capture marked the element gives way to
    * the capture's. Undefined for a ref whose element left the document.
@@ -435,6 +440,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         return callOn<RootState>(root, "probe", request);
       },
       mint: (target) => callOn<string[]>(target, "mint"),
+      pin: (target) => callOn<string[]>(target, "pin"),
       async currentRefs(refs) {
         if (refs.length === 0) return [];
         return call<(string | undefined)[]>("currentRefs", [refs]);

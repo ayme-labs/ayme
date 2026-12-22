@@ -308,10 +308,11 @@ export function createPomRegistry(
     // that is slow to read does not hold back the others' tools. The probe
     // ends only once every observation has, even when a subscriber throws,
     // so a later probe's observation is never overwritten by an older one.
+    const reading = driver.reading();
     const settled = await Promise.allSettled(
       [...registeredPoms].map(async (registration) => {
         const observed = await observePageObject(
-          driver,
+          reading,
           registration.instance,
           registration.manifest,
           projectDir
@@ -457,7 +458,7 @@ export function createPomRegistry(
     // failures are.
     const clashes = sameNamedClashes();
     const read = await readTree(
-      driver,
+      driver.reading(),
       [...registeredPoms],
       pageObjectIds,
       capture,
@@ -494,7 +495,7 @@ export function createPomRegistry(
   async function listRegisteredPomTargets(): Promise<RegisteredPomTarget[]> {
     await driver.probed();
     return resolveTargets(
-      driver,
+      driver.reading(),
       [...registeredPoms].flatMap((registration) => registration.targetSources)
     );
   }
