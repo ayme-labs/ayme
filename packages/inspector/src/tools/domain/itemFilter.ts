@@ -24,11 +24,7 @@ export function filterItems(
   const needle =
     items.length > unfilteredItems ? query.trim().toLowerCase() : "";
   const found = new Set(
-    items.filter((item) =>
-      `${item.name} ${item.label} ${canRun(item) ? "" : whyNot(item)}`
-        .toLowerCase()
-        .includes(needle)
-    )
+    items.filter((item) => textOf(item).toLowerCase().includes(needle))
   );
   return {
     shown: items.filter(
@@ -36,4 +32,10 @@ export function filterItems(
     ),
     found: found.size,
   };
+}
+
+/** What the picker shows of an item. */
+function textOf(item: CollectionItem) {
+  const text = `${item.name} ${item.label}`;
+  return canRun(item) ? text : `${text} ${whyNot(item)}`;
 }

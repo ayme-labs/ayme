@@ -40,6 +40,7 @@ export function ToolRow({
         className={cn(
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           "max-w-full font-mono text-xs",
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
           !available && "text-muted-foreground"
         )}
       />

@@ -35,9 +35,10 @@ import {
   type Run,
 } from "../../runs/domain";
 import type { Field, FieldGroup } from "../domain/fields";
+import { whyNot } from "../domain/availability";
+import type { FilteredItems } from "../domain/itemFilter";
 import type { RunCardLook } from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
-import type { FilteredItems } from "../domain/itemFilter";
 import { ItemPicker } from "./ItemPicker";
 
 /**
@@ -115,28 +116,16 @@ export function RunCardView({
   form: ReactNode;
 }) {
   const { present, available } = tool;
-  const { press, showBody } = look;
-  const runButton = press.kind !== "absent" && (
-    <Button
-      type="submit"
-      size="xs"
-      disabled={look.runDisabled}
-      title={look.runTitle}
-    >
-      <PlayIcon className="size-3.5" aria-hidden />
-      Run
-    </Button>
-  );
+  const { showBody } = look;
+  const runButton = <RunButton look={look} />;
   const name = (
     <QualifiedName
       name={tool.action}
       className="font-mono text-xs font-semibold"
     />
   );
-  // The picker, once it shows, says why its picked item can't run.
-  const reasonLine = present && !available && !(picking && showBody) && (
-    <ReasonLine reason={tool.reason} />
-  );
+  // The picker says why its picked item can't run.
+  const reasonLine = <WhyUnavailable tool={tool} said={picking && showBody} />;
 
   return (
     <form
@@ -465,8 +454,25 @@ function WaitingForTurn() {
   );
 }
 
-/** Why the session would refuse a call, or that nobody said why. */
-function ReasonLine({ reason }: { reason: string | undefined }) {
+/** Presses Run, while the action is on the page. */
+function RunButton({ look }: { look: RunCardLook }) {
+  if (look.press.kind === "absent") return null;
+  return (
+    <Button
+      type="submit"
+      size="xs"
+      disabled={look.runDisabled}
+      title={look.runTitle}
+    >
+      <PlayIcon className="size-3.5" aria-hidden />
+      Run
+    </Button>
+  );
+}
+
+/** Why the session would refuse a call, unless the picker already says it. */
+function WhyUnavailable({ tool, said }: { tool: RunnableTool; said: boolean }) {
+  if (!tool.present || tool.available || said) return null;
   return (
     <p
       role="note"
@@ -474,7 +480,7 @@ function ReasonLine({ reason }: { reason: string | undefined }) {
       className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground"
     >
       <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
-      <span className="wrap-anywhere">{reason || "No reason given."}</span>
+      <span className="wrap-anywhere">{whyNot(tool)}</span>
     </p>
   );
 }

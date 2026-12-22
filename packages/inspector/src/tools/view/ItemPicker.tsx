@@ -36,7 +36,7 @@ export function ItemPicker({
 }) {
   const many = items.length > unfilteredItems;
   // Where Tab enters: the picked item, or the first while none is.
-  const tabStop = target ?? shown[0];
+  const tabStop = (target ?? shown[0])?.path;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-1.5 text-xs">
@@ -78,7 +78,7 @@ export function ItemPicker({
               key={candidate.path}
               item={candidate}
               on={candidate.path === target?.path}
-              tabStop={candidate.path === tabStop?.path}
+              tabStop={candidate.path === tabStop}
               onPick={onPick}
               onHover={onHover}
             />
@@ -124,6 +124,7 @@ function ItemRow({
         "flex w-full flex-none items-start gap-2 rounded-sm px-2 py-1.25 text-left text-xs hover:bg-muted",
         focusRing,
         pressable,
+        // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
         on && "bg-primary/10 hover:bg-primary/10"
       )}
       onClick={() => onPick(item)}
@@ -135,6 +136,7 @@ function ItemRow({
         className={cn(
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           "mt-px size-3.5 flex-none rounded-full border border-input bg-background",
+          // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
           on && "border-4 border-primary"
         )}
       />
@@ -143,7 +145,9 @@ function ItemRow({
           className={cn(
             // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
             "flex min-w-0 gap-1.5",
+            // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator,BooleanLiteral: Tailwind classes are styling, which no test reads.
             !runs && "text-muted-foreground",
+            // Stryker disable next-line StringLiteral,ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
             on && "font-semibold text-primary"
           )}
         >
@@ -169,13 +173,11 @@ function ItemRow({
   );
 }
 
-/** Scrolls the box, as it opens, to a picked item below its edge. */
+/** Scrolls the box, as it opens, to have the picked item in its middle. */
 function showPicked(box: HTMLElement | null) {
-  const picked = box?.querySelector('[aria-checked="true"]');
+  const picked = box?.querySelector<HTMLElement>('[aria-checked="true"]');
   if (!box || !picked) return;
-  const below =
-    picked.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
-  if (below > 0) box.scrollTop += below + 6;
+  box.scrollTop = picked.offsetTop - box.offsetTop - box.clientHeight / 2;
 }
 
 /**
