@@ -17,7 +17,10 @@ const allowedSlices = {
   session: [],
   "page-objects": ["session"],
   playwright: ["session", "page-objects"],
-  process: ["session", "page-objects", "playwright"],
+  // The Tab Host is written against Playwright's types, which e2e's tabs are
+  // put into the shape of.
+  e2e: ["session", "page-objects", "playwright"],
+  process: ["session", "page-objects", "playwright", "e2e"],
 };
 const slices = Object.keys(allowedSlices);
 const testFiles = ["src/**/*.test.ts"];
@@ -94,7 +97,7 @@ const frontDoorFromRoot = {
 // (docs/testing.md#code-a-real-browser-runs), so plain logic, which they
 // measure, stays out of it: only the layer's front door reaches it, to hand
 // out the adapter.
-const live = "src/playwright/infrastructure/live/**";
+const live = "src/*/infrastructure/live/**";
 const noLive = {
   regex: String.raw`^\.\.?/(.*/)?live/`,
   message:
@@ -147,17 +150,25 @@ export default [
       otherEffectPackages,
       frontDoor,
     ],
-    { ignores: [...testFiles, "src/playwright/**"] }
+    { ignores: [...testFiles, "src/playwright/**", "src/e2e/**"] }
   ),
   restricted(
-    ["src/playwright/**/*.ts"],
+    ["src/playwright/**/*.ts", "src/e2e/**/*.ts"],
     [playwrightTypesOnly, otherEffectPackages, noLive, frontDoor],
-    { ignores: [...testFiles, live, "src/playwright/infrastructure/index.ts"] }
+    {
+      ignores: [
+        ...testFiles,
+        live,
+        "src/playwright/infrastructure/index.ts",
+        "src/e2e/infrastructure/index.ts",
+      ],
+    }
   ),
   restricted(
     [
-      "src/playwright/infrastructure/live/**",
+      live,
       "src/playwright/infrastructure/index.ts",
+      "src/e2e/infrastructure/index.ts",
     ],
     [playwrightTypesOnly, otherEffectPackages, frontDoor],
     { ignores: testFiles }

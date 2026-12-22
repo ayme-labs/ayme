@@ -205,7 +205,7 @@ export function constructPageObject<T extends object>(
   const { className } = compiledManifestOf(PomClass);
   try {
     // Synchronous, since a constructor cannot reject: `new` never awaits what it returns.
-    return { value: new PomClass(page) };
+    return { value: new PomClass(page as never) };
   } catch (error) {
     return {
       failure: failureOf(className, "constructor", error, projectDir),

@@ -8,6 +8,11 @@ allowBuilds:
   esbuild: true
   lefthook: true
   unrs-resolver: false
+minimumReleaseAgeExclude:
+  - "@e2e-dev/core@0.27.0-beta.0"
+  - "@e2e-dev/dom@0.0.1-beta.0"
+  - "@e2e-dev/web@0.18.0-beta.0"
+  - e2e@0.27.0-beta.0
 patchedDependencies:
   # The runner reports module-load mutants as runtime errors. Keep them in the
   # mutation score by reporting a failed test file, so they count as killed.

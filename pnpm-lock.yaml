@@ -48,6 +48,62 @@ importers:
         specifier: ^8.68.0
         version: 8.68.0(eslint@10.9.1(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3)
 
+  apps/e2e-fixture:
+    dependencies:
+      "@ayme-dev/ayme":
+        specifier: workspace:*
+        version: link:../../packages/ayme
+    devDependencies:
+      "@ayme-dev/cli":
+        specifier: workspace:*
+        version: link:../../packages/cli
+      "@ayme-dev/eslint-config":
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
+      "@ayme-dev/typescript-config":
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      "@e2e-dev/web":
+        specifier: 0.18.0-beta.0
+        version: 0.18.0-beta.0(@e2e-dev/core@0.27.0-beta.0)(e2e@0.27.0-beta.0)
+      "@types/node":
+        specifier: ^24.0.0
+        version: 24.13.3
+      e2e:
+        specifier: 0.27.0-beta.0
+        version: 0.27.0-beta.0
+      eslint:
+        specifier: ^10.9.1
+        version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  apps/e2e-fixture-playwright:
+    dependencies:
+      "@ayme-dev/ayme":
+        specifier: workspace:*
+        version: link:../../packages/ayme
+    devDependencies:
+      "@ayme-dev/cli":
+        specifier: workspace:*
+        version: link:../../packages/cli
+      "@ayme-dev/eslint-config":
+        specifier: workspace:*
+        version: link:../../packages/eslint-config
+      "@ayme-dev/typescript-config":
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      "@playwright/test":
+        specifier: ^1.66.0
+        version: 1.66.0
+      eslint:
+        specifier: ^10.9.1
+        version: 10.9.1(jiti@2.7.0)(supports-color@10.2.2)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   apps/eval-first-install:
     devDependencies:
       "@ayme-dev/ayme":
@@ -73,7 +129,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   apps/eval-formbricks:
     devDependencies:
@@ -106,7 +162,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   apps/inspector-fixture:
     dependencies:
@@ -305,7 +361,7 @@ importers:
         version: 8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
       vue-eslint-parser:
         specifier: ^10.5.1
         version: 10.5.1(eslint@10.9.1(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
@@ -408,7 +464,7 @@ importers:
         version: typescript@5.4.5
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/browser:
     dependencies:
@@ -454,7 +510,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/cli:
     dependencies:
@@ -512,7 +568,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/core:
     dependencies:
@@ -552,7 +608,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/design-system:
     dependencies:
@@ -634,7 +690,7 @@ importers:
         version: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
 
   packages/eslint-config:
     dependencies:
@@ -747,7 +803,7 @@ importers:
         version: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
 
   packages/mcp:
     dependencies:
@@ -848,7 +904,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
 
   packages/recorder-window:
     devDependencies:
@@ -938,7 +994,7 @@ importers:
         version: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       ws:
         specifier: ^8.22.0
         version: 8.22.0
@@ -999,7 +1055,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/test-config:
     dependencies:
@@ -1009,7 +1065,7 @@ importers:
     devDependencies:
       vitest:
         specifier: ^5.1.0
-        version: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/typescript-config: {}
 
@@ -1018,6 +1074,13 @@ packages:
     resolution:
       {
         integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==,
+      }
+    engines: { node: ">=22" }
+
+  "@ai-sdk/provider@4.0.43":
+    resolution:
+      {
+        integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==,
       }
     engines: { node: ">=22" }
 
@@ -1751,6 +1814,27 @@ packages:
       ai:
         optional: true
 
+  "@e2e-dev/core@0.27.0-beta.0":
+    resolution:
+      {
+        integrity: sha512-uJ1n7Jjl6pM9Edcr7NEbHXSwISbYFQNtnEbxkuDtDt9TINJm+4H3apUwY5kvHd0AcHxTfpL0BtL/8BZy2oXyrw==,
+      }
+    engines: { node: ^22.22.3 || >=24.8.0 }
+    peerDependencies:
+      ai: ^7.0.0
+    peerDependenciesMeta:
+      ai:
+        optional: true
+
+  "@e2e-dev/dom@0.0.1-beta.0":
+    resolution:
+      {
+        integrity: sha512-JbyxQZjeGENea0WEL4mLRCXZVzW65JFIB6ckyYsLhygFztHnlfIJ/p32BC4ARxESJqIzQK0g2GLMV71gRxU1IA==,
+      }
+    engines: { node: ^22.22.3 || >=24.8.0 }
+    peerDependencies:
+      "@e2e-dev/core": 0.27.0-beta.0
+
   "@e2e-dev/web@0.17.0":
     resolution:
       {
@@ -1765,10 +1849,30 @@ packages:
       e2e:
         optional: true
 
+  "@e2e-dev/web@0.18.0-beta.0":
+    resolution:
+      {
+        integrity: sha512-KIuPGXw2W8+qnbwmTi4hjKpsQr2UPacw4XryLGPndmv56F/NxpJin4+1TTIwj5Ppsst1BNgpAd7yMW62zH/yYQ==,
+      }
+    engines: { node: ^22.22.3 || >=24.8.0 }
+    hasBin: true
+    peerDependencies:
+      "@e2e-dev/core": 0.27.0-beta.0
+      e2e: 0.27.0-beta.0
+    peerDependenciesMeta:
+      e2e:
+        optional: true
+
   "@emnapi/core@1.10.0":
     resolution:
       {
         integrity: sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw==,
+      }
+
+  "@emnapi/core@2.0.0-beta.3":
+    resolution:
+      {
+        integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==,
       }
 
   "@emnapi/runtime@1.10.0":
@@ -1777,10 +1881,22 @@ packages:
         integrity: sha512-ewvYlk86xUoGI0zQRNq/mC+16R1QeDlKQy21Ki3oSYXNgLb45GV1P6A0M+/s6nyCuNDqe5VpaY84BzXGwVbwFA==,
       }
 
+  "@emnapi/runtime@2.0.0-beta.3":
+    resolution:
+      {
+        integrity: sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ==,
+      }
+
   "@emnapi/wasi-threads@1.2.1":
     resolution:
       {
         integrity: sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w==,
+      }
+
+  "@emnapi/wasi-threads@2.2.0":
+    resolution:
+      {
+        integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==,
       }
 
   "@enekesabel/playwright-lite@0.10.1":
@@ -2436,6 +2552,13 @@ packages:
       }
     engines: { node: ">=20" }
 
+  "@modelcontextprotocol/core@2.6.0":
+    resolution:
+      {
+        integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==,
+      }
+    engines: { node: ">=20" }
+
   "@modelcontextprotocol/ext-apps@2.0.4":
     resolution:
       {
@@ -2461,6 +2584,13 @@ packages:
     resolution:
       {
         integrity: sha512-rgR9yxSaAJ+bcsi/XroT/S2AfPiIWloXAnrdfYSCms9ivVju0ishu/wW0J21Ho6+ZOR1r7RyeRbjiRuF87ix5Q==,
+      }
+    engines: { node: ">=20" }
+
+  "@modelcontextprotocol/server@2.6.0":
+    resolution:
+      {
+        integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==,
       }
     engines: { node: ">=20" }
 
@@ -2593,6 +2723,16 @@ packages:
       "@emnapi/core": ^1.7.1 || ^2.0.0-alpha.4
       "@emnapi/runtime": ^1.7.1 || ^2.0.0-alpha.4
 
+  "@napi-rs/wasm-runtime@1.3.0":
+    resolution:
+      {
+        integrity: sha512-S3gO1nTb64lybyfaHQ4MCRqCvNK34ikSCjkd56vZfSYbOpAHJ+C8Word1j98tZ2J0U8Ao8tG/d4uhSusnNbjNA==,
+      }
+    engines: { node: ^20.19.0 || ^22.13.0 || >=23.5.0 }
+    peerDependencies:
+      "@emnapi/core": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6
+      "@emnapi/runtime": ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3 || 2.0.0-beta.4 || 2.0.0-beta.5 || 2.0.0-beta.6
+
   "@noble/hashes@1.8.0":
     resolution:
       {
@@ -2605,6 +2745,13 @@ packages:
       {
         integrity: sha512-TUqERXGNTifZ9y2g3wPxQrw3HpHv/02DsW3D90T9x0hhonrL1ZqpSmNrU2XkoIq0fP1N6gZfVQzy2Fw1ZvGBNg==,
       }
+
+  "@opentelemetry/api@1.9.1":
+    resolution:
+      {
+        integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==,
+      }
+    engines: { node: ">=8.0.0" }
 
   "@oxc-parser/binding-android-arm-eabi@0.148.0":
     resolution:
@@ -2619,6 +2766,15 @@ packages:
     resolution:
       {
         integrity: sha512-IGhHufQ5uRhivrpzCcUJ92Mj4kYyFVhghaWk9hgZP/b+7WxdzdhFqBbH+PwEcfssDdIW10YHXcFvWib3kMX4Zg==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [android]
+
+  "@oxc-parser/binding-android-arm-eabi@0.163.0":
+    resolution:
+      {
+        integrity: sha512-EdwShyRtcG63aI4BiCzFoqEE0HVCL11ppei8pXPyY16ZprCxVpSpG8sNQgImfv+HNrgw4MafQFnP/Y7JYfNnQw==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm]
@@ -2642,6 +2798,15 @@ packages:
     cpu: [arm64]
     os: [android]
 
+  "@oxc-parser/binding-android-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-eaVEqtsXYBNEhf0NJEO1zV39WcOcze6rr69jMIFQe7T8om2Z+xPgjRKoc8n/06ybptGfVmC5MOfPoUcM34I5Nw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [android]
+
   "@oxc-parser/binding-darwin-arm64@0.148.0":
     resolution:
       {
@@ -2655,6 +2820,15 @@ packages:
     resolution:
       {
         integrity: sha512-W5ULJkX2YAZAi6h2gkWCZCq1Ws5ZTIejBXjQP3tdf/UOeJaNQes4Vo5659/szYrFoBTef+WWcOU4HaY3TT4OYQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [darwin]
+
+  "@oxc-parser/binding-darwin-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-FS6hiNDgUsMYtJJm3eYhw/RWn3QeFYgajFhEvtn8ABzMUZZ94LTEK72SnFrj28YtfM9WOIyjNo+Vnvt1+lncbg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -2678,6 +2852,15 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  "@oxc-parser/binding-darwin-x64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-aVPIFysXKhk1VvjrbwyVnXMn15tPHODAq24d3HPIJfIZ5F39CVmW2WyrS6OZq6ilWUxyPsE6NFw8zxTxcH9mmw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [darwin]
+
   "@oxc-parser/binding-freebsd-x64@0.148.0":
     resolution:
       {
@@ -2691,6 +2874,15 @@ packages:
     resolution:
       {
         integrity: sha512-P1Ay7bTnFJarHefoBOOrzZ8ynRluk0w92p/+PwkAYgg38Fh5Z2eQN2slzYqODyNQRDd2YrdecLV038V6KmqfXw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [freebsd]
+
+  "@oxc-parser/binding-freebsd-x64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-B8K2Jan8ZLp54dX97GEFn9bcgm4EGiwFjmErQJHHEh2eLKu/4C8qHc4Kenn5uBiX/FyFVE+KlA/+iUhlEjJ98g==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [x64]
@@ -2714,6 +2906,15 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  "@oxc-parser/binding-linux-arm-gnueabihf@0.163.0":
+    resolution:
+      {
+        integrity: sha512-Gj7dkhnEK1kYi8tE/80qw26B3DybSD1wMZ8z4JPUKBf6wWNH2wrtHiLoi6LLfBRSEji7PFHtq+KVoGfnbuIBnQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [linux]
+
   "@oxc-parser/binding-linux-arm-musleabihf@0.148.0":
     resolution:
       {
@@ -2727,6 +2928,15 @@ packages:
     resolution:
       {
         integrity: sha512-B55bnJn8XMC8NDBbEsL6Za2ZuFx6RIG49GMSlHYfpIc2pWQ6sbJRwarP+iKXnPgpJ1N7wfOAotMp58NUYjzQaQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [linux]
+
+  "@oxc-parser/binding-linux-arm-musleabihf@0.163.0":
+    resolution:
+      {
+        integrity: sha512-VLQ9XNMMX83XNKULVFCPfr/X6RyTpABmxYLiPb1raLL+H+cJIkm/oD7Y+W/VENqT7s+mpDWi2XJ9ZJvGWnFQJQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm]
@@ -2746,6 +2956,16 @@ packages:
     resolution:
       {
         integrity: sha512-YKVHxONDpWXTPfilLv2MKvaI7VbYnKHARr5wJ3KKKGk0OkauDc0tVFyZlKFwIy9+br46fh8AjTVCnz6+9gKxVA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-parser/binding-linux-arm64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-BpxuIxnTCtF2ijcPdxB7MrpUxwsoG+ELWtVjhHDtw3bRvEnUEDATXdOJm5zkiAEjk3cf04ZjxanFKAIK9r7jUw==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -2772,6 +2992,16 @@ packages:
     os: [linux]
     libc: [musl]
 
+  "@oxc-parser/binding-linux-arm64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-cHR9uPbRKyEf2WVq4srH0RQc/DOu2T5KN9uoPC6WVlzfFl3VrfRYpQ31KvyiAI4VTIteMrq7Zlq4ebv+UD+8fw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
   "@oxc-parser/binding-linux-ppc64-gnu@0.148.0":
     resolution:
       {
@@ -2786,6 +3016,16 @@ packages:
     resolution:
       {
         integrity: sha512-h/tr4lWGdRXs4rUktl84Z0CprQhdDlxN4D82/cCcoKr0Kb4TEIJriXZVqHPznp12/uBWcV+BiihUBPbeyZm1KQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-parser/binding-linux-ppc64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-S4MMdcgM6Ru29bJksCjMMusFC3oqClHZFvWnXSV9uRHc7ohCmtA7UrckNtKsDteWrruRG71i6DvSOz7/R72BzQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [ppc64]
@@ -2812,6 +3052,16 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  "@oxc-parser/binding-linux-riscv64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-enwfUrsQw0GdGhD9ZySQUr8RdUvoPdklS86wBt/SwXS8QMaUJFjoG8Z0NdF6dW7zm2hdqx/6eQMetCQHk/vmkQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
   "@oxc-parser/binding-linux-riscv64-musl@0.148.0":
     resolution:
       {
@@ -2826,6 +3076,16 @@ packages:
     resolution:
       {
         integrity: sha512-1uI9RghjO7/JQzkL9M/EDnG0Egy5z4v3k5TCUbPESZVUawHEmC52MMnCLe7f2CjMtiLjsm879CnO2HkRtsECNA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [riscv64]
+    os: [linux]
+    libc: [musl]
+
+  "@oxc-parser/binding-linux-riscv64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-q27hA2uhtOe7nh1rNhZQPJS6s+hG+SNPZ6KuDU8uAeHqDtOeZ8wmfOqWhkLBp1kNjHWRygccMBjRS/X2R+VtEQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [riscv64]
@@ -2852,6 +3112,16 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  "@oxc-parser/binding-linux-s390x-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-G5bxzH782eeLlfS3wy28JlmkIWODOIyjQLUD2ysbTydO2qMIG32TYlx0Ds93xAkmUWcT+r8orE32hcHULu92XA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
   "@oxc-parser/binding-linux-x64-gnu@0.148.0":
     resolution:
       {
@@ -2866,6 +3136,16 @@ packages:
     resolution:
       {
         integrity: sha512-v44/JCrzpIof2jAJwF9W1j9l7mZKEaKihd8vBECBaNyIPcOiO4dtkeGX51MxnGmrJbsltdvTJb60VXLyMyAD2w==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-parser/binding-linux-x64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-fmyAqvPl5wXPzhrDZ3If61J7QKXh6cld3kZNp+oiX3eOw++L4ynAIi9bs318hs0VjwijdZ5R3cmGl9HiRasyFg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [x64]
@@ -2892,6 +3172,16 @@ packages:
     os: [linux]
     libc: [musl]
 
+  "@oxc-parser/binding-linux-x64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-+1JoDuXJpLgRNLCtLxj0ewtvI6Jj7Oa0+lvEqFdS2xUNk4QQQf2e6g00EdEWn/6g4/KzxM8gIrNlicYvKdhWsg==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
   "@oxc-parser/binding-openharmony-arm64@0.148.0":
     resolution:
       {
@@ -2905,6 +3195,15 @@ packages:
     resolution:
       {
         integrity: sha512-kXFdUqEkbB1E66dfqu7sk65w0CaDVp+uPeJ4eOacxBuVgKk/poy+b8/XpFfV443UNB8LUUvzgTzyWLxDQte2Dw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [openharmony]
+
+  "@oxc-parser/binding-openharmony-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-7RsE5OqMdb75IO1P4qe47v4EKqLLpvusSGK/HZreHpSAioz4omUidd4UunD21gL9fMDyaO2q8SD43w3vhHjcYg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -2928,6 +3227,15 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  "@oxc-parser/binding-win32-arm64-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-DaBoBubeDSkL+DyQ1yVLG19a6Uz79FNqEkMaRDv5NO//XQBlghWp2QZTv0hHIB9WYoQivDM1rtZsgygLcDbNSA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [win32]
+
   "@oxc-parser/binding-win32-ia32-msvc@0.148.0":
     resolution:
       {
@@ -2941,6 +3249,15 @@ packages:
     resolution:
       {
         integrity: sha512-vyYZ4gcWUPuPANDj66eBnZ7+CFzUU0pzX28a5armxejWxM7onM3awHkM4PB/al8eEZ3MH8l0AprX/1jXrfGh7Q==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [ia32]
+    os: [win32]
+
+  "@oxc-parser/binding-win32-ia32-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-/Em8iV/9gFgiaw+3w3o2O3y4LAZdzdd2Qd2Xyf08Ja4Y5w5OsPVrCJglblZ7ovcEhI5z7/XUVPoLpm/uSsh2VQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [ia32]
@@ -2964,10 +3281,26 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  "@oxc-parser/binding-win32-x64-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-AKe5AdAVnLnVJhf/g6IqU8ytBlb28hBDY9o+8ORz+6rKQtyyKkmEeTJ+LeF2KuD+EWvYdBvEH4pylqzB3flpOQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [win32]
+
   "@oxc-project/runtime@0.160.0":
     resolution:
       {
         integrity: sha512-6XWuvmQVELB5jlf3CR0dXt5ZjJn9lKWJBy2BetZNU9CbYIvDdqWGZRoVtDhF0jb2TaW8GWx+TawTRQpPPfBSvA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+
+  "@oxc-project/runtime@0.163.0":
+    resolution:
+      {
+        integrity: sha512-g96nmZOYk0xnAgk7qApw880sAFKUqWn5ImOK7yBg/26LLBse9Eh1n3O9c/QZMzcRHCYJsyTDYrouFyejzBnmmA==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
 
@@ -2989,10 +3322,25 @@ packages:
         integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==,
       }
 
+  "@oxc-project/types@0.163.0":
+    resolution:
+      {
+        integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==,
+      }
+
   "@oxc-transform/binding-android-arm-eabi@0.160.0":
     resolution:
       {
         integrity: sha512-yLLB/qCcKJzYi6p5jIr1h/yiDeQZkfRZoqHmaLHEubzh3Rg+lz8N5Hgs3YXaDfNS8PsDu0V/wyGr7iywVqDbDg==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [android]
+
+  "@oxc-transform/binding-android-arm-eabi@0.163.0":
+    resolution:
+      {
+        integrity: sha512-XzhAdpgqlnUukWVN0A0QuoX0zTs42/dyB7f07aolINhQh+mhPympOBsVUBL9qrdgOWajWjo9CCO126I8R81x7g==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm]
@@ -3007,10 +3355,28 @@ packages:
     cpu: [arm64]
     os: [android]
 
+  "@oxc-transform/binding-android-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-pLCD06VpBAI3AyuDy3QutkG3Ncn8VsnbcPulM6mqhS1vgWPs7CtbXHfGhL2UqAne9oPsMet1T6B2z1DGFM2RxQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [android]
+
   "@oxc-transform/binding-darwin-arm64@0.160.0":
     resolution:
       {
         integrity: sha512-tZQj4Fe8qa6VqiDc6i56t/ywwytKeflm8Z4yYwHxHsXPIcJz6cxnHQbg+F20k3W6aDGGfR96IqLQcwSbrbKnLg==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [darwin]
+
+  "@oxc-transform/binding-darwin-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-YuvX4pQ6Jf28vgQlGT52Jy5/pto47mD1K2i23SXKorOGAN9J6eS/xVP7BvTmh6RNNbN3zVcjowKRdVxtUOS6Eg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -3025,10 +3391,28 @@ packages:
     cpu: [x64]
     os: [darwin]
 
+  "@oxc-transform/binding-darwin-x64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-TiHyuPOjXT7psHJJvc9aFXGxPQGfuYqKNBNaMVsgDT2SPpkfpDYdkbuPIZhfJEcMuOJPvyBx6XBBHl4Dmrv3xA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [darwin]
+
   "@oxc-transform/binding-freebsd-x64@0.160.0":
     resolution:
       {
         integrity: sha512-jJyoZCLLn2VhfmxJ9MWhyr5IONoDe94RATo/zmoRF2KKN98kXr2y8KsYf/X7hAQ6zZ3FJOxd7SrBCWKX6dU2FA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [freebsd]
+
+  "@oxc-transform/binding-freebsd-x64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-Cxi3kV6YtUuoiXQmoDeHzaloqrBIGBOYgGKa9Ln9AN34iI0KVEHVlXTNYHwWsZm7HPY2yeCTS5crNuAoGFLwlg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [x64]
@@ -3043,6 +3427,15 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  "@oxc-transform/binding-linux-arm-gnueabihf@0.163.0":
+    resolution:
+      {
+        integrity: sha512-Igq0SBB4o+buXqdgGgyxbTiCPvRG7dRNlIuXA8y/HS9wr4V0tWltZcSzJyyltWH7qBsShA/wb0UxEftP6N/TEg==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [linux]
+
   "@oxc-transform/binding-linux-arm-musleabihf@0.160.0":
     resolution:
       {
@@ -3052,10 +3445,29 @@ packages:
     cpu: [arm]
     os: [linux]
 
+  "@oxc-transform/binding-linux-arm-musleabihf@0.163.0":
+    resolution:
+      {
+        integrity: sha512-492zf5EC5StSDWoCmcNLkbMY4orNz5BnW5XEB4dDjaF+Pk8r2AE32itVBeqKTglGOD89zK3KrdQvSU53Aw7PjA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm]
+    os: [linux]
+
   "@oxc-transform/binding-linux-arm64-gnu@0.160.0":
     resolution:
       {
         integrity: sha512-79Cbl5GFDsJoZ3aH6FAfABJLkMakEjd5X0QQt1xWXnWq43STUG7nCOX+/7Z1exPUHdjKxmZ1NhhvW2YB/ReLDw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-transform/binding-linux-arm64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-ZsvUPDGFOjNLAOc0wGXuXQkDnkZQbeLCqsYw3rqg0OnwT3fRD+bQ4ig+U+PTpuYNQR2uBMUbtQ6ap8p34uAQXQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -3072,10 +3484,30 @@ packages:
     os: [linux]
     libc: [musl]
 
+  "@oxc-transform/binding-linux-arm64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-HxBym9SztLa1FD+r60jP0OMHoQKVu0sCkhfZ41TxajrgLLa3JUsnxnek8UZzcfqQFsmvfOYNZAUNNo67n6Nt6g==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
   "@oxc-transform/binding-linux-ppc64-gnu@0.160.0":
     resolution:
       {
         integrity: sha512-kSEgKT4RPMXJpYZPXG19E8Iht7Xg7jhAl72GF9AH2+4POij+sgb79rNs0E8zfMIUK75H+qBxgVCkHTOw8pwzGQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-transform/binding-linux-ppc64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-K2nlOoj/dhjlYEZyPPlgp1PHyDjMOYi9wAnaIzV6PxryEbYgz3t3jBRENvBKGMSLkhihs0aYP1cC7vg+I02x9Q==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [ppc64]
@@ -3092,10 +3524,30 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  "@oxc-transform/binding-linux-riscv64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-hsBlQHJrcSGENSAKFQxfoNxMlCOBtHFiihwPYrmRnunDX+ZkpUjlm7HsYJsmvD0rV7ibSyW9usW6bVO1CVDaeQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
   "@oxc-transform/binding-linux-riscv64-musl@0.160.0":
     resolution:
       {
         integrity: sha512-53SjmXKuUcrDrSlAEWW6qSZteCH7LG1EMeK/x1qF7ldkP0bG/hFentq89wNcT/LIWUZzAYDMiN47FoDWff6etw==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [riscv64]
+    os: [linux]
+    libc: [musl]
+
+  "@oxc-transform/binding-linux-riscv64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-oGZXlP3zmwl9ylWfjozmpC+4lRUFWfbQkcJ8Jbl6CoXvziu4sZT6uC14Xj1Y9zohC8fF2cH4q+gTXXqgaIXsiQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [riscv64]
@@ -3112,10 +3564,30 @@ packages:
     os: [linux]
     libc: [glibc]
 
+  "@oxc-transform/binding-linux-s390x-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-t8fS6AiXgPc/JfFGVzZjc6jynV/M7ZBzCJOo1EY/+FvgyogcECxU+yMLKhxxD8cxXlgO5CEDjHRU0BioVYVBbA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
   "@oxc-transform/binding-linux-x64-gnu@0.160.0":
     resolution:
       {
         integrity: sha512-pNZ9D24ax9y+ePHqJK09XoC1/d2uvLBCle0x7juyxJR5jWAVGcQ1IHJOAt0mGDIqb8+GalZCXGQzoAgQn9ly0A==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  "@oxc-transform/binding-linux-x64-gnu@0.163.0":
+    resolution:
+      {
+        integrity: sha512-iMOS0m6zAF/IEwCMP70hJ/Euc+wte2wUza3vsN3vvhkTBlITnDlNQafjl166hWOigdpRoHROmmEMDd3E+1sthg==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [x64]
@@ -3132,10 +3604,29 @@ packages:
     os: [linux]
     libc: [musl]
 
+  "@oxc-transform/binding-linux-x64-musl@0.163.0":
+    resolution:
+      {
+        integrity: sha512-vooFrvpvpUwRWyR4iSSiealfuTk/NerwELWLUn6CuyGIW/uz6H9j28Q8cUlNuf8oJRY9T/Zykbe2YyhRKXzdGQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
   "@oxc-transform/binding-openharmony-arm64@0.160.0":
     resolution:
       {
         integrity: sha512-56O951UV9yXExALiPJDzLL3SgSU2TdaTQ/rYfjmro95zurPOPsrv/FcPqMOvlPjcZ/4jW0Qn8jZ3n0CVX/jUbA==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [openharmony]
+
+  "@oxc-transform/binding-openharmony-arm64@0.163.0":
+    resolution:
+      {
+        integrity: sha512-d6z4eXmhmOlNYPT1qERatIipPB8nm8s5S4AkkVoM1zuR5MesIGvi6FP+aeqoX1e264unNX9QT09tvt/EYthJnQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [arm64]
@@ -3150,6 +3641,15 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  "@oxc-transform/binding-win32-arm64-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-S1B+KY2n5xeln4fLaW9VerhEp1w7V79lRLUMCoFCLwksO4n79gz+edjpqCsXLbxVq5/UzCWYtR6LWUtYVGwycQ==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [arm64]
+    os: [win32]
+
   "@oxc-transform/binding-win32-ia32-msvc@0.160.0":
     resolution:
       {
@@ -3159,10 +3659,28 @@ packages:
     cpu: [ia32]
     os: [win32]
 
+  "@oxc-transform/binding-win32-ia32-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-3cOALviuj2D0NXREQE/iY58we3VxwFl3Vye3ULOG22jA0pegymTaVakJCsrXT393NfOeyC1V7Aom4kkIoGgxag==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [ia32]
+    os: [win32]
+
   "@oxc-transform/binding-win32-x64-msvc@0.160.0":
     resolution:
       {
         integrity: sha512-n1Hfl76bIOWtze1IMhndmASoLJPYUGEh4x/Aw+5T/YN2r6LutbPuI28zObrkVO3B1CFvyHzWJHGamcqHGZSI6Q==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+    cpu: [x64]
+    os: [win32]
+
+  "@oxc-transform/binding-win32-x64-msvc@0.163.0":
+    resolution:
+      {
+        integrity: sha512-X82YSfG0848KPpQ4LcahuW8rsy/YiL6Unr38OanO8J+UTXBcmGIga+s9bAFh97Onjw9UIH4EOLBBXflDfzzrKQ==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
     cpu: [x64]
@@ -4491,6 +5009,149 @@ packages:
       "@stryker-mutator/core": 10.1.1
       vitest: ">=2.0.0"
 
+  "@swc/anyfiles-image-android-arm-eabi@0.4.0":
+    resolution:
+      {
+        integrity: sha512-+h8ekIeokMQlzLk14PWxsfhHiQYRlaopznWy42z32telM72/AwAanqSFLVbfU+uouAE9dpjwI1Q7ezp9y+NXAA==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm]
+    os: [android]
+
+  "@swc/anyfiles-image-android-arm64@0.4.0":
+    resolution:
+      {
+        integrity: sha512-6pRI7keOL4K8YYot/78uNk1MKqxHUspzdurK3WHVpglDxUtVtY4aX1ZOE60yJr2/0YhKAlXO7/DPflf7q8wR2g==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm64]
+    os: [android]
+
+  "@swc/anyfiles-image-darwin-arm64@0.4.0":
+    resolution:
+      {
+        integrity: sha512-gE0O/yvcGkvOcfm44wOJetBPDx02XDSimr8gpz8/nkdZdUdtcv64Iz2l6zDASI7ypfY45g797+qndw26Sh+BUA==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm64]
+    os: [darwin]
+
+  "@swc/anyfiles-image-darwin-x64@0.4.0":
+    resolution:
+      {
+        integrity: sha512-WrfVS8BhHw1zDK7/fp8npOkzc4tcBfCRVhVca6NXZkFlnnEX7xHFQcb8B4kyLPINAnXDxTQzVJgTMSIhxNphHQ==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [x64]
+    os: [darwin]
+
+  "@swc/anyfiles-image-freebsd-x64@0.4.0":
+    resolution:
+      {
+        integrity: sha512-ybZJlX84FFEQUSBW5g5pn8JOyQ6YuFCm44/Q9nY6r69U6g7j+GfsCYEaoT3TeLbW7HH6/9J/2+nr8COFJn4eGA==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [x64]
+    os: [freebsd]
+
+  "@swc/anyfiles-image-linux-arm-gnueabihf@0.4.0":
+    resolution:
+      {
+        integrity: sha512-spzlIK3N0ZvFWjdlFkHEYZ0QUW5qWq/8ZK2xzHp2FX5gjH2Qvi5cz8rO6olfA/wbSrNQ8XBlozKMNH4Oz+Yhvg==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm]
+    os: [linux]
+
+  "@swc/anyfiles-image-linux-arm64-gnu@0.4.0":
+    resolution:
+      {
+        integrity: sha512-NfdP/rMYHIeNdJZlH4DKG5TBRgWuwRqlIiphF0+GaRNErL9sDlx0bXzIiLGMqhDP3wv+ZGaLwxfbZm+r7qJ92A==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  "@swc/anyfiles-image-linux-arm64-musl@0.4.0":
+    resolution:
+      {
+        integrity: sha512-03ecMAe8DSLQYLyJgj9kWVrvhTRBq7MrgUY9KgJrLOYGbfMeVRFRwS/Ki/92BuuikoUpb5x0gKLYZfXLpiTJTw==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  "@swc/anyfiles-image-linux-x64-gnu@0.4.0":
+    resolution:
+      {
+        integrity: sha512-b2KsSopypzGXk6RdcLj8jlacKCtiaTZgQ0elsOf3w3wCE2QkC3S3mhfQSeZZ6WNQTEieCx8YXsZ9TaNlQfD7dw==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  "@swc/anyfiles-image-linux-x64-musl@0.4.0":
+    resolution:
+      {
+        integrity: sha512-/xcdLJCjGT7+Nx37gF5K0AQ3lrCpuWdla2v7Sgmh/Rfjj9B7yaoNeR7JBwO3a9HJCPCaarAnmdXJR/53fJkYEA==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  "@swc/anyfiles-image-wasm32-wasi@0.4.0":
+    resolution:
+      {
+        integrity: sha512-lTX38e/eHP7wxO+gCSC3VjYZprcdyJS7wZh9x2RMF2IJdWqAAK9DpsZADmpGSODDUkuN++jzJNyMOdtzAYykZw==,
+      }
+    engines: { node: ^20.19.0 || ^22.13.0 || >=23.5.0 }
+    cpu: [wasm32]
+
+  "@swc/anyfiles-image-win32-arm64-msvc@0.4.0":
+    resolution:
+      {
+        integrity: sha512-W2o4tTimP4i6L9PxUbpZaQYKR8nUxCCXCCILjbiunM7KOkZQxQjEqTyJMCiI/CYVKzgrZ97PhCS40uAPoWSkoQ==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [arm64]
+    os: [win32]
+
+  "@swc/anyfiles-image-win32-ia32-msvc@0.4.0":
+    resolution:
+      {
+        integrity: sha512-8yIyM6j+1smEeCpD8c6dtLto0urReYD11g7K79MlCZjco05wSWjrZKQchDsPRkGZe5XqQCukdgGDFxmI5ZuEzg==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [ia32]
+    os: [win32]
+
+  "@swc/anyfiles-image-win32-x64-msvc@0.4.0":
+    resolution:
+      {
+        integrity: sha512-q4T0f5s1uoSrMewhZ7NEOlCfeewu9Y/KtQAih7o/8eytPsdmjlSkQ+XV6jrD4sOVa1qZlCXnN/a38EbiMA803w==,
+      }
+    engines: { node: ">= 18" }
+    cpu: [x64]
+    os: [win32]
+
+  "@swc/anyfiles-image@0.4.0":
+    resolution:
+      {
+        integrity: sha512-BUFgwoyWKJaUCoMBSvGxVnj01mNMuPMi41PYEqGGnSIKRkVFjR+B5VeNuBMrMmj3k2HTWoJvXXwEsbC2I2Zb+A==,
+      }
+    engines: { node: ">= 18" }
+
+  "@swc/anyfiles-utils@0.4.0":
+    resolution:
+      {
+        integrity: sha512-FKobrtNjA98g0dzea0vFiNh3+Ul48g/cKCoLf0p5IltFH5fC8RqDBESEoclxx71XS3Ygd+GiA2+cD8Cu0o6K0g==,
+      }
+    engines: { node: ">= 18" }
+
   "@swc/helpers@0.5.24":
     resolution:
       {
@@ -5324,6 +5985,12 @@ packages:
         integrity: sha512-qZqw2D7tWhyFS9P2lvv9gKsIQl+HSY24uX3F10sfcUyP1VGU+jLU0v1ZSXcUj1q/1Sr+bN9sZncul6Su5nieJg==,
       }
 
+  "@vitest/expect@5.1.2":
+    resolution:
+      {
+        integrity: sha512-wqdz8e2EW1LVMPepdPQBuGz52e25fUgrC9iAA99zuU6yk2tjPfJaFm5aIr8UgGhtyktNdi9W5RLGJRcJYKAGFA==,
+      }
+
   "@vitest/istanbul-lib-coverage@2.1.0":
     resolution:
       {
@@ -5364,6 +6031,12 @@ packages:
         integrity: sha512-25VrNCa2fxNyRv7VTtYBjJnC7hQkAzDLuSWJb8kHJATfCPe+5YPferPPDrSO7pcxik4+cBo4IXS2H7rf4OOXgg==,
       }
 
+  "@vitest/pretty-format@5.1.2":
+    resolution:
+      {
+        integrity: sha512-aaeiHM63x1qrqbna6ojDhSc4IVZ7oTLPlpeqkkt2YwHTMo/uM6FhcCJiCeW75yFgn9i6yrUcIdZSRFv0YjqxTg==,
+      }
+
   "@vitest/spy@5.1.0":
     resolution:
       {
@@ -5374,6 +6047,12 @@ packages:
     resolution:
       {
         integrity: sha512-6K8C6alQG1/Yc8/ZI22iJS7JEsxPdVzqtqDq+/xM4Z0mGVykemMVjLhqMy/q6/IHYG3kKD8hKSwRen/ZdyI9vQ==,
+      }
+
+  "@vitest/spy@5.1.2":
+    resolution:
+      {
+        integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==,
       }
 
   "@vitest/ui@5.1.0":
@@ -5394,6 +6073,12 @@ packages:
     resolution:
       {
         integrity: sha512-CtwJP89ozg9RLHb70HM9jwzHnzZDaLTCovwr313CSRM6IkwNuIcORlZluW0zVNkmjJWBxPRLpvjnX6XhztjS2w==,
+      }
+
+  "@vitest/utils@5.1.2":
+    resolution:
+      {
+        integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==,
       }
 
   "@volar/language-core@2.4.28":
@@ -5833,6 +6518,17 @@ packages:
       }
     engines: { node: ">=24.0.0", pnpm: ">=11.0.0" }
     hasBin: true
+
+  ajv-formats@3.0.1:
+    resolution:
+      {
+        integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==,
+      }
+    peerDependencies:
+      ajv: ^8.0.0
+    peerDependenciesMeta:
+      ajv:
+        optional: true
 
   ajv@6.15.0:
     resolution:
@@ -6528,6 +7224,37 @@ packages:
       ai:
         optional: true
 
+  e2e@0.27.0-beta.0:
+    resolution:
+      {
+        integrity: sha512-2Z8qDQxFG0pItx5q2FEj1iRzYuJ35AQseBr9sJjY0u19oTk1F83uWSH9vvBLaf4dIQwlEjDQ89lV8V2R0XtNpg==,
+      }
+    engines: { node: ^22.22.3 || >=24.8.0 }
+    hasBin: true
+    peerDependencies:
+      "@ai-sdk/anthropic": ^4.0.0
+      "@ai-sdk/google": ^4.0.0
+      "@ai-sdk/openai": ^4.0.0
+      "@ai-sdk/openai-compatible": ^3.0.0
+      "@ai-sdk/xai": ^5.0.0
+      "@e2e-dev/otel": 0.0.1-beta.0
+      ai: ^7.0.0
+    peerDependenciesMeta:
+      "@ai-sdk/anthropic":
+        optional: true
+      "@ai-sdk/google":
+        optional: true
+      "@ai-sdk/openai":
+        optional: true
+      "@ai-sdk/openai-compatible":
+        optional: true
+      "@ai-sdk/xai":
+        optional: true
+      "@e2e-dev/otel":
+        optional: true
+      ai:
+        optional: true
+
   editorconfig@3.0.2:
     resolution:
       {
@@ -6857,6 +7584,12 @@ packages:
         integrity: sha512-h1pQPR9XoeSMdntRNCjyTznaume4UpfXrULBnlkZ2CUM/G5eSa+pBByGldO5uR8dxbPC+OuJXsPPNf+JZ81ADg==,
       }
 
+  exsolve@1.3.1:
+    resolution:
+      {
+        integrity: sha512-txD0+e6e5uj8ZIKtTgH4wl1ZuNgENMTx/LYtdUDZHUj0juUDGBJHG4NGL3hwoNNj362VGP6gI5KjkVniSqkm5g==,
+      }
+
   fast-check@4.11.0:
     resolution:
       {
@@ -7060,6 +7793,12 @@ packages:
     resolution:
       {
         integrity: sha512-++QEw4DIY7WGoukz+/+A/8dGYPT9l9yIadnmSgZ8Rjr3YVSVDipQSO9CdnJo9ePqFqUUqh+wk9uIaoiAwsiPkA==,
+      }
+
+  get-tsconfig@4.14.8:
+    resolution:
+      {
+        integrity: sha512-aqQA2jGYL4N1yJe7hVWK/XqClvOfnRf5xfUU/cvML3TSVv57LBHrpJmFjnH/6WjNYY8K94nwD51VdtpSmIAfLg==,
       }
 
   get-tsconfig@5.0.0-beta.5:
@@ -8221,10 +8960,24 @@ packages:
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
 
+  oxc-parser@0.163.0:
+    resolution:
+      {
+        integrity: sha512-ktvP6q6QTdmtb5E8pFIdKBaD2r17TFtswwxNuZUxY9rwIR200wVPP3OmG209vYjcronGfz9A34twqRcP7d0D2w==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+
   oxc-transform@0.160.0:
     resolution:
       {
         integrity: sha512-5d5BROOcg5CGGHbDNgiMBKh0QlU/ag8VPU92RFHO42gxdJvS8E6xHgPOjJ3YtFuZaDipeanAWEz2So7LkOpx0g==,
+      }
+    engines: { node: ^20.19.0 || >=22.12.0 }
+
+  oxc-transform@0.163.0:
+    resolution:
+      {
+        integrity: sha512-1EGwQpzPZkfOmiJ7VzX09ZtOYN2A3bUhsswyYJiWVYblFC3H543vDUUJB92qrV0vR2izjel+6Lk0eoQ6SeHpAA==,
       }
     engines: { node: ^20.19.0 || >=22.12.0 }
 
@@ -8390,6 +9143,14 @@ packages:
     resolution:
       {
         integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==,
+      }
+    engines: { node: ">=20" }
+    hasBin: true
+
+  playwright-core@1.66.1:
+    resolution:
+      {
+        integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==,
       }
     engines: { node: ">=20" }
     hasBin: true
@@ -9505,6 +10266,7 @@ packages:
       {
         integrity: sha512-7bziOlRqH0hJx80h/3mbicLW7o8qLsH5+RaLR2t+OHM3D0JlWGODQKQ4cxbK7WlvmUxpcj6Kgu6EKqjrGFe3QQ==,
       }
+    deprecated: Versions prior to 1.5.0 are no longer maintained. Please update to version 1.5.0+
 
   type-check@0.4.0:
     resolution:
@@ -9998,6 +10760,21 @@ packages:
       utf-8-validate:
         optional: true
 
+  ws@8.23.4:
+    resolution:
+      {
+        integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==,
+      }
+    engines: { node: ">=10.0.0" }
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: ">=5.0.2"
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-name-validator@5.0.0:
     resolution:
       {
@@ -10131,6 +10908,10 @@ packages:
 
 snapshots:
   "@ai-sdk/provider@4.0.39":
+    dependencies:
+      json-schema: 0.4.0
+
+  "@ai-sdk/provider@4.0.43":
     dependencies:
       json-schema: 0.4.0
 
@@ -10682,6 +11463,15 @@ snapshots:
       pixelmatch: 8.0.0
       zod: 4.6.7
 
+  "@e2e-dev/core@0.27.0-beta.0":
+    dependencies:
+      "@swc/anyfiles-image": 0.4.0
+      zod: 4.6.7
+
+  "@e2e-dev/dom@0.0.1-beta.0(@e2e-dev/core@0.27.0-beta.0)":
+    dependencies:
+      "@e2e-dev/core": 0.27.0-beta.0
+
   "@e2e-dev/web@0.17.0(@e2e-dev/core@0.25.0)(e2e@0.25.0)":
     dependencies:
       "@e2e-dev/core": 0.25.0
@@ -10689,9 +11479,27 @@ snapshots:
     optionalDependencies:
       e2e: 0.25.0
 
+  "@e2e-dev/web@0.18.0-beta.0(@e2e-dev/core@0.27.0-beta.0)(e2e@0.27.0-beta.0)":
+    dependencies:
+      "@e2e-dev/core": 0.27.0-beta.0
+      "@e2e-dev/dom": 0.0.1-beta.0(@e2e-dev/core@0.27.0-beta.0)
+      playwright-core: 1.66.1
+      ws: 8.23.4
+    optionalDependencies:
+      e2e: 0.27.0-beta.0
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
   "@emnapi/core@1.10.0":
     dependencies:
       "@emnapi/wasi-threads": 1.2.1
+      tslib: 2.8.1
+    optional: true
+
+  "@emnapi/core@2.0.0-beta.3":
+    dependencies:
+      "@emnapi/wasi-threads": 2.2.0
       tslib: 2.8.1
     optional: true
 
@@ -10700,7 +11508,17 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
+  "@emnapi/runtime@2.0.0-beta.3":
+    dependencies:
+      tslib: 2.8.1
+    optional: true
+
   "@emnapi/wasi-threads@1.2.1":
+    dependencies:
+      tslib: 2.8.1
+    optional: true
+
+  "@emnapi/wasi-threads@2.2.0":
     dependencies:
       tslib: 2.8.1
     optional: true
@@ -11043,6 +11861,10 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
+  "@modelcontextprotocol/core@2.6.0":
+    dependencies:
+      zod: 4.6.7
+
   "@modelcontextprotocol/ext-apps@2.0.4(@modelcontextprotocol/client@2.4.0)(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(zod@4.6.5)":
     dependencies:
       "@modelcontextprotocol/client": 2.4.0
@@ -11057,6 +11879,12 @@ snapshots:
   "@modelcontextprotocol/server@2.4.0":
     dependencies:
       "@modelcontextprotocol/core": 2.4.0
+      zod: 4.6.7
+
+  "@modelcontextprotocol/server@2.6.0":
+    dependencies:
+      "@modelcontextprotocol/core": 2.6.0
+      "@opentelemetry/api": 1.9.1
       zod: 4.6.7
 
   "@napi-rs/image-android-arm64@1.16.0":
@@ -11117,15 +11945,27 @@ snapshots:
       "@tybys/wasm-util": 0.10.4
     optional: true
 
+  "@napi-rs/wasm-runtime@1.3.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)":
+    dependencies:
+      "@emnapi/core": 2.0.0-beta.3
+      "@emnapi/runtime": 2.0.0-beta.3
+      "@tybys/wasm-util": 0.10.4
+    optional: true
+
   "@noble/hashes@1.8.0":
     optional: true
 
   "@one-ini/wasm@0.2.1": {}
 
+  "@opentelemetry/api@1.9.1": {}
+
   "@oxc-parser/binding-android-arm-eabi@0.148.0":
     optional: true
 
   "@oxc-parser/binding-android-arm-eabi@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-android-arm-eabi@0.163.0":
     optional: true
 
   "@oxc-parser/binding-android-arm64@0.148.0":
@@ -11134,10 +11974,16 @@ snapshots:
   "@oxc-parser/binding-android-arm64@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-android-arm64@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-darwin-arm64@0.148.0":
     optional: true
 
   "@oxc-parser/binding-darwin-arm64@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-darwin-arm64@0.163.0":
     optional: true
 
   "@oxc-parser/binding-darwin-x64@0.148.0":
@@ -11146,10 +11992,16 @@ snapshots:
   "@oxc-parser/binding-darwin-x64@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-darwin-x64@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-freebsd-x64@0.148.0":
     optional: true
 
   "@oxc-parser/binding-freebsd-x64@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-freebsd-x64@0.163.0":
     optional: true
 
   "@oxc-parser/binding-linux-arm-gnueabihf@0.148.0":
@@ -11158,10 +12010,16 @@ snapshots:
   "@oxc-parser/binding-linux-arm-gnueabihf@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-linux-arm-gnueabihf@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-linux-arm-musleabihf@0.148.0":
     optional: true
 
   "@oxc-parser/binding-linux-arm-musleabihf@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-linux-arm-musleabihf@0.163.0":
     optional: true
 
   "@oxc-parser/binding-linux-arm64-gnu@0.148.0":
@@ -11170,10 +12028,16 @@ snapshots:
   "@oxc-parser/binding-linux-arm64-gnu@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-linux-arm64-gnu@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-linux-arm64-musl@0.148.0":
     optional: true
 
   "@oxc-parser/binding-linux-arm64-musl@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-linux-arm64-musl@0.163.0":
     optional: true
 
   "@oxc-parser/binding-linux-ppc64-gnu@0.148.0":
@@ -11182,10 +12046,16 @@ snapshots:
   "@oxc-parser/binding-linux-ppc64-gnu@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-linux-ppc64-gnu@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-linux-riscv64-gnu@0.148.0":
     optional: true
 
   "@oxc-parser/binding-linux-riscv64-gnu@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-linux-riscv64-gnu@0.163.0":
     optional: true
 
   "@oxc-parser/binding-linux-riscv64-musl@0.148.0":
@@ -11194,10 +12064,16 @@ snapshots:
   "@oxc-parser/binding-linux-riscv64-musl@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-linux-riscv64-musl@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-linux-s390x-gnu@0.148.0":
     optional: true
 
   "@oxc-parser/binding-linux-s390x-gnu@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-linux-s390x-gnu@0.163.0":
     optional: true
 
   "@oxc-parser/binding-linux-x64-gnu@0.148.0":
@@ -11206,10 +12082,16 @@ snapshots:
   "@oxc-parser/binding-linux-x64-gnu@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-linux-x64-gnu@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-linux-x64-musl@0.148.0":
     optional: true
 
   "@oxc-parser/binding-linux-x64-musl@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-linux-x64-musl@0.163.0":
     optional: true
 
   "@oxc-parser/binding-openharmony-arm64@0.148.0":
@@ -11218,10 +12100,16 @@ snapshots:
   "@oxc-parser/binding-openharmony-arm64@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-openharmony-arm64@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-win32-arm64-msvc@0.148.0":
     optional: true
 
   "@oxc-parser/binding-win32-arm64-msvc@0.160.0":
+    optional: true
+
+  "@oxc-parser/binding-win32-arm64-msvc@0.163.0":
     optional: true
 
   "@oxc-parser/binding-win32-ia32-msvc@0.148.0":
@@ -11230,13 +12118,21 @@ snapshots:
   "@oxc-parser/binding-win32-ia32-msvc@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-win32-ia32-msvc@0.163.0":
+    optional: true
+
   "@oxc-parser/binding-win32-x64-msvc@0.148.0":
     optional: true
 
   "@oxc-parser/binding-win32-x64-msvc@0.160.0":
     optional: true
 
+  "@oxc-parser/binding-win32-x64-msvc@0.163.0":
+    optional: true
+
   "@oxc-project/runtime@0.160.0": {}
+
+  "@oxc-project/runtime@0.163.0": {}
 
   "@oxc-project/types@0.148.0":
     optional: true
@@ -11245,61 +12141,120 @@ snapshots:
 
   "@oxc-project/types@0.160.0": {}
 
+  "@oxc-project/types@0.163.0": {}
+
   "@oxc-transform/binding-android-arm-eabi@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-android-arm-eabi@0.163.0":
     optional: true
 
   "@oxc-transform/binding-android-arm64@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-android-arm64@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-darwin-arm64@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-darwin-arm64@0.163.0":
     optional: true
 
   "@oxc-transform/binding-darwin-x64@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-darwin-x64@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-freebsd-x64@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-freebsd-x64@0.163.0":
     optional: true
 
   "@oxc-transform/binding-linux-arm-gnueabihf@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-linux-arm-gnueabihf@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-linux-arm-musleabihf@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-linux-arm-musleabihf@0.163.0":
     optional: true
 
   "@oxc-transform/binding-linux-arm64-gnu@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-linux-arm64-gnu@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-linux-arm64-musl@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-linux-arm64-musl@0.163.0":
     optional: true
 
   "@oxc-transform/binding-linux-ppc64-gnu@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-linux-ppc64-gnu@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-linux-riscv64-gnu@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-linux-riscv64-gnu@0.163.0":
     optional: true
 
   "@oxc-transform/binding-linux-riscv64-musl@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-linux-riscv64-musl@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-linux-s390x-gnu@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-linux-s390x-gnu@0.163.0":
     optional: true
 
   "@oxc-transform/binding-linux-x64-gnu@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-linux-x64-gnu@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-linux-x64-musl@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-linux-x64-musl@0.163.0":
     optional: true
 
   "@oxc-transform/binding-openharmony-arm64@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-openharmony-arm64@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-win32-arm64-msvc@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-win32-arm64-msvc@0.163.0":
     optional: true
 
   "@oxc-transform/binding-win32-ia32-msvc@0.160.0":
     optional: true
 
+  "@oxc-transform/binding-win32-ia32-msvc@0.163.0":
+    optional: true
+
   "@oxc-transform/binding-win32-x64-msvc@0.160.0":
+    optional: true
+
+  "@oxc-transform/binding-win32-x64-msvc@0.163.0":
     optional: true
 
   "@parcel/watcher-android-arm64@2.6.0":
@@ -12302,7 +13257,74 @@ snapshots:
       "@stryker-mutator/util": 10.1.1
       semver: 7.8.5
       tslib: 2.8.1
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+
+  "@swc/anyfiles-image-android-arm-eabi@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-android-arm64@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-darwin-arm64@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-darwin-x64@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-freebsd-x64@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-linux-arm-gnueabihf@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-linux-arm64-gnu@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-linux-arm64-musl@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-linux-x64-gnu@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-linux-x64-musl@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-wasm32-wasi@0.4.0":
+    dependencies:
+      "@emnapi/core": 2.0.0-beta.3
+      "@emnapi/runtime": 2.0.0-beta.3
+      "@napi-rs/wasm-runtime": 1.3.0(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)
+    optional: true
+
+  "@swc/anyfiles-image-win32-arm64-msvc@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-win32-ia32-msvc@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image-win32-x64-msvc@0.4.0":
+    optional: true
+
+  "@swc/anyfiles-image@0.4.0":
+    dependencies:
+      "@swc/anyfiles-utils": 0.4.0
+    optionalDependencies:
+      "@swc/anyfiles-image-android-arm-eabi": 0.4.0
+      "@swc/anyfiles-image-android-arm64": 0.4.0
+      "@swc/anyfiles-image-darwin-arm64": 0.4.0
+      "@swc/anyfiles-image-darwin-x64": 0.4.0
+      "@swc/anyfiles-image-freebsd-x64": 0.4.0
+      "@swc/anyfiles-image-linux-arm-gnueabihf": 0.4.0
+      "@swc/anyfiles-image-linux-arm64-gnu": 0.4.0
+      "@swc/anyfiles-image-linux-arm64-musl": 0.4.0
+      "@swc/anyfiles-image-linux-x64-gnu": 0.4.0
+      "@swc/anyfiles-image-linux-x64-musl": 0.4.0
+      "@swc/anyfiles-image-wasm32-wasi": 0.4.0
+      "@swc/anyfiles-image-win32-arm64-msvc": 0.4.0
+      "@swc/anyfiles-image-win32-ia32-msvc": 0.4.0
+      "@swc/anyfiles-image-win32-x64-msvc": 0.4.0
+
+  "@swc/anyfiles-utils@0.4.0": {}
 
   "@swc/helpers@0.5.24": {}
 
@@ -12755,7 +13777,7 @@ snapshots:
       "@vitest/mocker": 5.1.0(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       playwright: 1.66.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -12768,7 +13790,7 @@ snapshots:
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       playwright: 1.66.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -12782,7 +13804,7 @@ snapshots:
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
       playwright: 1.66.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -12799,7 +13821,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
@@ -12817,7 +13839,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
@@ -12836,7 +13858,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
       ws: 8.22.0
     transitivePeerDependencies:
       - bufferutil
@@ -12854,9 +13876,9 @@ snapshots:
       obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
     optionalDependencies:
-      "@vitest/browser": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
+      "@vitest/browser": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
 
   "@vitest/expect@5.1.1":
     dependencies:
@@ -12864,6 +13886,15 @@ snapshots:
       "@types/chai": 5.2.3
       "@vitest/spy": 5.1.1
       "@vitest/utils": 5.1.1
+      chai: 6.3.0
+      tinyrainbow: 3.2.0
+
+  "@vitest/expect@5.1.2":
+    dependencies:
+      "@standard-schema/spec": 1.1.0
+      "@types/chai": 5.2.3
+      "@vitest/spy": 5.1.2
+      "@vitest/utils": 5.1.2
       chai: 6.3.0
       tinyrainbow: 3.2.0
 
@@ -12908,9 +13939,15 @@ snapshots:
     dependencies:
       tinyrainbow: 3.2.0
 
+  "@vitest/pretty-format@5.1.2":
+    dependencies:
+      tinyrainbow: 3.2.0
+
   "@vitest/spy@5.1.0": {}
 
   "@vitest/spy@5.1.1": {}
+
+  "@vitest/spy@5.1.2": {}
 
   "@vitest/ui@5.1.0(vitest@5.1.0)":
     dependencies:
@@ -12920,7 +13957,7 @@ snapshots:
       pathe: 2.0.3
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      vitest: 5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
 
   "@vitest/utils@5.1.0":
     dependencies:
@@ -12931,6 +13968,12 @@ snapshots:
   "@vitest/utils@5.1.1":
     dependencies:
       "@vitest/pretty-format": 5.1.1
+      convert-source-map: 2.0.0
+      tinyrainbow: 3.2.0
+
+  "@vitest/utils@5.1.2":
+    dependencies:
+      "@vitest/pretty-format": 5.1.2
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
@@ -13162,6 +14205,10 @@ snapshots:
   acorn@8.18.0: {}
 
   agent-browser@0.41.2: {}
+
+  ajv-formats@3.0.1(ajv@8.20.0):
+    optionalDependencies:
+      ajv: 8.20.0
 
   ajv@6.15.0:
     dependencies:
@@ -13533,6 +14580,28 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
 
+  e2e@0.27.0-beta.0:
+    dependencies:
+      "@ai-sdk/provider": 4.0.43
+      "@clack/prompts": 1.9.0
+      "@e2e-dev/core": 0.27.0-beta.0
+      "@e2e-dev/dom": 0.0.1-beta.0(@e2e-dev/core@0.27.0-beta.0)
+      "@jridgewell/remapping": 2.3.5
+      "@modelcontextprotocol/server": 2.6.0
+      "@oxc-project/runtime": 0.163.0
+      "@vitest/expect": 5.1.2
+      ajv: 8.20.0
+      ajv-formats: 3.0.1(ajv@8.20.0)
+      commander: 15.1.0
+      exsolve: 1.3.1
+      get-tsconfig: 4.14.8
+      oxc-parser: 0.163.0
+      oxc-transform: 0.163.0
+      picocolors: 1.1.1
+      toml-eslint-parser: 1.0.3
+      yaml: 2.9.1
+      zod: 4.6.7
+
   editorconfig@3.0.2:
     dependencies:
       "@one-ini/wasm": 0.2.1
@@ -13780,6 +14849,8 @@ snapshots:
 
   exsolve@1.2.0: {}
 
+  exsolve@1.3.1: {}
+
   fast-check@4.11.0:
     dependencies:
       pure-rand: 8.4.2
@@ -13892,6 +14963,10 @@ snapshots:
       is-stream: 4.0.1
 
   get-tsconfig@4.14.3:
+    dependencies:
+      resolve-pkg-maps: 1.0.0
+
+  get-tsconfig@4.14.8:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
@@ -14529,6 +15604,30 @@ snapshots:
       "@oxc-parser/binding-win32-ia32-msvc": 0.160.0
       "@oxc-parser/binding-win32-x64-msvc": 0.160.0
 
+  oxc-parser@0.163.0:
+    dependencies:
+      "@oxc-project/types": 0.163.0
+    optionalDependencies:
+      "@oxc-parser/binding-android-arm-eabi": 0.163.0
+      "@oxc-parser/binding-android-arm64": 0.163.0
+      "@oxc-parser/binding-darwin-arm64": 0.163.0
+      "@oxc-parser/binding-darwin-x64": 0.163.0
+      "@oxc-parser/binding-freebsd-x64": 0.163.0
+      "@oxc-parser/binding-linux-arm-gnueabihf": 0.163.0
+      "@oxc-parser/binding-linux-arm-musleabihf": 0.163.0
+      "@oxc-parser/binding-linux-arm64-gnu": 0.163.0
+      "@oxc-parser/binding-linux-arm64-musl": 0.163.0
+      "@oxc-parser/binding-linux-ppc64-gnu": 0.163.0
+      "@oxc-parser/binding-linux-riscv64-gnu": 0.163.0
+      "@oxc-parser/binding-linux-riscv64-musl": 0.163.0
+      "@oxc-parser/binding-linux-s390x-gnu": 0.163.0
+      "@oxc-parser/binding-linux-x64-gnu": 0.163.0
+      "@oxc-parser/binding-linux-x64-musl": 0.163.0
+      "@oxc-parser/binding-openharmony-arm64": 0.163.0
+      "@oxc-parser/binding-win32-arm64-msvc": 0.163.0
+      "@oxc-parser/binding-win32-ia32-msvc": 0.163.0
+      "@oxc-parser/binding-win32-x64-msvc": 0.163.0
+
   oxc-transform@0.160.0:
     optionalDependencies:
       "@oxc-transform/binding-android-arm-eabi": 0.160.0
@@ -14550,6 +15649,28 @@ snapshots:
       "@oxc-transform/binding-win32-arm64-msvc": 0.160.0
       "@oxc-transform/binding-win32-ia32-msvc": 0.160.0
       "@oxc-transform/binding-win32-x64-msvc": 0.160.0
+
+  oxc-transform@0.163.0:
+    optionalDependencies:
+      "@oxc-transform/binding-android-arm-eabi": 0.163.0
+      "@oxc-transform/binding-android-arm64": 0.163.0
+      "@oxc-transform/binding-darwin-arm64": 0.163.0
+      "@oxc-transform/binding-darwin-x64": 0.163.0
+      "@oxc-transform/binding-freebsd-x64": 0.163.0
+      "@oxc-transform/binding-linux-arm-gnueabihf": 0.163.0
+      "@oxc-transform/binding-linux-arm-musleabihf": 0.163.0
+      "@oxc-transform/binding-linux-arm64-gnu": 0.163.0
+      "@oxc-transform/binding-linux-arm64-musl": 0.163.0
+      "@oxc-transform/binding-linux-ppc64-gnu": 0.163.0
+      "@oxc-transform/binding-linux-riscv64-gnu": 0.163.0
+      "@oxc-transform/binding-linux-riscv64-musl": 0.163.0
+      "@oxc-transform/binding-linux-s390x-gnu": 0.163.0
+      "@oxc-transform/binding-linux-x64-gnu": 0.163.0
+      "@oxc-transform/binding-linux-x64-musl": 0.163.0
+      "@oxc-transform/binding-openharmony-arm64": 0.163.0
+      "@oxc-transform/binding-win32-arm64-msvc": 0.163.0
+      "@oxc-transform/binding-win32-ia32-msvc": 0.163.0
+      "@oxc-transform/binding-win32-x64-msvc": 0.163.0
 
   p-limit@3.1.0:
     dependencies:
@@ -14616,6 +15737,8 @@ snapshots:
   playwright-core@1.65.1: {}
 
   playwright-core@1.66.0: {}
+
+  playwright-core@1.66.1: {}
 
   playwright@1.64.0-alpha-1790635538000:
     dependencies:
@@ -15509,7 +16632,7 @@ snapshots:
       tsx: 4.23.13
       yaml: 2.9.1
 
-  vitest@5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)):
     dependencies:
       "@types/chai": 5.2.3
       "@vitest/mocker": 5.1.0(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
@@ -15526,6 +16649,7 @@ snapshots:
       vite: 8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      "@opentelemetry/api": 1.9.1
       "@types/node": 24.13.3
       "@vitest/browser-playwright": 5.1.0(playwright@1.66.0)(vite@8.2.2(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -15534,7 +16658,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)):
     dependencies:
       "@types/chai": 5.2.3
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))
@@ -15551,6 +16675,7 @@ snapshots:
       vite: 8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      "@opentelemetry/api": 1.9.1
       "@types/node": 24.13.3
       "@vitest/browser-playwright": 5.1.0(playwright@1.66.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.0))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -15559,7 +16684,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.0(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:
       "@types/chai": 5.2.3
       "@vitest/mocker": 5.1.0(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))
@@ -15576,6 +16701,7 @@ snapshots:
       vite: 8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1)
       why-is-node-running: 3.2.1
     optionalDependencies:
+      "@opentelemetry/api": 1.9.1
       "@types/node": 24.13.3
       "@vitest/browser-playwright": 5.1.0(playwright@1.66.0)(vite@8.3.0(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(terser@5.51.2)(tsx@4.23.13)(yaml@2.9.1))(vitest@5.1.0)
       "@vitest/coverage-v8": 5.1.0(@vitest/browser@5.1.0)(vitest@5.1.0)
@@ -15665,6 +16791,8 @@ snapshots:
       strip-ansi: 7.2.0
 
   ws@8.22.0: {}
+
+  ws@8.23.4: {}
 
   xml-name-validator@5.0.0: {}
 

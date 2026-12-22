@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Corner shop</title>
+    <style>
+      body {
+        font: 16px/1.5 system-ui;
+        margin: 2rem auto;
+        max-width: 44rem;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      #products {
+        display: grid;
+        gap: 0.75rem;
+      }
+      #products li {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 1rem;
+        align-items: center;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+      }
+      h2 {
+        font-size: 1rem;
+        margin: 0;
+      }
+      section {
+        margin-top: 2rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Corner shop</h1>
+    <label>Search <input id="search" type="search" /></label>
+    <ul id="products" aria-label="Products"></ul>
+    <section aria-label="Basket">
+      <p id="total" role="status">0 items</p>
+      <ul id="lines" aria-label="Lines"></ul>
+      <button id="clear" disabled>Clear basket</button>
+    </section>
+    <p>
+      <a href="/help" target="_blank">Help</a>
+      <button id="order">Order</button>
+    </p>
+    <script>
+      const products = [
+        ["Coffee beans", "12.50"],
+        ["Green tea", "7.20"],
+        ["Oat biscuits", "3.80"],
+      ];
+      const byId = (id) => document.getElementById(id);
+      let lines = [];
+      const later = (work) => setTimeout(work, 60);
+      function showProducts() {
+        const wanted = byId("search").value.toLowerCase();
+        byId("products").replaceChildren(
+          ...products
+            .filter(([name]) => name.toLowerCase().includes(wanted))
+            .map(([name, price]) => {
+              const item = document.createElement("li");
+              const heading = document.createElement("h2");
+              heading.textContent = name;
+              const cost = document.createElement("span");
+              cost.textContent = `€${price}`;
+              cost.dataset.testid = "price";
+              const add = document.createElement("button");
+              add.textContent = "Add to basket";
+              add.onclick = () =>
+                later(() => {
+                  lines.push(name);
+                  showBasket();
+                });
+              item.append(heading, cost, add);
+              return item;
+            })
+        );
+      }
+      function showBasket() {
+        byId("lines").replaceChildren(
+          ...lines.map((name) =>
+            Object.assign(document.createElement("li"), { textContent: name })
+          )
+        );
+        byId("total").textContent =
+          `${lines.length} item${lines.length === 1 ? "" : "s"}`;
+        byId("clear").disabled = lines.length === 0;
+      }
+      byId("search").oninput = () => later(showProducts);
+      byId("clear").onclick = () =>
+        later(() => {
+          lines = [];
+          showBasket();
+        });
+      byId("order").onclick = () => {
+        if (confirm("Place the order?")) {
+          lines = [];
+          showBasket();
+        }
+      };
+      showProducts();
+    </script>
+  </body>
+</html>

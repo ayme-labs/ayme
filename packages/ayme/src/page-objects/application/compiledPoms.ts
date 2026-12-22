@@ -1,10 +1,12 @@
-import type { Page } from "@playwright/test";
 import { declaresRoot } from "../domain/rawPageObjectCode";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { RuntimeStateError } from "../../shared";
 
+/** A class the runtime builds with one argument: Playwright's `page`, or
+ * e2e's `screen` in a project that tests with e2e. `never` takes a
+ * constructor of either. */
 export type PageObjectConstructor<T extends object = object> = new (
-  page: Page
+  page: never
 ) => T;
 
 // The manifest the build compiled for each Page Object class. The build

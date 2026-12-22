@@ -13,6 +13,7 @@ import {
   type SessionBrowserRequest,
 } from "../../session/application";
 import { projectPageObjects } from "../../page-objects/infrastructure";
+import { projectE2EBrowser } from "../../e2e/infrastructure";
 import { failItsRun, stockBrowser } from "../../playwright/infrastructure";
 import {
   failed,
@@ -179,7 +180,7 @@ export const runSessionProcess = (
     { ...options, inspectorScript },
     process,
     Layer.merge(
-      stockBrowser(options.projectDir),
+      projectE2EBrowser(options.projectDir) ?? stockBrowser(options.projectDir),
       projectPageObjects(options.projectDir, aymeVersion)
     )
   );
