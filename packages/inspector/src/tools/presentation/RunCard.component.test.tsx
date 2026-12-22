@@ -948,6 +948,15 @@ describe("a rooted action's picker", () => {
   });
   const refused = { available: false, reason: "Someone is editing it" };
   const runs = { available: true };
+  const locked = { available: false, reason: "The list is locked" };
+  /** Each reason's button, and whether its items show. */
+  const groupsOf = (card: RunCardPart) =>
+    card.refusedGroups.evaluateAll((groups) =>
+      groups.map((group) => [
+        group.textContent,
+        group.getAttribute("aria-expanded"),
+      ])
+    );
 
   it("starts on the first item that can run, and stays there when that changes", async () => {
     const { card, change } = renderCard({
@@ -970,8 +979,8 @@ describe("a rooted action's picker", () => {
     });
 
     await expect
-      .poll(() => card.reason.textContent())
-      .toBe("Someone is editing it");
+      .poll(() => card.pickedItem.getAttribute("aria-description"))
+      .toBe("Can't run: Someone is editing it");
     expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
   });
 
@@ -986,7 +995,366 @@ describe("a rooted action's picker", () => {
     });
 
     await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Milk");
-    expect(await card.reason.textContent()).toBe("Someone is editing it");
+    expect(await groupsOf(card)).toEqual([
+      ["Can't run · 2Someone is editing it", "true"],
+    ]);
+    expect(await card.reason.count()).toBe(0);
+  });
+
+  it("folds the items that can't run under their reason, and says how many can", async () => {
+    const { card, onRun } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...runs },
+        { ...jam, ...refused },
+        {
+          ...jam,
+          path: "ListPage.items[3]",
+          name: "[3]",
+          id: "po12",
+          ...locked,
+        },
+      ],
+    });
+    await card.fill({ text: "Oat milk" });
+
+    await expect
+      .poll(() => card.itemsSummary.textContent())
+      .toBe("Can run on 1 of 4");
+    expect(await card.items.allTextContents()).toEqual(["[1]Eggs"]);
+    expect(
+      await card.items.first().getAttribute("aria-description")
+    ).toBeNull();
+    expect(await groupsOf(card)).toEqual([
+      ["Can't run · 2Someone is editing it", "false"],
+      ["Can't run · 1The list is locked", "false"],
+    ]);
+
+    await card.refusedGroups.first().click();
+
+    await expect
+      .poll(() => card.items.allTextContents())
+      .toEqual(["[1]Eggs", "[0]Milk", "[2]Jam"]);
+    await card.pickedItem.press("ArrowRight");
+    expect(await card.pickedItem.getAttribute("aria-description")).toBe(
+      "Can't run: Someone is editing it"
+    );
+    expect(await card.reason.count()).toBe(0);
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po3", args: { text: "Oat milk" } },
+      { ...milk, ...refused }
+    );
+  });
+
+  it("opens the group its pick is in, keeps it open for the way back, and shows the pick when folded", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...refused },
+        { ...jam, ...locked },
+      ],
+      head: false,
+    });
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([
+        ["Can't run · 2Someone is editing it", "true"],
+        ["Can't run · 1The list is locked", "false"],
+      ]);
+
+    await card.refusedGroups.nth(1).click();
+    await expect.poll(() => card.items.count()).toBe(3);
+    await card.pickItem("Jam");
+    expect((await groupsOf(card))[0]![1]).toBe("true");
+
+    await card.refusedGroups.nth(1).click();
+    await expect.poll(async () => (await groupsOf(card))[1]![1]).toBe("false");
+    expect(await card.pickedItem.textContent()).toBe("[2]Jam");
+    await card.refusedGroups.first().click();
+    await expect.poll(() => card.items.allTextContents()).toEqual(["[2]Jam"]);
+  });
+
+  it("keeps the focus on the picked item when a page change moves it to a group", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...runs },
+      ],
+      head: false,
+    });
+    await card.pickedItem.press("ArrowRight");
+
+    change({
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...refused },
+      ],
+    });
+
+    await expect.poll(() => card.refusedGroups.count()).toBe(1);
+    expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
+    expect(
+      await card.pickedItem.evaluate(
+        (item) => (item.getRootNode() as Document).activeElement === item
+      )
+    ).toBe(true);
+  });
+
+  /** The box around the picked item, which scrolls when it has to. */
+  const boxOf = (card: RunCardPart) =>
+    card.pickedItem.evaluate((picked) => {
+      const box =
+        picked.closest('[data-item-box="true"]') ?? picked.parentElement!;
+      const [inner, outer] = [picked, box].map((element) =>
+        element.getBoundingClientRect()
+      );
+      return {
+        scrolls: box.scrollHeight > box.clientHeight,
+        pickedShows: inner!.top >= outer!.top && inner!.bottom <= outer!.bottom,
+      };
+    });
+  /** How far below the card's top Run is. */
+  const runBelowTop = async (card: RunCardPart) => {
+    const [top, run] = await Promise.all(
+      [card.root, card.runButton].map((part) =>
+        part.evaluate((element) => element.getBoundingClientRect().top)
+      )
+    );
+    return run! - top!;
+  };
+  const many = (
+    count: number,
+    verdict: (index: number) => { available: boolean; reason?: string }
+  ) =>
+    Array.from({ length: count }, (_, index) =>
+      anItem(`ListPage.items[${index}]`, {
+        id: `po${index}`,
+        ref: `e${index}`,
+        label: `An item with a name so long that it takes a row of its own in the picker, even in a wide panel, number ${index}`,
+        ...verdict(index),
+      })
+    );
+
+  it("keeps more than eight items that can run in a box, scrolled to the picked one", async () => {
+    const eight = renderCard({
+      tool: rename,
+      items: many(8, () => runs),
+      head: false,
+    });
+    await expect.poll(() => eight.card.items.count()).toBe(8);
+    expect((await boxOf(eight.card)).scrolls).toBe(false);
+    expect(await eight.card.itemsSummary.textContent()).toBe("");
+    unmounts.pop()!();
+
+    const { card } = renderCard({ tool: rename, items: many(40, () => runs) });
+    await card.openArguments();
+    await card.items.nth(20).click();
+    await card.argumentsToggle.click();
+    await card.argumentsToggle.click();
+
+    await expect.poll(() => card.items.count()).toBe(40);
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
+    expect(await runBelowTop(card)).toBeLessThan(400);
+  });
+
+  it("keeps Run in reach when each item has a reason of its own, and scrolls to the picked one as its group opens", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: many(20, (index) => ({
+        available: false,
+        reason: `Item ${index} is in the way`,
+      })),
+      head: false,
+    });
+    await expect.poll(() => card.refusedGroups.count()).toBe(20);
+    expect(await card.itemsSummary.textContent()).toBe(
+      "Can't run on any of 20"
+    );
+    expect(await runBelowTop(card)).toBeLessThan(400);
+
+    const tenth = card.refusedGroups.nth(10);
+    await tenth.click();
+    await expect.poll(() => card.items.count()).toBe(2);
+    await card.items.nth(1).click();
+    await tenth.click();
+    await card.refusedGroups.first().scrollIntoViewIfNeeded();
+    await tenth.evaluate((button) => (button as HTMLElement).click());
+
+    await expect.poll(() => tenth.getAttribute("aria-expanded")).toBe("true");
+    expect(await boxOf(card)).toEqual({ scrolls: true, pickedShows: true });
+  });
+
+  it("leaves a group as it was, with the focus on it, when its reason changes its words", async () => {
+    const left = (seconds: number) => [
+      { ...milk, available: false, reason: `Locked for ${seconds} seconds` },
+      { ...eggs, available: false, reason: `Saved in ${seconds} seconds` },
+    ];
+    const { card, change } = renderCard({
+      tool: rename,
+      items: left(9),
+      head: false,
+    });
+    // The picked item's group is open at first, and the other folded.
+    await card.refusedGroups.nth(1).click();
+    await card.refusedGroups.first().click();
+    const asLeft = (seconds: number, first = "false") => [
+      [`Can't run · 1Locked for ${seconds} seconds`, first],
+      [`Can't run · 1Saved in ${seconds} seconds`, "true"],
+    ];
+    await expect.poll(() => groupsOf(card)).toEqual(asLeft(9));
+
+    change({ items: left(8) });
+
+    await expect.poll(() => groupsOf(card)).toEqual(asLeft(8));
+    expect(
+      await card.refusedGroups
+        .first()
+        .evaluate(
+          (button) =>
+            (button.getRootNode() as Document).activeElement === button
+        )
+    ).toBe(true);
+
+    // The first words once more, which must not bring back the state from then.
+    await card.refusedGroups.first().click();
+    change({ items: left(9) });
+
+    await expect.poll(() => groupsOf(card)).toEqual(asLeft(9, "true"));
+  });
+
+  it("opens a group nobody touched for the pick that joins it, also after its reason changed its words", async () => {
+    const saved = (seconds: number) => ({
+      available: false,
+      reason: `Saved in ${seconds} seconds`,
+    });
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...saved(9) },
+      ],
+      head: false,
+    });
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([["Can't run · 1Saved in 9 seconds", "false"]]);
+    change({
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...saved(8) },
+      ],
+    });
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([["Can't run · 1Saved in 8 seconds", "false"]]);
+
+    change({
+      items: [
+        { ...milk, ...saved(8) },
+        { ...eggs, ...saved(8) },
+      ],
+    });
+
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([["Can't run · 2Saved in 8 seconds", "true"]]);
+  });
+
+  it("keeps a group as it was when the items of another join it", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...locked },
+      ],
+      head: false,
+    });
+    await card.refusedGroups.nth(1).click();
+    await card.refusedGroups.nth(1).click();
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([
+        ["Can't run · 1Someone is editing it", "true"],
+        ["Can't run · 1The list is locked", "false"],
+      ]);
+
+    change({
+      items: [
+        { ...milk, ...locked },
+        { ...eggs, ...locked },
+      ],
+    });
+
+    await expect
+      .poll(() => groupsOf(card))
+      .toEqual([["Can't run · 2The list is locked", "false"]]);
+  });
+
+  it("leaves the pick alone when a key is pressed on a reason, and marks each item that can't run", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...runs },
+        { ...jam, ...refused },
+      ],
+      head: false,
+    });
+    const reason = card.refusedGroups.first();
+    await reason.click();
+
+    for (const key of ["ArrowDown", "End"]) await reason.press(key);
+
+    expect(await card.pickedItem.textContent()).toBe("[0]Milk");
+    expect(
+      await card.items.evaluateAll((items) =>
+        items.map((item) => item.querySelectorAll("svg").length)
+      )
+    ).toEqual([0, 0, 1]);
+  });
+
+  it("is a Tab stop on the first item that shows once the picked one is gone", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...refused },
+      ],
+      head: false,
+    });
+    await expect.poll(() => card.items.count()).toBe(2);
+
+    change({ items: [{ ...eggs, ...refused }] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(
+      await card.items.evaluateAll((items) =>
+        items.map((item) => (item as HTMLElement).tabIndex)
+      )
+    ).toEqual([0]);
+  });
+
+  it("gives the tool's reason on the card unless the picker lists its items", async () => {
+    const { card, change } = renderCard({
+      tool: { ...rename, ...refused },
+      items: [{ ...milk, ...refused }],
+    });
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Someone is editing it");
+
+    await card.openArguments();
+    await expect.poll(() => card.items.count()).toBe(1);
+    expect(await card.reason.count()).toBe(0);
+
+    change({ items: [] });
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Someone is editing it");
   });
 
   it("chooses where it starts when the form opens, not before", async () => {

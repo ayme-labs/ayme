@@ -19,8 +19,10 @@ export function pickByKey(event: KeyboardEvent<HTMLElement>) {
   const radios = [
     ...event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'),
   ];
-  const to = moves[event.key]?.(radios.indexOf(event.target as HTMLElement));
-  if (to === undefined) return;
+  const at = radios.indexOf(event.target as HTMLElement);
+  const to = moves[event.key]?.(at);
+  // Among the radios may be other buttons, whose keys pick nothing.
+  if (at < 0 || to === undefined) return;
   event.preventDefault();
   const radio = radios.at(to % radios.length)!;
   radio.focus();

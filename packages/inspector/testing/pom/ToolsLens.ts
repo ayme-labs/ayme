@@ -28,9 +28,30 @@ export class ToolsLens extends LensPart {
 
   /** A tool's row in its group's list. */
   row(name: string): Locator {
-    return this.root.getByRole("listitem").filter({
-      has: this.root.page().getByRole("button", { name, exact: true }),
-    });
+    // The tools under one heading are a list item too, around the tool's own.
+    return this.root
+      .getByRole("listitem")
+      .filter({
+        has: this.root.page().getByRole("button", { name, exact: true }),
+      })
+      .last();
+  }
+
+  /**
+   * The headings over the tools of the groups where some can't run, with the
+   * names of the tools under each.
+   */
+  async verdicts(): Promise<[heading: string, tools: string[]][]> {
+    return this.root
+      .getByRole("heading", { level: 4 })
+      .evaluateAll((headings) =>
+        headings.map((heading): [string, string[]] => [
+          heading.textContent,
+          [...heading.nextElementSibling!.querySelectorAll("[aria-label]")].map(
+            (tool) => tool.getAttribute("aria-label")!
+          ),
+        ])
+      );
   }
 
   /**
@@ -43,7 +64,11 @@ export class ToolsLens extends LensPart {
       const name = await list.getAttribute("aria-label");
       const label = groupLabels.find((candidate) => candidate === name);
       if (!label) continue;
-      const names = await list.getByRole("button").allTextContents();
+      const names = await list
+        .getByRole("button")
+        .evaluateAll((tools) =>
+          tools.map((tool) => tool.getAttribute("aria-label")!)
+        );
       if (names.length > 0) listed[label] = names;
     }
     return listed;

@@ -164,6 +164,25 @@ it("scopes an agent's collection Run to the item its id named when it started", 
   await expect.poll(() => inspector.runs.runs.count()).toBe(0);
 });
 
+it("counts in the Tools lens the items an action can run on, as its run card does", async () => {
+  const [milk, eggs] = fixture.rootedInstances![archive.name]!;
+  startedAyme.setPage({
+    ...fixture,
+    rootedInstances: {
+      [archive.name]: [{ ...milk!, available: false, reason: "Open" }, eggs!],
+    },
+  });
+  const card = await inspector.tool("ListItem.archive");
+  await card.openArguments();
+
+  await expect
+    .poll(() => card.itemsSummary.textContent())
+    .toBe("Can run on 1 of 2");
+  expect(
+    await inspector.navigator.tools.tool("ListItem.archive").textContent()
+  ).toBe("ListItem.archive1 of 2");
+});
+
 it("offers one instance when two class members resolve to the same root", async () => {
   const milk = document.querySelector("li")!;
   setTargets(

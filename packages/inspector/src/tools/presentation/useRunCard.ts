@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 
-import type { ToolArguments } from "../../runs/domain";
+import type { CollectionItem, ToolArguments } from "../../runs/domain";
 import { needsInput } from "../application/needsInput";
 import { runCardLook } from "../domain/press";
 import { sameItem } from "../domain/sameItem";
@@ -14,6 +14,7 @@ import {
   withArgument,
 } from "../domain/fields";
 import type { RunCardProps } from "./RunCard";
+import { useItemGroups } from "./useItemGroups";
 import { usePick } from "./usePick";
 
 /** The JSON editor's text, and its syntax error, if any. */
@@ -24,6 +25,9 @@ export type JsonState = {
   position?: { line: number; column: number };
 };
 
+// One list for every render, since the item groups compare it with the last.
+const noItems: readonly CollectionItem[] = [];
+
 /**
  * A run card's UI logic: its arguments (typed or as JSON), whether its form is open, the item it runs on, its last runs,
  * and what Run does. With nothing to fill in, Run runs at once; otherwise
@@ -33,7 +37,7 @@ export function useRunCard({
   tool,
   head = true,
   item,
-  items = [],
+  items = noItems,
   runs,
   waiting: waitingRuns = [],
   argumentViolations,
@@ -72,11 +76,13 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
+  const shown = !head || open;
   const { pick, setPick, target, onViewItem, goneItem } = usePick(
     item,
     items,
-    !head || open
+    shown
   );
+  const itemGroups = useItemGroups(items, shown ? target : undefined);
 
   const collection = tool.rooted === true;
   const picking = collection && !onViewItem;
@@ -136,6 +142,7 @@ export function useRunCard({
     picking,
     target,
     goneItem,
+    itemGroups,
     look,
     last,
     lastSuccess,
