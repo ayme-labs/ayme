@@ -875,6 +875,21 @@ describe("a rooted action", () => {
     );
   });
 
+  it("runs at once on the view's item when the action takes nothing", async () => {
+    const { card, onRun } = renderCard({
+      tool: { ...rename, argumentsSchema: { type: "object", properties: {} } },
+      item: milk,
+      items: [milk, eggs],
+    });
+
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po3", args: {} },
+      milk
+    );
+  });
+
   it("runs on the view's item without a picker", async () => {
     const { card, onRun } = renderCard({
       tool: rename,
@@ -1022,6 +1037,8 @@ describe("a rooted action, once the items on the page change", () => {
           item: { ...milk, id: "po1" },
           earlierDocument: true,
         }),
+        // One whose item the panel never knew.
+        aRun({ toolName: rename.name, earlierDocument: true }),
       ],
     });
 

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 
-import type { CollectionItem, ToolArguments } from "../../runs/domain";
+import type { ToolArguments } from "../../runs/domain";
 import { needsInput } from "../application/needsInput";
 import { runCardLook } from "../domain/press";
 import { sameItem } from "../domain/sameItem";
@@ -14,6 +14,7 @@ import {
   withArgument,
 } from "../domain/fields";
 import type { RunCardProps } from "./RunCard";
+import { usePick } from "./usePick";
 
 /** The JSON editor's text, and its syntax error, if any. */
 export type JsonState = {
@@ -71,19 +72,10 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
-  // The item it runs on: its view's or the first one, until the person picks.
-  // Kept as the item itself, so a list that changes never puts another in.
-  const [pick, setPick] = useState<CollectionItem>();
+  const { pick, setPick, target, onViewItem, goneItem } = usePick(item, items);
 
   const collection = tool.rooted === true;
-  const first = item ?? items[0];
-  if (collection && !pick && first) setPick(first);
-  const onViewItem = item !== undefined && sameItem(item, pick);
   const picking = collection && !onViewItem;
-  const target = onViewItem
-    ? item
-    : items.find((candidate) => sameItem(candidate, pick));
-  const goneItem = target || !items.length ? undefined : pick;
   const needs = needsInput(tool, { itemGiven: onViewItem });
 
   const cardRuns = collection
