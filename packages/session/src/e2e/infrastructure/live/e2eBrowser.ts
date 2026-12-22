@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -39,7 +39,9 @@ type ProjectE2E = {
 const loadE2E = (web: string) =>
   Effect.tryPromise({
     try: async (): Promise<ProjectE2E> => {
-      const find = createRequire(join(web, "package.json"));
+      // From where the package really is: through a link, as pnpm installs
+      // it, Node would look beside the link, and find another copy or none.
+      const find = createRequire(join(realpathSync(web), "package.json"));
       const load = async <A>(name: string) =>
         (await import(pathToFileURL(find.resolve(name)).href)) as A;
       const { launch } =
