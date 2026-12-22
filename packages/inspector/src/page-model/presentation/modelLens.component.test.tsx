@@ -552,6 +552,203 @@ it("shows an object's children as the page probe found them, marking only the on
   );
 });
 
+// Page Object Code that threw, as every output names it.
+const dialogThrew =
+  "ArchiveDialog at TodoPage.archiveDialog: its present predicate threw boom.";
+const inputThrew = "TodoPage.newItemInput: its getter threw boom.";
+
+/** The page model with the dialog's present predicate and the input's getter throwing. */
+function withFailures(node: PageObjectNode): PageObjectNode {
+  return {
+    ...node,
+    ...(node.path === "TodoPage.archiveDialog" && { threw: dialogThrew }),
+    members: node.members.map((member) =>
+      member.name === "newItemInput"
+        ? {
+            name: member.name,
+            kind: member.kind,
+            live: false,
+            threw: inputThrew,
+            path: member.path,
+          }
+        : member.name === "archiveDialog"
+          ? { ...member, threw: dialogThrew }
+          : member
+    ),
+    children: node.children.map(withFailures),
+  };
+}
+
+it("says why a Page Object whose code threw is not on the page, in its row's tip", async () => {
+  renderLens({
+    pageModel: { ...pageModel, objects: pageModel.objects.map(withFailures) },
+  });
+  const dialog = lens.object("TodoPage.archiveDialog");
+
+  await expect
+    .poll(() => lens.notOnPageText(dialog))
+    .toBe(`Not present. ${dialogThrew}`);
+  expect(await lens.isNotOnPage(dialog)).toBe(true);
+  await dialog.hover();
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-ayme-inspector-root]")
+        .getByRole("tooltip")
+        .textContent()
+    )
+    .toBe(`Not present. ${dialogThrew}`);
+});
+
+it("shows why a child's read failed under its name, in place of its state", async () => {
+  renderLens({
+    selection: { kind: "object", path: "TodoPage" },
+    pageModel: { ...pageModel, objects: pageModel.objects.map(withFailures) },
+  });
+
+  await expect
+    .poll(() => detail.memberThrew("newItemInput").textContent())
+    .toBe(inputThrew);
+  expect(await detail.memberDescription("newItemInput")).toBe(
+    `locator · Not present. ${inputThrew}`
+  );
+  expect(await detail.memberThrew("archiveDialog").textContent()).toBe(
+    dialogThrew
+  );
+  // A child that is simply there or absent says nothing more.
+  expect(await detail.memberThrew("items").count()).toBe(0);
+});
+
+it("says why a Page Object whose code threw is not on the page, in its detail's head", async () => {
+  const { changePage } = renderLens({
+    selection: { kind: "object", path: "TodoPage.archiveDialog" },
+  });
+  await expect.poll(() => detail.notPresentMark.count()).toBe(1);
+  // One that is simply absent says nothing more.
+  expect(await detail.headThrew.count()).toBe(0);
+
+  changePage({ ...pageModel, objects: pageModel.objects.map(withFailures) });
+
+  await expect.poll(() => detail.headThrew.count()).toBe(1);
+  expect(await detail.headThrew.textContent()).toBe(dialogThrew);
+});
+
+it("says why a page whose code threw is not present, in its row in the page's detail", async () => {
+  const pageThrew = "TodoPage: its root predicate threw boom.";
+  renderLens({
+    selection: { kind: "page" },
+    pageModel: {
+      ...pageModel,
+      objects: [{ ...todoPage, live: false, threw: pageThrew }],
+    },
+  });
+
+  await expect
+    .poll(() => detail.instance("TodoPage").getAttribute("aria-description"))
+    .toBe(`page · Not present. ${pageThrew}`);
+});
+
+const itemsThrew = "TodoPage.items: its getter threw boom.";
+
+/** The page model with the items' getter throwing: no items, and why. */
+function withItemsThrew(node: PageObjectNode): PageObjectNode {
+  return node.path === "TodoPage.items"
+    ? {
+        ...node,
+        live: false,
+        threw: itemsThrew,
+        itemCount: 0,
+        members: [],
+        children: [],
+      }
+    : { ...node, children: node.children.map(withItemsThrew) };
+}
+
+it("gives a collection whose getter threw why in place of its item count, in its detail's head", async () => {
+  const headCount = (count: string) =>
+    page
+      .locator("[data-ayme-inspector-root]")
+      .getByTitle(count, { exact: true })
+      .count();
+  const { changePage } = renderLens({
+    selection: { kind: "object", path: "TodoPage.items" },
+  });
+  await expect.poll(() => headCount("2 items")).toBe(1);
+
+  changePage({ ...pageModel, objects: pageModel.objects.map(withItemsThrew) });
+
+  await expect.poll(() => headCount("2 items")).toBe(0);
+  expect(await headCount("0 items")).toBe(0);
+  expect(await detail.headThrew.allTextContents()).toEqual([itemsThrew]);
+});
+
+// A strict-mode violation with Playwright's call log: one unbroken line past
+// any box's width, then a dozen more.
+const longFirstLine = `ArchiveDialog at TodoPage.archiveDialog: its present predicate threw Error: strict mode violation: ${"getByRole('dialog').filter({ has: getByText('Archive') })".repeat(4)} resolved to 2 elements:`;
+const longThrew = [
+  longFirstLine,
+  ...Array.from(
+    { length: 12 },
+    (_, line) =>
+      `    - waiting for locator('[data-dialog]') to be visible, attempt ${line}: 2 × locator resolved to hidden <div role="dialog" aria-label="Archive">…</div>`
+  ),
+].join("\n");
+
+/** `withFailures` with the dialog's sentence as long as a real one gets. */
+function withLongFailure(node: PageObjectNode): PageObjectNode {
+  return {
+    ...node,
+    ...(node.path === "TodoPage.archiveDialog" && { threw: longThrew }),
+    members: node.members.map((member) =>
+      member.name === "archiveDialog" ? { ...member, threw: longThrew } : member
+    ),
+    children: node.children.map(withLongFailure),
+  };
+}
+
+it("keeps a long error to a few wrapped lines, and its first line in a row's description", async () => {
+  renderLens({
+    selection: { kind: "object", path: "TodoPage" },
+    pageModel: {
+      ...pageModel,
+      objects: pageModel.objects.map(withLongFailure),
+    },
+  });
+  const dialog = lens.object("TodoPage.archiveDialog");
+
+  await expect
+    .poll(() => lens.notOnPageText(dialog))
+    .toBe(`Not present. ${longFirstLine}`);
+  expect(await detail.memberDescription("archiveDialog")).toBe(
+    `ArchiveDialog · Not present. ${longFirstLine}`
+  );
+  const threw = detail.memberThrew("archiveDialog");
+  await expect.poll(() => threw.textContent()).toBe(longThrew);
+  // Four lines of 2xs text, not the hundreds of pixels the call log takes.
+  expect(
+    await threw.evaluate((line) => line.getBoundingClientRect().height)
+  ).toBeLessThan(80);
+  expect(
+    await threw.evaluate((line) => line.scrollWidth > line.clientWidth)
+  ).toBe(false);
+
+  await dialog.hover();
+  const tip = page
+    .locator("[data-ayme-inspector-root]")
+    // Its label, the first of what it holds before its hidden copy and arrow.
+    .locator('[data-slot="tooltip-content"] > span:first-child');
+  await expect.poll(() => tip.count()).toBe(1);
+  const box = await tip.evaluate((label) => {
+    const content = label.closest('[data-slot="tooltip-content"]')!;
+    return {
+      overflows: label.scrollWidth > content.clientWidth,
+      height: label.getBoundingClientRect().height,
+    };
+  });
+  expect(box).toMatchObject({ overflows: false });
+  expect(box.height).toBeLessThan(80);
+});
+
 it("links an object to its Page Object Model", async () => {
   const { onSelect } = renderLens({
     selection: { kind: "object", path: "TodoPage.items[0]" },

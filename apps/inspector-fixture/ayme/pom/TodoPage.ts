@@ -3,6 +3,13 @@ import type { Locator, Page } from "@playwright/test";
 
 import { AppComponent } from "./AppComponent";
 
+/** Throws on the page opened as `/models.html?broken`, whose tests check how
+ * the Inspector shows Page Object Code that threw. */
+function breaksOn(url: string, what: string) {
+  if (new URL(url).searchParams.has("broken"))
+    throw new Error(`${what} is broken on purpose`);
+}
+
 /**
  * The model fixture's Page Object: a to-do list whose items are child Page
  * Objects, and an archive dialog that is not on the page.
@@ -23,6 +30,7 @@ export class TodoPage {
 
   @ayme.child
   get addItemButton(): Locator {
+    breaksOn(this.page.url(), "the add button");
     return this.page.locator("#todo-add");
   }
 
@@ -42,6 +50,11 @@ export class TodoPage {
   }
 }
 
+const archivable = (item: TodoItem) => {
+  breaksOn(item.root.page().url(), "archiving");
+  return true;
+};
+
 export class TodoItem extends AppComponent {
   constructor(root: Locator) {
     super(root);
@@ -52,12 +65,18 @@ export class TodoItem extends AppComponent {
     return this.root.locator(".todo-archive");
   }
 
-  @ayme.action
+  @ayme.action({ available: archivable })
   async archive() {
     await this.archiveButton.click();
   }
 }
 
+const dialogShows = (dialog: ArchiveDialog) => {
+  breaksOn(dialog.root.page().url(), "the dialog");
+  return true;
+};
+
+@ayme({ present: dialogShows })
 export class ArchiveDialog extends AppComponent {
   constructor(root: Locator) {
     super(root);
