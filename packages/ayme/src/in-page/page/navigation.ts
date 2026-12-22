@@ -2,7 +2,7 @@
 // The document's navigation watcher, one per document, armed when its module
 // is installed: the navigations that stay in the document, which count as a
 // change to the page since a presence predicate may read the URL, and the
-// start of a full load, which ends the actions in flight.
+// start of a full load, which the actions in flight tell their host of.
 
 /**
  * Calls `onNavigate` after every same-document navigation of `view`'s
@@ -38,7 +38,9 @@ export function watchSameDocumentNavigations(
 
 /**
  * Calls `onLoad` with the destination URL each time a navigation of `view`
- * starts a full load of another document. A navigation that stays in the
+ * starts a full load of another document; whether a document then commits,
+ * or none does, as for a download, a 204 or a `mailto:` link, only a host
+ * that outlives this document sees. A navigation that stays in the
  * document does not: a fragment change, a same-document traversal, or one a
  * listener intercepted, such as a router. Nor does one a listener cancelled,
  * one aborted before it loads, by a precommit handler that rejected or by a

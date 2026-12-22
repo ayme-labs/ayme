@@ -56,7 +56,7 @@ export type InstallResult =
 
 /**
  * What the module tells a bound host through its binding, with the
- * document's token: a full load that ended one of its actions, or, to a host
+ * document's token: a full load that one of its actions started, or, to a host
  * that watches, that the page may have changed, the `seq`th time.
  */
 export type HostMessage = { kind: "change"; seq: number } | LoadStarted;
@@ -130,7 +130,7 @@ export type Slot = {
   measure(host: HostKey, request: ReachRequest): ReachAnswer;
   /** Begins an action of `host`: arms the watch for a full load it starts. */
   begin(host: HostKey): Begun;
-  /** The Settled Page after `host`'s `action`, or the load that ended it. */
+  /** The Settled Page after `host`'s `action`. */
   settle(host: HostKey, action: number): Promise<Settled>;
   /**
    * The ref each of `refs` names its element by now, in the order given: a

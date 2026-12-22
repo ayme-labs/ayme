@@ -829,50 +829,69 @@ export function inPageContract(lane: InPageLane) {
     expect(await page.locator("p").textContent()).toBe("Not saved");
   });
 
-  it("an action that starts a full load answers the load, and the next capture is of a new document", async () => {
-    const page = await lane.newPage();
-    await setBody(page, "<p>Staying</p><button>Reload</button>");
-    await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
+  // A host that goes with its document never hears the next one commit.
+  it.runIf(lane.hostsOutliveLoads)(
+    "an action that starts a full load answers the load once the next document commits, and the next capture is of a new document",
+    async () => {
+      const page = await lane.newPage();
+      await setBody(page, "<p>Staying</p><button>Reload</button>");
+      await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
       document.querySelector("p").textContent = "Leaving";
       location.reload();
     })`);
-    const url = page.url();
-    const host = lane.createHost(page);
-    const next = lane.nextDocument(page);
-    // The action answers the load before the next document commits.
-    let answered!: () => void;
-    await lane.holdNextLoad(
-      page,
-      new Promise<void>((resolve) => (answered = resolve))
-    );
+      const url = page.url();
+      const host = lane.createHost(page);
+      const next = lane.nextDocument(page);
+      // Held past the page going quiet, so only the commit can end the action.
+      let released = false;
+      await lane.holdNextLoad(
+        page,
+        new Promise<void>((resolve) =>
+          setTimeout(() => {
+            released = true;
+            resolve();
+          }, 500)
+        )
+      );
 
-    const action = await host.inPage(page).begin();
-    const outcome = await action.perform(() => page.locator("button").click());
-    answered();
+      const action = await host.inPage(page).begin();
+      const outcome = await action.perform(() =>
+        page.locator("button").click()
+      );
 
-    expect(outcome).toEqual({ kind: "loading", url });
-    const nextPage = await next;
-    const capture = await lane.createHost(nextPage).inPage(nextPage).capture();
-    expect(capture.document).not.toBe(action.document);
-  });
+      expect(outcome).toEqual({ kind: "loading", url });
+      expect(released).toBe(true);
+      const nextPage = await next;
+      const capture = await lane
+        .createHost(nextPage)
+        .inPage(nextPage)
+        .capture();
+      expect(capture.document).not.toBe(action.document);
+    }
+  );
 
-  it("an action whose full load is not held answers the load", async () => {
-    const page = await lane.newPage();
-    await setBody(page, "<p>Staying</p><button>Reload</button>");
-    await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
+  it.runIf(lane.hostsOutliveLoads)(
+    "an action whose full load is not held answers the load",
+    async () => {
+      const page = await lane.newPage();
+      await setBody(page, "<p>Staying</p><button>Reload</button>");
+      await page.evaluate(`document.querySelector("button").addEventListener("click", () => {
       document.querySelector("p").textContent = "Leaving";
       location.reload();
     })`);
-    const url = page.url();
-    const host = lane.createHost(page);
-    const next = lane.nextDocument(page);
+      const url = page.url();
+      const host = lane.createHost(page);
+      const next = lane.nextDocument(page);
 
-    const action = await host.inPage(page).begin();
-    const outcome = await action.perform(() => page.locator("button").click());
-    await next;
+      const action = await host.inPage(page).begin();
+      const outcome = await action.perform(() =>
+        page.locator("button").click()
+      );
+      await next;
 
-    expect(outcome).toEqual({ kind: "loading", url });
-  });
+      expect(outcome).toEqual({ kind: "loading", url });
+    }
+  );
 
   describe("probing a Page Object Root", () => {
     it("a root that shows and nothing covers is one element, present and available, named by its ref", async () => {
