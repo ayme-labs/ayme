@@ -101,6 +101,42 @@ export function stopGateAndWatch(): void {
   window.__aymeRecorderTargetWatch?.stop();
 }
 
+/** Switches off the gate of the document and of each same-origin frame
+ * inside it: each stops holding what follows, and drops what it held and
+ * the click it was passing on, for a page whose held inputs nothing will
+ * pass on any more, as the connection is closed. A frame of another origin
+ * cannot be reached from here. It walks the frames by index on each
+ * window, which a page cannot replace, where it can replace `Array.from`
+ * (Prototype.js 1.6 and 1.7 do) or `window.frames`. */
+export function releaseGates(): void {
+  const releaseGate = (at: Window): void => {
+    const gate = at.__aymeRecorderGate;
+    if (!gate) return;
+    gate.set(false);
+    gate.letThrough(Infinity);
+    gate.close();
+    // A release the page took before this call holds what follows from its
+    // next task, as a press no click came of (`onRelease` in gate.ts), and
+    // timers of the same delay run in the order they were set.
+    at.setTimeout(() => gate.letThrough(Infinity));
+  };
+  const release = (at: Window): void => {
+    try {
+      releaseGate(at);
+    } catch {
+      // Another origin's.
+    }
+    for (let index = 0; at[index]; index += 1) {
+      try {
+        release(at[index]!);
+      } catch {
+        // One frame stops none of the others.
+      }
+    }
+  };
+  release(window);
+}
+
 /** Takes the recorder's own highlight away, and tells its toolbar, by the
  * event named `remove`, to take itself away. */
 export function removeOwnElements(remove: string): void {

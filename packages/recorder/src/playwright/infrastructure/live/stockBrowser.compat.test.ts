@@ -25,6 +25,7 @@ import {
   chromium,
   type BrowserContext,
   type Dialog,
+  type Frame,
   type Locator,
   type Page,
 } from "playwright-core";
@@ -127,8 +128,13 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
+    fullBuild = false,
   }: {
     startRecording?: boolean;
+    /** Attaches to Chromium's own build, as a person's browser is, not its
+     * headless shell, which answers a dialog with Cancel as soon as the
+     * recorder's connection closes. */
+    fullBuild?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
@@ -155,6 +161,7 @@ async function onStockPlaywright(
     // Someone else's browser, open on the page before the recorder comes.
     running = await projectChromium.launchPersistentContext("", {
       headless: true,
+      ...(fullBuild ? { channel: "chromium" } : {}),
       args: [`--remote-debugging-port=${debugPort}`],
     });
     const open = running;
@@ -1259,6 +1266,233 @@ it.runIf(attaching)(
         document.body.getAttribute("data-pw-cursor")
       )
     ).toBeNull();
+  }
+);
+
+/** A page that notes each press and click it gets, by its target's id. */
+const NOTING = `${BUTTONS}
+  <script>
+    window.events = [];
+    for (const type of ["mousedown", "click"])
+      document.addEventListener(type, (event) =>
+        window.events.push(type + " " + event.target.id));
+  </script>`;
+
+/** A document of the served page that calls `confirm()` as it loads: the
+ * one at `?dialog`, or at `?frame` inside the one at `?framed` or
+ * `?masked`. The one at `?masked` replaces `Array.from` as Prototype.js 1.6
+ * and 1.7 do, whose `$A` takes no mapping function, and `window.frames`. */
+const CONFIRMS_AS_IT_LOADS = `${NOTING}
+  <script>
+    if (location.search === "?dialog" || location.search === "?frame")
+      confirm("Leave?");
+    if (location.search === "?masked") {
+      Array.from = (items) => Array.prototype.slice.call(items);
+      window.frames = [];
+    }
+    if (location.search === "?framed" || location.search === "?masked")
+      document.write('<iframe src="?frame"></iframe>');
+  </script>`;
+
+/** Well under the 5 seconds letting go waited for a page whose dialog was
+ * open. */
+const AT_ONCE_MS = 2_500;
+
+/** A person's click and another client's Playwright click each reach the
+ * document once: a gate left on lets the press through and swallows the
+ * click, while Playwright's `click()` still succeeds. */
+async function clicksReach(browser: Harness, frame: Frame) {
+  await frame.evaluate("window.events = []");
+  await browser.click(frame.locator("#first"));
+  await frame.locator("#second").click();
+  await expect
+    .poll(() => frame.evaluate("window.events"))
+    .toEqual([
+      "mousedown first",
+      "click first",
+      "mousedown second",
+      "click second",
+    ]);
+}
+
+/** Lets go while `dialog` is open, or one that opens as it lets go, then
+ * the person answers Cancel: the page takes clicks again, in each of
+ * `frames`, and letting go waited for none of it. */
+async function letGoBehind(
+  browser: Harness,
+  dialog: Dialog | (() => Promise<Dialog>),
+  frames: () => Frame[] = () => [browser.page.mainFrame()]
+) {
+  const start = Date.now();
+  await browser.letGo();
+  const took = Date.now() - start;
+
+  await (typeof dialog === "function" ? await dialog() : dialog).dismiss();
+  await browser.page.waitForLoadState();
+  for (const frame of frames()) await clicksReach(browser, frame);
+  expect(took).toBeLessThan(AT_ONCE_MS);
+}
+
+/** Goes to a document of the served page that opens a dialog as it loads,
+ * and resolves with the dialog once the recorder knows of it: a read of
+ * its page fails at once. */
+async function toDialogAsItLoads(
+  browser: Harness,
+  dialogs: ReturnType<typeof dialogsOf>,
+  search: string
+) {
+  await browser.page.goto(`${browser.url}${search}`, { waitUntil: "commit" });
+  const dialog = await dialogs.next();
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf("requestFailed");
+  return dialog;
+}
+
+it.runIf(attaching)(
+  "lets go at once of a page whose dialog a held click opened, which takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await reporting(browser);
+    await heldClickOn(browser, "#delete");
+
+    await letGoBehind(browser, await dialogs.next());
+
+    expect(await browser.page.locator("#delete").textContent()).toBe("Kept");
+  }
+);
+
+// The second click of a double click is held while the first is passed on,
+// and opens the dialog.
+it.runIf(attaching)(
+  "drops a click held behind the dialog when it lets go, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    const button = browser.page.locator("#delete");
+    await browser.click(button);
+    await browser.click(button, "left", 2);
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.ask({ kind: "passOn", input });
+
+    await letGoBehind(browser, await dialogs.next());
+  }
+);
+
+// Both clicks of a double click are still held when it lets go, as after
+// the engine gave up on them: the first, passed on as it lets go, opens the
+// dialog, which then holds the calls already sent to the page.
+it.runIf(attaching)(
+  "drops a click held behind a dialog that opens as it lets go, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    const button = browser.page.locator("#delete");
+    await browser.click(button);
+    await browser.click(button, "left", 2);
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+
+    await letGoBehind(browser, dialogs.next);
+  }
+);
+
+// As the engine passes on a held click whose read failed: the page's own
+// dialog keeps the click from reaching it.
+it.runIf(attaching)(
+  "drops a held click still being passed on when it lets go of a page whose dialog is open, so that the page takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING, { fullBuild: true });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    await browser.click(browser.page.locator("#third"));
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.page.evaluate(() => setTimeout(() => confirm("Leave?")));
+    const dialog = await dialogs.next();
+    await browser.ask({
+      kind: "takeSnapshot",
+      snapshot: "snapshot_1",
+      page: "page_1",
+    });
+    await browser.toldOf("requestFailed");
+    await browser.ask({ kind: "passOn", input });
+
+    await letGoBehind(browser, dialog);
+  }
+);
+
+// Such a document has had no call of Playwright's yet, whose first call
+// there waits for an answer from the page before it is sent.
+it.runIf(attaching)(
+  "lets go at once of a page whose dialog opened as its document loaded, which takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?dialog")
+    );
+  }
+);
+
+it.runIf(attaching)(
+  "lets go at once of a page whose same-origin frame opened a dialog as it loaded, and both take clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?framed"),
+      () => browser.page.frames()
+    );
+  }
+);
+
+it.runIf(attaching)(
+  "lets go of a same-origin frame behind a dialog on a page that replaced Array.from and window.frames, and both take clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(CONFIRMS_AS_IT_LOADS, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+
+    await letGoBehind(
+      browser,
+      await toDialogAsItLoads(browser, dialogs, "?masked"),
+      () => browser.page.frames()
+    );
   }
 );
 
