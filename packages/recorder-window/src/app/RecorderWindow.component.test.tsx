@@ -1747,6 +1747,43 @@ it("keeps the keyboard's focus on an entry's button as Discard becomes Restore",
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Restore");
 });
 
+it("reads on its main button what pressing it does, shortened to Continue where the window is narrow", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const { recordButton, stopButton, continueButton } = recorderWindow.controls;
+  const seen = (button: typeof stopButton) =>
+    button.evaluate((shown) => (shown as HTMLElement).innerText.trim());
+  try {
+    await browserPage.viewport(800, height);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => seen(recordButton)).toBe("Record");
+    tell({ phase: "recording", commands: ["stop"] });
+    await expect.poll(() => seen(stopButton)).toBe("Stop");
+    tell({ phase: "paused", commands: ["continue"] });
+    await expect.poll(() => seen(continueButton)).toBe("Continue recording");
+
+    await browserPage.viewport(360, height);
+    await expect.poll(() => seen(continueButton)).toBe("Continue");
+  } finally {
+    await browserPage.viewport(width, height);
+  }
+});
+
+it("draws no line under a page's address while nothing follows it", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const visit = { cause: "record", url: "http://localhost/", entries: [] };
+
+  tell({ phase: "recording", commands: ["stop"], visits: [visit] } as never);
+
+  await expect
+    .poll(() => recorderWindow.timeline.visitSections.count())
+    .toBe(1);
+  expect(await recorderWindow.timeline.lines.count()).toBe(0);
+});
+
 it("fits a narrow window, with why the recorder failed to be read in full", async () => {
   const width = innerWidth;
   const height = innerHeight;
