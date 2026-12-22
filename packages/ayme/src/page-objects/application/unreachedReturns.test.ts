@@ -1,6 +1,10 @@
 import { beforeEach, expect, it } from "vitest";
 import type { PomComponentManifest, PomManifest } from "../../shared";
-import { buildRegistration, type RegisterCompiledPom } from "./compiledPoms";
+import {
+  buildRegistration,
+  registerCompiledPom,
+  type RegisterCompiledPom,
+} from "./compiledPoms";
 import { unreachedReturns } from "./unreachedReturns";
 
 /** Each test's classes are a build of their own, so no test reads another's. */
@@ -114,6 +118,28 @@ it("takes a returned base class that a reached class extends, listed or a child"
         returns: { back: ["AppPage"], open: ["AppDialog"] },
       }),
       [help, compiled("AppPage"), compiled("AppDialog")]
+    )
+  );
+
+  expect(unreachedReturns([ShopPage])).toEqual([]);
+});
+
+it("takes a returned base class that a child from an installed package extends", () => {
+  class KitDialog {}
+  class DatePicker extends KitDialog {}
+  class ShopPage {}
+  const picker = compiled("DatePicker");
+  // An installed package's classes register outside any build.
+  registerCompiledPom(KitDialog, page(compiled("KitDialog")));
+  registerCompiledPom(DatePicker, page(picker));
+  register(
+    ShopPage,
+    page(
+      compiled("ShopPage", {
+        children: { picker: "DatePicker" },
+        returns: { open: ["KitDialog"] },
+      }),
+      [picker, compiled("KitDialog")]
     )
   );
 
