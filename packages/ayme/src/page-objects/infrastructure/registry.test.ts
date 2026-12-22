@@ -538,7 +538,14 @@ describe("live Page Object registry", () => {
       registry.registerCompiledPom(Basket, {
         ...emptyManifest("Basket"),
         file: "Basket.ts",
-        members: [{ memberName: "root", kind: "locator", access: "field" }],
+        members: [
+          {
+            memberName: "root",
+            kind: "locator",
+            access: "field",
+            collection: false,
+          },
+        ],
         tools: [action("Basket.add")],
       });
       const Shop = class Shop {
@@ -560,7 +567,14 @@ describe("live Page Object registry", () => {
           {
             className: "Basket",
             file: "Basket.ts",
-            members: [{ memberName: "root", kind: "locator", access: "field" }],
+            members: [
+              {
+                memberName: "root",
+                kind: "locator",
+                access: "field",
+                collection: false,
+              },
+            ],
             tools: [action("Basket.add")],
           },
         ],
@@ -598,7 +612,12 @@ describe("live Page Object registry", () => {
       className: "Card",
       file: "Board.ts",
       members: [
-        { memberName: "root", kind: "locator", access: "field" } as const,
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        } as const,
       ],
       tools: [action("Card.open")],
       components: [],
@@ -1138,7 +1157,14 @@ describe("live Page Object registry", () => {
     }
     registry.registerCompiledPom(UnbrandedLocatorPage, {
       ...emptyManifest("UnbrandedLocatorPage"),
-      members: [{ memberName: "link", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "link",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
     });
     session.register(UnbrandedLocatorPage);
 
@@ -1173,7 +1199,14 @@ describe("live Page Object registry", () => {
     );
     registry.registerCompiledPom(RootedPage, {
       ...emptyManifest("RootedPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     registry.registerCompiledPom(RootlessPage, {
@@ -1226,7 +1259,14 @@ describe("live Page Object registry", () => {
     }
     registry.registerCompiledPom(StuckPage, {
       ...emptyManifest("StuckPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     registry.registerCompiledPom(Toolbar, {
@@ -1270,7 +1310,14 @@ describe("live Page Object registry", () => {
     }
     registry.registerCompiledPom(SlowPage, {
       ...emptyManifest("SlowPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     registry.registerCompiledPom(Toolbar, {
@@ -1398,7 +1445,14 @@ describe("live Page Object registry", () => {
     ayme({ root: rootOf })(RootedPage);
     registry.registerCompiledPom(RootedPage, {
       ...emptyManifest("RootedPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     session.register(RootedPage);
@@ -1427,7 +1481,14 @@ describe("live Page Object registry", () => {
     ayme({ root: rootOf })(RootedPage);
     registry.registerCompiledPom(RootedPage, {
       ...emptyManifest("RootedPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     session.register(RootedPage);
@@ -1460,7 +1521,14 @@ describe("live Page Object registry", () => {
     ayme({ root: rootOf })(CoveredPage);
     registry.registerCompiledPom(CoveredPage, {
       ...emptyManifest("CoveredPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     session.register(CoveredPage);
@@ -1499,7 +1567,12 @@ describe("live Page Object registry", () => {
         {
           className: "Node",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "child",
               kind: "component",
@@ -1562,7 +1635,12 @@ describe("live Page Object registry", () => {
         {
           className: "Dialog",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "panel",
               kind: "component",
@@ -1575,7 +1653,14 @@ describe("live Page Object registry", () => {
         },
         {
           className: "Panel",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Panel.save")],
         },
       ],
@@ -1645,7 +1730,12 @@ describe("live Page Object registry", () => {
         {
           className: "Item",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "child",
               kind: "component",
@@ -1658,7 +1748,14 @@ describe("live Page Object registry", () => {
         },
         {
           className: "Child",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [],
         },
       ],
@@ -1746,7 +1843,14 @@ describe("live Page Object registry", () => {
       components: [
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Item.archive")],
         },
       ],
@@ -1814,7 +1918,14 @@ describe("live Page Object registry", () => {
       components: [
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Item.archive")],
         },
       ],
@@ -1856,7 +1967,14 @@ describe("live Page Object registry", () => {
     ayme({ root: rootOf })(RootedPage);
     registry.registerCompiledPom(RootedPage, {
       ...emptyManifest("RootedPage"),
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("save")],
     });
     const page = session.register(RootedPage);
@@ -1911,7 +2029,14 @@ describe("live Page Object registry", () => {
       components: [
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [
             action("Item.archive"),
             {
@@ -1993,7 +2118,14 @@ describe("live Page Object registry", () => {
         components: [
           {
             className: "Item",
-            members: [{ memberName: "root", kind: "locator", access: "field" }],
+            members: [
+              {
+                memberName: "root",
+                kind: "locator",
+                access: "field",
+                collection: false,
+              },
+            ],
             tools: [action("Item.archive")],
           },
         ],

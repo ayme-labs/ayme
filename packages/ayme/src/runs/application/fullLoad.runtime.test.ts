@@ -67,7 +67,14 @@ class Links {
 }
 compiled(Links, {
   className: "Links",
-  members: [{ memberName: "toast", kind: "locator", access: "getter" }],
+  members: [
+    {
+      memberName: "toast",
+      kind: "locator",
+      access: "getter",
+      collection: false,
+    },
+  ],
   tools: ["away", "signIn", "section", "awayRefused"].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
@@ -187,7 +194,14 @@ class RouterLinks {
 }
 compiled(RouterLinks, {
   className: "RouterLinks",
-  members: [{ memberName: "heading", kind: "locator", access: "getter" }],
+  members: [
+    {
+      memberName: "heading",
+      kind: "locator",
+      access: "getter",
+      collection: false,
+    },
+  ],
   tools: [
     "route",
     "broken",

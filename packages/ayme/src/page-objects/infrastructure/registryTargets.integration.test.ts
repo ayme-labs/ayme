@@ -84,8 +84,18 @@ describe("registered Page Object targets", () => {
       className: "ListPage",
       tools: [],
       members: [
-        { memberName: "root", kind: "locator", access: "field" },
-        { memberName: "newItemInput", kind: "locator", access: "field" },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+        {
+          memberName: "newItemInput",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
         {
           memberName: "header",
           kind: "component",
@@ -105,16 +115,36 @@ describe("registered Page Object targets", () => {
         {
           className: "Header",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
-            { memberName: "title", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+            {
+              memberName: "title",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
           ],
           tools: [],
         },
         {
           className: "ListItem",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
-            { memberName: "nameButton", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+            {
+              memberName: "nameButton",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "tags",
               kind: "component",
@@ -127,7 +157,14 @@ describe("registered Page Object targets", () => {
         },
         {
           className: "Tag",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [],
         },
       ],
@@ -180,8 +217,18 @@ describe("registered Page Object targets", () => {
       className: "Editor",
       tools: [],
       members: [
-        { memberName: "container", kind: "locator", access: "field" },
-        { memberName: "root", kind: "locator", access: "field" },
+        {
+          memberName: "container",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       components: [],
     });
@@ -217,7 +264,12 @@ describe("registered Page Object targets", () => {
       className: "ListPage",
       tools: [],
       members: [
-        { memberName: "addItemButton", kind: "locator", access: "field" },
+        {
+          memberName: "addItemButton",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
         {
           memberName: "items",
           kind: "component",
@@ -229,7 +281,14 @@ describe("registered Page Object targets", () => {
       components: [
         {
           className: "ListItem",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [],
         },
       ],
@@ -267,7 +326,14 @@ describe("registered Page Object targets", () => {
     registerCompiledPom(ListPage, {
       className: "ListPage",
       tools: [],
-      members: [{ memberName: "items", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "items",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       components: [],
     });
     session.register(ListPage);
@@ -299,7 +365,14 @@ describe("registered Page Object targets", () => {
     registerCompiledPom(Todo, {
       className: "Todo",
       tools: [],
-      members: [{ memberName: "checked", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "checked",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       components: [],
     });
     session.register(Todo);
@@ -325,8 +398,18 @@ describe("registered Page Object targets", () => {
       className: "Form",
       tools: [],
       members: [
-        { memberName: "broken", kind: "locator", access: "field" },
-        { memberName: "name", kind: "locator", access: "field" },
+        {
+          memberName: "broken",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+        {
+          memberName: "name",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       components: [],
     });
@@ -351,7 +434,14 @@ describe("registered Page Object targets", () => {
     registerCompiledPom(Todos, {
       className: "Todos",
       tools: [],
-      members: [{ memberName: "checked", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "checked",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       components: [],
     });
     session.register(Todos);

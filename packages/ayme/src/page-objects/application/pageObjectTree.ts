@@ -175,7 +175,7 @@ function readNode(
       const child: PendingChild["child"] = {
         kind: "elements",
         name: member.memberName,
-        collection: member.collection === true,
+        collection: member.collection,
         elements: [],
       };
       children.push(child);
@@ -184,7 +184,7 @@ function readNode(
     }
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
-    const instances = childInstances(read, path, member.collection === true);
+    const instances = childInstances(read, path, member.collection);
     const objects = instances.flatMap((child) =>
       readNodes(read, child, component)
     );
@@ -252,7 +252,7 @@ function readNodes(
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
     const path = join(instance.path, member.memberName);
-    for (const child of childInstances(read, path, member.collection === true))
+    for (const child of childInstances(read, path, member.collection))
       nodes.push(...readNodes(read, child, component));
   }
   return nodes;

@@ -24,7 +24,12 @@ import {
 useChromium();
 
 const locator = (memberName: string) =>
-  ({ memberName, kind: "locator", access: "field" }) as const;
+  ({
+    memberName,
+    kind: "locator",
+    access: "field",
+    collection: false,
+  }) as const;
 const pageManifest = (
   className: string,
   members: PomManifest["members"] = []
@@ -429,8 +434,18 @@ describe("Page Object Root by option", () => {
         {
           className: "Item",
           members: [
-            { memberName: "element", kind: "locator", access: "getter" },
-            { memberName: "sendButton", kind: "locator", access: "getter" },
+            {
+              memberName: "element",
+              kind: "locator",
+              access: "getter",
+              collection: false,
+            },
+            {
+              memberName: "sendButton",
+              kind: "locator",
+              access: "getter",
+              collection: false,
+            },
           ],
           tools: [action("Item.send", "Item.send")],
         },
@@ -1154,7 +1169,6 @@ describe("Page Object Root by option", () => {
 
   it.each([
     ["a Locator collection matching several", true, 2],
-    ["a Locator whose manifest leaves its cardinality out", undefined, 2],
     ["a Locator declared as one matching one", false, 1],
   ] as const)("logs nothing for %s", async (_, collection, buttons) => {
     const failed = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -1169,11 +1183,7 @@ describe("Page Object Root by option", () => {
     }
     compiled(
       Drawer,
-      pageManifest("Drawer", [
-        collection === undefined
-          ? locator("close")
-          : { ...locator("close"), collection },
-      ])
+      pageManifest("Drawer", [{ ...locator("close"), collection }])
     );
     const host = await hostOn(page, [Drawer]);
     await observePageObjects(host);

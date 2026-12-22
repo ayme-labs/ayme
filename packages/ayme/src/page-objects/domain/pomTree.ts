@@ -38,7 +38,7 @@ export type PomTargetSource = {
    * holds is a target of its own, at the path with its index, e.g.
    * "RunsTable.rows[1]".
    */
-  collection?: boolean;
+  collection: boolean;
 };
 
 /** Package-internal: what one observation of a registered Page Object found. */

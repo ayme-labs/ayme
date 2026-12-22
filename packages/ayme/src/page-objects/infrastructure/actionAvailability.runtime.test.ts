@@ -23,7 +23,12 @@ import {
 
 useChromium();
 
-const root = { memberName: "root", kind: "locator", access: "field" } as const;
+const root = {
+  memberName: "root",
+  kind: "locator",
+  access: "field",
+  collection: false,
+} as const;
 
 /** Applies `@ayme.action({ available })` to `methodName` of `Class`, legacy mode. */
 function withAvailability(
@@ -240,7 +245,12 @@ describe("Action Availability on a Node Host", () => {
       className: "Panel",
       members: [
         root,
-        { memberName: "removeButton", kind: "locator", access: "field" },
+        {
+          memberName: "removeButton",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       tools: [
         action("Panel.remove", "Panel.remove"),

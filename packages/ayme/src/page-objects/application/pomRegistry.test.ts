@@ -151,7 +151,14 @@ describe("Page Object registry", () => {
     }
     registerCompiled(PageWithLocator, {
       ...emptyManifest("PageWithLocator"),
-      members: [{ memberName: "item", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "item",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
     });
     register(PageWithLocator);
     const subscriber = vi.fn();
@@ -182,7 +189,14 @@ describe("Page Object registry", () => {
     }
     registerCompiled(UpdatingPage, {
       ...emptyManifest("UpdatingPage"),
-      members: [{ memberName: "item", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "item",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
     });
     register(UpdatingPage);
     const subscriber = vi.fn();
@@ -227,7 +241,14 @@ describe("Page Object registry", () => {
     }
     registerCompiled(LaterPage, {
       ...emptyManifest("LaterPage"),
-      members: [{ memberName: "item", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "item",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
     });
     register(LaterPage);
 
@@ -636,7 +657,14 @@ describe("Page Object registry", () => {
       components: [
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Item.archive")],
         },
       ],
