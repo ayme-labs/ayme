@@ -16,7 +16,7 @@ import {
   isElementHiddenForAria,
   normalizeWhiteSpace,
 } from "virtual:ayme-aria-snapshot";
-import { hitTargetOf, type HitTarget } from "./hitTarget";
+import { hitTargetOf, passesNothing, type HitTarget } from "./hitTarget";
 
 /** `ReachMeasurement` before its elements are named. */
 type Measured = {
@@ -222,7 +222,10 @@ export function createReach() {
      * clipping takes out as well.
      */
     measureAfterScroll(element: Element): ReachMeasurement {
-      return named(inTheWay(element, hitTargetOf(element)), element);
+      return named(
+        inTheWay(element, hitTargetOf(element, passesNothing)),
+        element
+      );
     },
   };
 }
@@ -247,7 +250,7 @@ function clickTarget(
   element: Element,
   shown: readonly Rect[]
 ): HitTarget | undefined {
-  const target = hitTargetOf(element);
+  const target = hitTargetOf(element, passesNothing);
   return target &&
     shown.some(
       ({ left, right, top, bottom }) =>
@@ -262,15 +265,19 @@ function clickTarget(
 
 /**
  * The measurement `target`, the hit test on `element`, makes of a present
- * element: in the way is what the click would hit instead. A runtime action
- * goes through an excluded subtree, so a hit on one is what the same test
- * finds with that subtree out of hit testing.
+ * element: in the way is what the click would hit instead. A Run's click goes
+ * through an excluded subtree that opted in to it, so a hit on one is what
+ * the same test finds with such subtrees out of hit testing.
  */
 function inTheWay(element: Element, target: HitTarget | undefined): Measured {
   let hit = target?.hit;
-  const host = hit && excludedSubtreeOf(hit);
-  if (host) hit = withoutHitTesting(host, () => hitTargetOf(element))?.hit;
+  if (hit && passesThrough(hit)) hit = hitTargetOf(element, passesThrough)?.hit;
   return hit ? { present: true, available: false, hit } : reached;
+}
+
+/** Whether `element` is in an excluded subtree a Run's click goes through. */
+function passesThrough(element: Element): boolean {
+  return !!excludedSubtreeOf(element)?.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
 }
 
 /** The description of the first of `elements` that has one. */
@@ -311,22 +318,6 @@ function excludedSubtreeOf(element: Element): Element | undefined {
   for (let node: Element | null = element; node; node = parentElement(node))
     if (node.matches(EXCLUDED_SUBTREE_SELECTOR)) return node;
   return undefined;
-}
-
-/**
- * `measure()` while `host`, the root of an excluded subtree, carries the mark
- * on which its client's own stylesheet takes everything in it out of hit
- * testing, then as it was. The mark is an attribute because the host's styles
- * outrank the page's.
- */
-function withoutHitTesting<R>(host: Element, measure: () => R): R {
-  const marked = host.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  host.setAttribute(HIT_TEST_THROUGH_ATTRIBUTE, "");
-  try {
-    return measure();
-  } finally {
-    if (!marked) host.removeAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  }
 }
 
 /**

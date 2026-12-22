@@ -392,24 +392,66 @@ export function inPageContract(lane: InPageLane) {
       ]);
     });
 
-    it("reach sees through a marked subtree that covers an element, and leaves the page as it was", async () => {
+    // Reach once marked the subtree's root for each hit test, and each mark
+    // restyled everything its client's stylesheet selects under it, which
+    // stalled a page with many elements under the Inspector (#1020).
+    it("reach sees through a marked subtree that opted in and covers elements, and leaves it as it was, however many it covers", async () => {
       const page = await lane.newPage();
       await setBody(
         page,
-        `<button>Save</button><div data-ayme-exclude style="position:fixed;inset:0"><style>[data-ayme-hit-test-through], [data-ayme-hit-test-through] * { pointer-events: none !important }</style></div>`
+        `${"<button>Save</button>".repeat(20)}<div data-ayme-exclude data-ayme-hit-test-through style="position:fixed;inset:0"><button>Panel</button></div>`
+      );
+      await page.evaluate(`{
+        window.changes = 0;
+        new MutationObserver((records) => { window.changes += records.length; })
+          .observe(document.querySelector("[data-ayme-exclude]"), { attributes: true, childList: true, subtree: true });
+      }`);
+      const inPageOf = lane.createHost(page).inPage(page);
+      const { fullText } = await inPageOf.capture();
+      const refs = [...fullText.matchAll(/button "Save" \[ref=(\w+)\]/g)].map(
+        ([, ref]) => ref!
+      );
+
+      expect(refs).toHaveLength(20);
+      for (const ref of refs)
+        expect(await inPageOf.measureReach(ref)).toEqual({
+          present: true,
+          available: true,
+        });
+      expect(await page.evaluate("window.changes")).toBe(0);
+    });
+
+    // A Run's click lands on a marked subtree that did not opt in, so Reach
+    // must not promise it gets through.
+    it("a marked subtree that did not opt in is in the way of what it covers", async () => {
+      const page = await lane.newPage();
+      await setBody(
+        page,
+        '<button>Save</button><div data-ayme-exclude style="position:fixed;inset:0"><button>Panel</button></div>'
       );
       const inPageOf = lane.createHost(page).inPage(page);
       const { fullText } = await inPageOf.capture();
 
       expect(await inPageOf.measureReach(refOf(fullText, '"Save"'))).toEqual({
         present: true,
-        available: true,
+        available: false,
       });
-      expect(
-        await page.evaluate(
-          'document.querySelector("[data-ayme-exclude]").hasAttribute("data-ayme-hit-test-through")'
-        )
-      ).toBe(false);
+    });
+
+    it("looking through a subtree that opted in still finds what of the page is in the way under it", async () => {
+      const page = await lane.newPage();
+      await setBody(
+        page,
+        '<button>Save</button><div role="dialog" aria-label="Cover" style="position:fixed;inset:0"></div><div data-ayme-exclude data-ayme-hit-test-through style="position:fixed;inset:0"><button>Panel</button></div>'
+      );
+      const inPageOf = lane.createHost(page).inPage(page);
+      const { fullText } = await inPageOf.capture();
+
+      expect(await inPageOf.measureReach(refOf(fullText, '"Save"'))).toEqual({
+        present: true,
+        available: false,
+        inTheWay: 'dialog "Cover"',
+      });
     });
   });
 
