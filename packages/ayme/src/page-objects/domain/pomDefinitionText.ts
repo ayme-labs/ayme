@@ -33,7 +33,7 @@ function renderPomDefinition(definition: PomDefinition): string {
   for (const [index, action] of definition.actions.entries()) {
     if (index > 0) lines.push("");
     if (action.description) lines.push(`  // ${action.description}`);
-    lines.push(`  ${renderAction(action)}`);
+    lines.push(`  ${renderAction(action, definition.name)}`);
   }
 
   return lines.join("\n");
@@ -50,10 +50,12 @@ function renderChild(child: PomDefinition["children"][number]): string {
     : declaration;
 }
 
-function renderAction(action: PomDefinitionAction): string {
+function renderAction(action: PomDefinitionAction, ownerName: string): string {
   const parameters = renderActionParameters(action.parameters);
-  const returnType =
-    action.returnPoms.length > 0 ? `: ${action.returnPoms.join(" | ")}` : "";
+  const returnPoms = action.returnPoms.map((name) =>
+    name === ownerName ? "this" : name
+  );
+  const returnType = returnPoms.length > 0 ? `: ${returnPoms.join(" | ")}` : "";
   return `${action.name}(${parameters})${returnType}`;
 }
 

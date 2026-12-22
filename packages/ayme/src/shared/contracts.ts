@@ -138,7 +138,10 @@ export type PomDefinitionAction = {
   inputSchema: JsonSchema;
   /** Its parameters as the action declares them, which its signature shows. */
   parameters: readonly ToolParameter[];
-  /** The other Page Objects it may return, not its own class. */
+  /**
+   * Every Page Object it may return, its own class too, which its signature
+   * shows as `this`. A tool's leaves its own class out.
+   */
   returnPoms: readonly string[];
   /**
    * Present when its `@ayme.action` sets `destructive: true`. The definition

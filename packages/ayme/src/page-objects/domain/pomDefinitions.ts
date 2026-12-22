@@ -93,12 +93,9 @@ function nodesFor(manifest: PomManifest) {
 
 function definitionFor(node: DefinitionNode): PomDefinition {
   const actions = node.tools.map((tool): PomDefinitionAction => {
-    const {
-      authorDescription,
-      returnPoms = [],
-      ...facts
-    } = actionFacts(tool, node.name);
+    const { authorDescription, ...facts } = actionFacts(tool, node.name);
     return {
+      ...facts,
       name: tool.methodName,
       toolName: tool.toolName,
       ...(authorDescription === undefined
@@ -106,8 +103,7 @@ function definitionFor(node: DefinitionNode): PomDefinition {
         : { description: authorDescription }),
       inputSchema: inputSchemaFor(tool.parameters),
       parameters: tool.parameters,
-      returnPoms,
-      ...facts,
+      returnPoms: tool.returnPoms ?? [],
     };
   });
   return {

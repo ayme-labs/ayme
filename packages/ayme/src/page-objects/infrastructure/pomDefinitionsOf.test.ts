@@ -318,7 +318,7 @@ describe("POM definition catalog", () => {
     );
   });
 
-  it("gives an action the same facts as its tool: no blank description, and only the other Page Objects it returns", async () => {
+  it("describes an action as its tool does, with no blank description, and keeps every Page Object it returns", async () => {
     const { definitions, registry, session } = await setup();
     class WizardPage {
       next(value: string) {
@@ -345,7 +345,7 @@ describe("POM definition catalog", () => {
       expect.objectContaining({
         toolName: "WizardPage.next",
         agentDescription: "Shows DonePage.",
-        returnPoms: ["DonePage"],
+        returnPoms: ["WizardPage", "DonePage"],
       }),
       expect.not.objectContaining({ agentDescription: expect.anything() }),
     ]);
@@ -362,9 +362,9 @@ describe("POM definition catalog", () => {
     expect(renderPomDefinitions(result)).toBe(
       [
         "WizardPage",
-        "  next(value: string): DonePage",
+        "  next(value: string): this | DonePage",
         "",
-        "  stay(value: string)",
+        "  stay(value: string): this",
       ].join("\n")
     );
   });
