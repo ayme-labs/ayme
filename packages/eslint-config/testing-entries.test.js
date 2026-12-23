@@ -23,11 +23,11 @@ const staticImport =
 test("a test file may import test support", () => {
   const deepImport =
     'import { renderPart } from "../../testing/renderPart";\nexport { renderPart };\n';
-  assert.deepEqual(lint(deepImport, "src/runs/Runs.browser.test.tsx"), []);
+  assert.deepEqual(lint(deepImport, "src/runs/Runs.component.test.tsx"), []);
   for (const filename of [
     "src/runtime.test.ts",
     "src/view.test.tsx",
-    "src/page.browser.test.ts",
+    "src/page.component.test.ts",
     "tests/integration.spec.ts",
   ])
     assert.deepEqual(lint(staticImport, filename), [], filename);

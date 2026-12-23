@@ -34,6 +34,21 @@ describe("listTools", () => {
     ]);
   });
 
+  it("lists the page's own WebMCP Tools between the Page Object and the Agent Tools", () => {
+    expect(
+      listTools([...live, tool("add_stop", "webmcp")]).map(
+        ({ label, tools }) => [label, names(tools)]
+      )
+    ).toEqual([
+      [
+        "Page Object Tools",
+        ["page_objects", "ListPage.addItem", "ListItem.rename"],
+      ],
+      ["WebMCP Tools", ["add_stop"]],
+      ["Agent Tools", ["another_tool"]],
+    ]);
+  });
+
   it("leaves out a group with no tools", () => {
     expect(listTools([tool("another_tool", "agent")])).toEqual([
       {

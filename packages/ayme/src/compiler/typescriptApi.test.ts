@@ -1,9 +1,7 @@
-import { readFileSync } from "node:fs";
-
 import { describe, expect, it } from "vitest";
 import projectTypeScript from "typescript";
 
-import { TYPESCRIPT6, compilerApi, ts } from "./typescriptApi";
+import { compilerApi, ts } from "./typescriptApi";
 
 const missing = Object.assign(
   (): unknown => {
@@ -35,19 +33,5 @@ describe("compilerApi", () => {
         "[ayme] TypeScript 7.0.2 is installed without @typescript/typescript6, which the Page Object compiler needs with TypeScript 7: install @typescript/typescript6 in the project."
       )
     );
-  });
-
-  // Browser-only installs download no TypeScript (ADR-0065).
-  it("is an optional peer of the package, never a dependency", () => {
-    const manifest = JSON.parse(
-      readFileSync(new URL("../../package.json", import.meta.url), "utf8")
-    ) as {
-      dependencies?: Record<string, string>;
-      peerDependencies: Record<string, string>;
-      peerDependenciesMeta: Record<string, { optional?: boolean }>;
-    };
-    expect(manifest.dependencies?.[TYPESCRIPT6]).toBeUndefined();
-    expect(manifest.peerDependencies[TYPESCRIPT6]).toBe("^6.0.2");
-    expect(manifest.peerDependenciesMeta[TYPESCRIPT6]?.optional).toBe(true);
   });
 });

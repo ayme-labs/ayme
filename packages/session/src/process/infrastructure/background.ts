@@ -83,10 +83,10 @@ export const serveSession = ({
     yield* Effect.acquireRelease(
       Effect.tryPromise({
         try: () =>
-          listen(socket, (asked) =>
+          listen(socket, (asked, gone) =>
             Effect.runPromise(
               Deferred.await(served).pipe(
-                Effect.flatMap((session) => session.ask(asked))
+                Effect.flatMap((session) => session.ask(asked, gone))
               )
             )
           ),

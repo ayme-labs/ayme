@@ -140,6 +140,59 @@ test("the window shows the Page Object Tree and the tools of the Session's Tab, 
   await expect(page.object("Basket")).toHaveCount(0);
 });
 
+test("the window lists the WebMCP tools the page registers itself, runs one as a Run of the Inspector, and shows another agent's call", async ({
+  ayme,
+  baseURL,
+  browser,
+}) => {
+  const opened = await ayme("open", `${baseURL}/trip.html`);
+  const [trip] = (await automation(opened.stdout)).contexts()[0]!.pages();
+  const { inspector } = await openWindow(
+    browser,
+    windowIn((await ayme("inspect")).stdout)!
+  );
+
+  await inspector.navigator.showLens("Tools");
+  await expect
+    .poll(() => inspector.navigator.tools.listed())
+    .toEqual({
+      "Page Object Tools": expect.any(Array),
+      "WebMCP Tools": ["add_stop", "list_stops"],
+    });
+
+  await (await inspector.tool("add_stop")).run({ city: "Lisbon" });
+  const ours = runOf(inspector, "add_stop");
+  await expect.poll(() => ours.status()).toBe("Succeeded");
+  expect(await ours.caller()).toEqual({
+    icon: "Run by you from the Inspector",
+  });
+  await expect(trip!.getByRole("listitem")).toHaveText(["Lisbon"]);
+
+  // Another agent in the page, as a browser's own agent calls a tool.
+  await trip!.evaluate(async () => {
+    const { modelContext } = document as unknown as {
+      modelContext: {
+        getTools(): Promise<{ name: string }[]>;
+        executeTool(tool: object, input: object): Promise<unknown>;
+      };
+    };
+    const tool = (await modelContext.getTools()).find(
+      ({ name }) => name === "list_stops"
+    )!;
+    await modelContext.executeTool(tool, {});
+  });
+  // Runs shows the selected tool's Runs until asked for every Run.
+  await inspector.runs.allScope.click();
+  const theirs = runOf(inspector, "list_stops");
+  await expect.poll(() => theirs.status()).toBe("Succeeded");
+  expect(await theirs.caller()).toEqual({
+    icon: "Run by an agent through WebMCP",
+  });
+  expect(await theirs.resultText()).toContain("Lisbon");
+  // ayme call reaches Page Object Tools alone (ADR-0074).
+  expect((await ayme("tools")).stdout).not.toContain("add_stop");
+});
+
 test("when the last Tab closes, the window clears what it showed and says the Session has no Tab, and shows the next Tab that opens", async ({
   ayme,
   baseURL,
