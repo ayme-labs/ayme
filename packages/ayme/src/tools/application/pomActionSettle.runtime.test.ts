@@ -2,7 +2,10 @@ import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
 import { observePageObjects } from "../../internal";
+import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
+  action,
+  agentCall,
   compiled,
   hostOn,
   pageShowing,
@@ -74,5 +77,109 @@ describe("A Page Object Action's Settled Page wait", () => {
     </script>`);
 
     expect(await pressButton(page)).toEqual({ settled: false });
+  });
+
+  describe("while the page moves", () => {
+    const items = ["Rename", "Share", "Delete"]
+      .map((name) => `<li><span>${name}</span></li>`)
+      .join("");
+
+    /** Opens a menu whose items a "Menu" button's click brings, and answers as an agent gets it. */
+    async function openMenu(html: string): Promise<unknown> {
+      const page = await pageShowing(`<style>
+        @keyframes grow { from { height: 0 } }
+        @keyframes turn { to { transform: rotate(360deg) } }
+        ul { margin: 0; padding: 0; height: 0; overflow: hidden }
+        ul.open { height: 120px }
+        li { height: 40px }
+      </style><button>Menu</button>${html}`);
+      class MenuPage {
+        constructor(readonly page: Page) {}
+        get items() {
+          return [0, 1, 2].map((index) => {
+            const root = this.page.locator("li").nth(index);
+            return rooted(root, { name: root.locator("span") });
+          });
+        }
+        async open() {
+          await this.page.locator("button").click();
+        }
+      }
+      const locator = { kind: "locator", access: "field" } as const;
+      compiled(MenuPage, {
+        className: "MenuPage",
+        tools: [action("MenuPage.open")],
+        members: [
+          {
+            memberName: "items",
+            kind: "component",
+            access: "getter",
+            componentClassName: "Item",
+            collection: true,
+          },
+        ],
+        components: [
+          {
+            className: "Item",
+            tools: [],
+            members: [
+              { memberName: "root", ...locator },
+              { memberName: "name", ...locator },
+            ],
+          },
+        ],
+      });
+      const ayme = await hostOn(page, [MenuPage]);
+      await observePageObjects(ayme);
+      return agentCall(ayme, "MenuPage.open", {});
+    }
+
+    const opens = `<script>
+      document.querySelector("button").onclick = () =>
+        document.querySelector("ul").classList.add("open");
+    </script>`;
+    const allItems = {
+      settled: true,
+      changes: expect.stringMatching(/Rename[^]*Share[^]*Delete/) as string,
+    };
+
+    it.each([
+      [
+        "a menu that grows open over 1 s",
+        `<ul style="transition: height 1s linear">${items}</ul>${opens}`,
+      ],
+      [
+        "a menu that an animation opens over 1 s",
+        `<style>.open { animation: grow 1s linear }</style><ul>${items}</ul>${opens}`,
+      ],
+      [
+        "a menu that a script animates open over 1 s",
+        `<ul>${items}</ul>${opens}<script>
+          document.querySelector("button").addEventListener("click", () =>
+            document.querySelector("ul").animate({ height: ["0", "120px"] }, 1000));
+        </script>`,
+      ],
+      [
+        "a menu that gets its items once it is open, 400 ms later",
+        `<ul style="transition: height 400ms linear"></ul>${opens}<script>
+          document.querySelector("ul").ontransitionend = ({ target }) =>
+            (target.innerHTML = "${items}");
+        </script>`,
+      ],
+    ])("shows every item of %s", async (_what, html) => {
+      expect(await openMenu(html)).toEqual(allItems);
+    });
+
+    it.each([
+      ["a spinner that turns once per second", "turn 1s linear infinite"],
+      ["a spinner that turns once per 200 ms", "turn 200ms linear infinite"],
+      ["a countdown longer than the wait's limit", "grow 5s linear"],
+    ])("does not wait for %s", async (_what, animation) => {
+      const answer = await openMenu(
+        `<div style="animation: ${animation}">…</div><ul>${items}</ul>${opens}`
+      );
+
+      expect(answer).toEqual(allItems);
+    });
   });
 });

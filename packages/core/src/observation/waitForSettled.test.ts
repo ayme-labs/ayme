@@ -73,6 +73,71 @@ describe("waitForSettled", () => {
     });
   });
 
+  describe("with something under way", () => {
+    /** Waits on a page with work that ends at `ends`, in milliseconds from the call. */
+    const waitingOn = (...ends: number[]) => {
+      const harness = createHarness();
+      const result = waitForSettled({
+        activity: {
+          ...harness.activity,
+          underWay: () =>
+            ends.map((end) => end - harness.now()).filter((left) => left > 0),
+        },
+        clock: harness.clock,
+        quietMs: 250,
+        deadlineMs: 2_000,
+      });
+      return { ...harness, ends, result };
+    };
+
+    it.each([
+      ["waits until it ended and the page was quiet after it", [400], 650],
+      ["waits for the last of several to end", [900, 400], 1_150],
+      ["waits for nothing that has no end", [Infinity], 250],
+      ["waits for nothing that ends at the deadline or later", [2_000], 250],
+      ["waits for what ends in time beside what does not", [5_000, 400], 650],
+    ])("%s", async (_what, ends, settledAfterMs) => {
+      const { result, advance } = waitingOn(...ends);
+
+      await advance(250);
+      for (let at = 250; at < settledAfterMs; at += 50) await advance(50);
+
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(result).resolves.toEqual({
+        stable: true,
+        reason: "quiet",
+        settledAfterMs,
+      });
+    });
+
+    it("resolves stable false at the deadline when the quiet after it does not fit", async () => {
+      const { result, advance } = waitingOn(1_900);
+
+      for (let at = 0; at < 2_000; at += 50) await advance(50);
+
+      await expect(result).resolves.toEqual({
+        stable: false,
+        reason: "deadline",
+        settledAfterMs: 2_000,
+      });
+    });
+
+    it("restarts the quiet window from activity that comes before the end it was told of", async () => {
+      const { result, ends, emit, advance } = waitingOn(1_500);
+
+      await advance(300);
+      ends.length = 0;
+      emit();
+      await advance(250);
+
+      await expect(result).resolves.toEqual({
+        stable: true,
+        reason: "quiet",
+        settledAfterMs: 550,
+      });
+    });
+  });
+
   it("subscribes on call and unsubscribes when it resolves", async () => {
     const subscribe = vi.fn<(onActivity: () => void) => () => void>();
     const unsubscribe = vi.fn();
