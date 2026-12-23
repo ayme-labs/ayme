@@ -98,8 +98,13 @@ class FreshProjectsPage {
   async rows() {
     const row = (index: number) =>
       this.page
-        .locator("li")
-        .filter({ hasText: /Project/, has: this.page.locator("span") })
+        .locator("li", undefined)
+        .filter({
+          hasText: /Project/,
+          has: this.page.locator("span"),
+          // Playwright's types take no null, but a Page Object in JavaScript may pass one, and Playwright reads it as left out.
+          hasNotText: null as unknown as undefined,
+        })
         .nth(index);
     return Array.from(
       { length: await this.page.locator("li").count() },

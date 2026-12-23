@@ -769,7 +769,6 @@ function createTool(
       );
       if (!previous && !observed) {
         // The list may have changed since that probe, and moved the row.
-        driver.refresh();
         await driver.probed();
         observed = await rootedAt(
           driver,
@@ -869,7 +868,6 @@ async function rootedAt(
     ref,
     ...instances.map(({ root }) => root?.ref ?? ""),
   ]);
-  if (named === undefined) return undefined;
   for (const [index, instance] of instances.entries())
     if (
       roots[index] === named &&

@@ -149,9 +149,9 @@ it("keeps apart two collections whose calls were handed one options object, chan
     "<ul><li>A<b>A0</b><b>A1</b></li><li>B<b>B0</b><b>B1</b></li></ul>"
   );
   const page = instrumentedPage(shown, undefined);
-  const by = { hasText: "A" };
+  const by = { hasText: /A/ };
   const inA = page.locator("li", by).locator("b");
-  by.hasText = "B";
+  by.hasText = /B/;
   const inB = page.locator("li", by).locator("b");
 
   expect(

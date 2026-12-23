@@ -48,7 +48,7 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
 function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   // The item each collection was first read at, until another one pins it.
   const firstRead = new Map<string, number>();
-  const pinned = new Map<string, Promise<string[]>>();
+  const pinned = new Map<string, Promise<string[] | undefined>>();
   const keyOf = callKeys();
   let engineChecked = false;
   async function pin(collection: Locator): Promise<string[]> {
@@ -77,7 +77,7 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
       else if (first !== index && !pinned.has(key))
         pinned.set(
           key,
-          pin(collection).catch(() => [])
+          pin(collection).catch(() => undefined)
         );
     }
     for (const { collection, index, rest } of [...items].reverse()) {
