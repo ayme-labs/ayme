@@ -101,6 +101,72 @@ export function stopGateAndWatch(): void {
   window.__aymeRecorderTargetWatch?.stop();
 }
 
+/** What Playwright's recorder keeps in a document (private parts of
+ * Playwright, ADR-0077): how it asks for its state, which it does once a
+ * second, and has it ask at once. */
+type PlaywrightRecorderIn = {
+  __pw_recorderState?: () => Promise<unknown>;
+  __pw_refreshOverlay?: () => void;
+};
+
+/** Lets go of the document and of each same-origin frame inside it, for a
+ * page no other call may reach any more, as the connection is closed. Each
+ * gate stops holding what follows, and drops what it held and the click it
+ * was passing on, as nothing will pass them on. Playwright's recorder,
+ * which keeps the last mode it heard of and would take the next click for a
+ * pick, hears from the document itself that it is off. A frame of another
+ * origin cannot be reached from here. It walks the frames by index on each
+ * window, which a page cannot replace, where it can replace `Array.from`
+ * (Prototype.js 1.6 and 1.7 do) or `window.frames`. */
+export function releaseDocuments(): void {
+  const releaseGate = (at: Window): void => {
+    const gate = at.__aymeRecorderGate;
+    if (!gate) return;
+    gate.set(false);
+    gate.letThrough(Infinity);
+    gate.close();
+    // A release the page took before this call holds what follows from its
+    // next task, as a press no click came of (`onRelease` in gate.ts), and
+    // timers of the same delay run in the order they were set.
+    at.setTimeout(() => gate.letThrough(Infinity));
+  };
+  const switchRecorderOff = (at: Window): void => {
+    const recorder = at as PlaywrightRecorderIn;
+    if (!recorder.__pw_refreshOverlay) return;
+    const off = {
+      mode: "none",
+      language: "javascript",
+      testIdAttributeName: "data-testid",
+      overlay: { offsetX: 0 },
+    };
+    let told = false;
+    // The recorder asks again a second after each answer: the next ask gets
+    // none, as once the connection is closed.
+    recorder.__pw_recorderState = () => {
+      if (told) return new Promise(() => {});
+      told = true;
+      return Promise.resolve(off);
+    };
+    recorder.__pw_refreshOverlay();
+  };
+  // A window of another origin, or one its page broke, stops none of the
+  // others.
+  const attempt = (step: () => void): void => {
+    try {
+      step();
+    } catch {
+      // Nothing more to do there.
+    }
+  };
+  const release = (at: Window): void => {
+    attempt(() => releaseGate(at));
+    attempt(() => switchRecorderOff(at));
+    for (let index = 0; at[index]; index += 1)
+      attempt(() => release(at[index]!));
+  };
+  release(window);
+}
+
 /** Takes the recorder's own highlight away, and tells its toolbar, by the
  * event named `remove`, to take itself away. */
 export function removeOwnElements(remove: string): void {

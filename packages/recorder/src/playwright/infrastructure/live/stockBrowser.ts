@@ -60,6 +60,7 @@ import {
   pickedAmong,
   boxesIn,
   pickWithGate,
+  releaseDocuments,
   removeOwnElements,
   setGate,
   stopGateAndWatch,
@@ -1494,28 +1495,36 @@ async function openPage(
 
   /**
    * Puts the pages back as the recorder found them, for a browser that
-   * stays open: nothing held back or watched any more, a click still held
-   * passed on, and Playwright's recorder switched off in every document,
-   * since its in-page part keeps the last mode it heard of once the
-   * connection is gone. What does not answer in time is left as it is.
+   * stays open: nothing held back or watched any more, and Playwright's
+   * recorder switched off in every document, since its in-page part keeps
+   * the last mode it heard of once the connection is gone. A click still
+   * held is passed on, except on a page whose dialog is open, or opens
+   * meanwhile: such a page carries out nothing until the person answers,
+   * which may be after the connection closed, so it is not waited for, and
+   * a click held there is dropped, as nothing could pass it on then
+   * (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
     const frames = everyFrame();
+    // A dialog can open while it lets go, as one a click passed on here
+    // opens: the calls already sent to its page wait behind it.
+    const behindDialogs: Promise<void>[] = [];
+    const opened = (page: Page) =>
+      void behindDialogs.push(putBackBehindDialog(page));
+    dialogWaits.add(opened);
     const putBack = Promise.all([
       ...frames.map((frame) =>
-        frame.evaluate(stopGateAndWatch).catch(() => {})
+        unlessDialog(
+          frame.page(),
+          frame.evaluate(putBackCalls()).catch(() => {})
+        )
       ),
-      ...frames.map((frame) =>
-        frame.evaluate(removeOwnElements, TOOLBAR_REMOVE).catch(() => {})
-      ),
-      ...frames.map((frame) =>
-        frame.evaluate(followPickingIn, false).catch(() => {})
-      ),
+      ...[...dialogsOpen].map(putBackBehindDialog),
       ...[...held.values()].map(({ frame, input }) =>
-        passOn(frame, input).catch(() => {})
+        unlessDialog(frame.page(), passOn(frame, input)).catch(() => {})
       ),
       switchPlaywrightRecorderOff(frames),
-    ]);
+    ]).then(() => Promise.all(behindDialogs));
     held.clear();
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
@@ -1523,13 +1532,40 @@ async function openPage(
       new Promise((resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS))),
     ]);
     clearTimeout(timer);
+    dialogWaits.delete(opened);
+  }
+
+  /**
+   * Sends the calls that put back a page whose dialog is open on the page's
+   * own DevTools session, and resolves once the browser has them: one
+   * message, where a call of Playwright's may first wait for an answer the
+   * dialog holds. The browser reads a connection's messages in order, and
+   * answers `Target.getTargetInfo` while the dialog is open. They also let
+   * go of the page's same-origin frames, and switch Playwright's recorder
+   * off in each document, which hears of no mode after the connection closes
+   * (`releaseDocuments`). A frame of another origin gets them in a call of
+   * its own, which one that had no call of Playwright's yet never hears.
+   */
+  async function putBackBehindDialog(page: Page): Promise<void> {
+    const expression = putBackCalls(`(${releaseDocuments.toString()})()`);
+    for (const frame of page.frames())
+      void frame.evaluate(expression).catch(() => {});
+    const session = await sessions.get(page)?.catch(() => undefined);
+    if (!session) return;
+    void session.send("Runtime.evaluate", { expression }).catch(() => {});
+    await session.send("Target.getTargetInfo").catch(() => {});
   }
 
   async function switchPlaywrightRecorderOff(frames: readonly Frame[]) {
     if (!recorderMode) return;
     await recorderMode.setMode("none").catch(() => {});
     await Promise.all(
-      frames.map((frame) => frame.evaluate(noLongerRecording).catch(() => {}))
+      frames.map((frame) =>
+        unlessDialog(
+          frame.page(),
+          frame.evaluate(noLongerRecording).catch(() => {})
+        )
+      )
     );
   }
 
@@ -1605,6 +1641,19 @@ function reportOf(action: PlaywrightAction): InteractionReport {
 const TOOLBAR_BINDING: ToolbarBinding = "__aymeRecorderToolbar";
 /** The event on the toolbar's host that takes it out of the page. */
 const TOOLBAR_REMOVE = "ayme-recorder-toolbar:remove";
+
+/** The calls that put a document back as the recorder found it, and
+ * `more` after them, as one expression for either way of sending them:
+ * each runs whether the one before it threw. */
+const putBackCalls = (...more: string[]) =>
+  `(() => {${[
+    `(${stopGateAndWatch.toString()})()`,
+    `(${removeOwnElements.toString()})(${JSON.stringify(TOOLBAR_REMOVE)})`,
+    `(${followPickingIn.toString()})(false)`,
+    ...more,
+  ]
+    .map((call) => `try { ${call} } catch {}`)
+    .join("\n")}})()`;
 
 /** Playwright's recorder's mode in which it picks the element whose
  * visibility is asserted. */
