@@ -91,7 +91,9 @@ export class NewProjectDialog extends AppComponent {
 The root decides two things:
 
 - **Present:** while its root matches exactly one element on the page, the component's tools are listed.
-- **Available:** its tools can run on it unless the page blocks the root: an open native modal, `inert`, or a dialog library that hides the rest of the page and turns off its pointer events. The tools stay listed then, and a call on that component is refused with a reason that names what is in the way.
+- **Available:** its tools can run on it unless the page blocks the root: an open native modal, `inert`, or a dialog library that hides the rest of the page and turns off its pointer events. The tools stay listed then, and a call on that component is refused with a reason. The reason names a native modal or an `inert` element by its role and name, and never a dialog library's layer.
+
+Availability is measured at the root, so a component's root should contain everything its actions touch.
 
 ayme does not work out what else covers the root, such as a cookie banner or a loading mask. A click waits for it to go, and fails when it stays. When a layer of your app stays until someone closes it, say so in the [`available`](#aymeaction) of the actions it blocks.
 

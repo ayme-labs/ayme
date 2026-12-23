@@ -122,7 +122,7 @@ export class ProjectRow extends AppComponent { … }
 The root decides three things:
 
 - **Presence:** the Page Object is on the page while its root matches one element.
-- **Availability:** its tools can run unless the page blocks the root: an open native modal, `inert`, or a dialog library that hides the rest of the page and turns off its pointer events. A call is then refused with a reason that names what is in the way. Anything else that covers the root is left to the click, which waits for it to go.
+- **Availability:** its tools can run unless the page blocks the root: an open native modal, `inert`, or a dialog library that hides the rest of the page and turns off its pointer events. A call is then refused with a [reason](errors.md#unavailable-reasons), which names a native modal or an `inert` element but never a dialog library's layer. Anything else that covers the root is left to the click, which waits for it to go.
 - **Identity:** each instance gets a Page Object id, such as `po3`, which its tools take as `id`; see [Tool input](#tool-input). An instance keeps its id while its root stays on the page, and no other Page Object ever gets it.
 
 #### Root-less models
