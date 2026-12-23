@@ -51,7 +51,14 @@ function editor(
     id,
     manifest: {
       className: "Editor",
-      members: [{ memberName: "saveButton", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "saveButton",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       components: [],
       tools: tools.map((tool) => ({
         methodName: tool.methodName,
@@ -477,6 +484,7 @@ describe("the Inspector", () => {
       memberName: "boldButton",
       kind: "locator",
       access: "field",
+      collection: false,
     } as const;
     startedAyme.setRegistry({
       pageObjects: [

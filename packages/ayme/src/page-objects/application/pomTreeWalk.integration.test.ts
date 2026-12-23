@@ -17,7 +17,12 @@ const page = createPage();
 const litePageDriver = inPageDriver(() => inPage(page));
 
 const locator = (memberName: string) =>
-  ({ memberName, kind: "locator", access: "field" }) as const;
+  ({
+    memberName,
+    kind: "locator",
+    access: "field",
+    collection: false,
+  }) as const;
 const component = (
   memberName: string,
   componentClassName: string,

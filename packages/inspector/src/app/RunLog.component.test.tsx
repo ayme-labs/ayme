@@ -27,7 +27,14 @@ const editor: InspectorPageObject = {
   id: "Editor",
   manifest: {
     className: "Editor",
-    members: [{ memberName: "saveButton", kind: "locator", access: "field" }],
+    members: [
+      {
+        memberName: "saveButton",
+        kind: "locator",
+        access: "field",
+        collection: false,
+      },
+    ],
     components: [],
     tools: [
       {

@@ -206,7 +206,12 @@ describe("why a tool's Page Object is absent", () => {
         componentClassName: "Cart",
         collection: false,
       },
-      { memberName: "banner", kind: "locator", access: "getter" },
+      {
+        memberName: "banner",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
       {
         memberName: "again",
         kind: "component",

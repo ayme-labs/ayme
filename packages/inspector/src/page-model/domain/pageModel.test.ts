@@ -47,7 +47,12 @@ const textArgument = {
 const manifest: PomManifest = {
   className: "TodoPage",
   members: [
-    { memberName: "newItemInput", kind: "locator", access: "field" },
+    {
+      memberName: "newItemInput",
+      kind: "locator",
+      access: "field",
+      collection: false,
+    },
     {
       memberName: "items",
       kind: "component",
@@ -67,8 +72,18 @@ const manifest: PomManifest = {
     {
       className: "TodoItem",
       members: [
-        { memberName: "root", kind: "locator", access: "field" },
-        { memberName: "archiveButton", kind: "locator", access: "field" },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+        {
+          memberName: "archiveButton",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       tools: [
         {
@@ -82,8 +97,18 @@ const manifest: PomManifest = {
     {
       className: "ArchiveDialog",
       members: [
-        { memberName: "root", kind: "locator", access: "field" },
-        { memberName: "confirmButton", kind: "locator", access: "field" },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+        {
+          memberName: "confirmButton",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       tools: [
         {
@@ -362,7 +387,12 @@ describe("the page model", () => {
           ? {
               ...component,
               members: [
-                { memberName: "row", kind: "locator", access: "getter" },
+                {
+                  memberName: "row",
+                  kind: "locator",
+                  access: "getter",
+                  collection: false,
+                },
                 ...component.members.slice(1),
               ],
             }
@@ -546,7 +576,14 @@ describe("the page model", () => {
         ),
         {
           className: "Tag",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [
             {
               methodName: "remove",
@@ -865,7 +902,12 @@ describe("the page model", () => {
                 access: "field",
                 collection: true,
               },
-              { memberName: "hint", kind: "locator", access: "field" },
+              {
+                memberName: "hint",
+                kind: "locator",
+                access: "field",
+                collection: false,
+              },
             ],
           },
         },

@@ -38,7 +38,14 @@ const manifest: PomManifest = {
   components: [
     {
       className: "Toolbar",
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [
         {
           methodName: "save",

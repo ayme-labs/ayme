@@ -69,6 +69,7 @@ compiled(ListPage, {
     memberName,
     kind: "locator",
     access: "getter",
+    collection: false,
   })) as PomManifest["members"],
   tools: [
     tool("add", "ListPage.add", [

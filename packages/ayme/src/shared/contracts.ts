@@ -52,11 +52,9 @@ export type PomLocatorMemberManifest = {
   access: PomMemberAccess;
   /**
    * Whether the Locator is declared a Child Collection (`@ayme.collection`)
-   * rather than one element (`@ayme.child`). The build always writes it;
-   * left out, as a hand-written manifest may, the Locator is neither warned
-   * about when it matches several elements nor indexed by element.
+   * rather than one element (`@ayme.child`).
    */
-  collection?: boolean;
+  collection: boolean;
   /** The description its child declaration gives. */
   description?: string;
 };

@@ -41,7 +41,12 @@ const child = (
   componentClassName: "Panel",
 });
 const root = () =>
-  ({ memberName: "root", kind: "locator", access: "field" }) as const;
+  ({
+    memberName: "root",
+    kind: "locator",
+    access: "field",
+    collection: false,
+  }) as const;
 const manifest = (
   className: string,
   members: PomManifest["members"],
@@ -53,7 +58,14 @@ const manifest = (
   components: [
     {
       className: "Panel",
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("Panel.close")],
     },
   ],
