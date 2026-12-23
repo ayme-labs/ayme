@@ -10,6 +10,7 @@ import { selectorForRef } from "@ayme-dev/core/structural-observation";
 import { version as packageVersion } from "../../../package.json";
 import {
   AymeError,
+  contextDestroyed,
   RuntimeStateError,
   type ActionOutcome,
   type Capture,
@@ -437,7 +438,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
       async probe(root, label) {
         const round = watcher.round;
         const request = { label, ...(round !== undefined && { round }) };
-        return callOn<RootState>(root, "probe", request);
+        return callOn<RootState>(root, "probe", request, () => ({
+          count: 0,
+          present: false,
+          available: false,
+          framed: true,
+        }));
       },
       mint: (target) => callOn<string[]>(target, "mint"),
       pin: (target) => callOn<string[]>(target, "pin"),
@@ -622,14 +628,6 @@ function alreadyRegistered(error: unknown, binding: string): boolean {
   return (
     error instanceof Error &&
     error.message.includes(`Function "${binding}" has been already registered`)
-  );
-}
-
-/** Whether `error` is Playwright's for a call whose context a navigation destroyed. */
-function contextDestroyed(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes("Execution context was destroyed")
   );
 }
 

@@ -5,7 +5,11 @@
 // an agent carries it. Text only: no Structural Ref, tool name or schema
 // appears.
 import { StructuralTree } from "@ayme-dev/core/structural-observation";
-import { elementChanges, type ChildElement } from "./elementText";
+import {
+  elementChanges,
+  type ChildElement,
+  type ElementCaptures,
+} from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
 
@@ -32,7 +36,31 @@ export type PageObjectTreeRead = {
    * from, so the tree and what it leaves out never disagree: the Page Object
    * Code that threw, and ayme's own diagnostics. */
   threw: readonly PageObjectCodeEntry[];
+  /**
+   * For each element ref of an earlier read it was asked to follow, the
+   * ref its element has in this one, while the element is on the page:
+   * Playwright's ref rule gives an element a new ref when its name changes.
+   */
+  followed?: ReadonlyMap<string, string>;
 };
+
+/** The ref of every element the declared element children of `read` hold. */
+export function elementRefsOf(read: PageObjectTreeRead): string[] {
+  const ofNode = (node: PageObjectTreeNode): string[] =>
+    node.children.flatMap((child) => {
+      switch (child.kind) {
+        case "elements":
+          return child.elements.map(({ ref }) => ref);
+        case "object":
+          return ofNode(child.object);
+        case "objects":
+          return child.objects.flatMap(ofNode);
+        case "threw":
+          return [];
+      }
+    });
+  return read.objects.flatMap(ofNode);
+}
 
 export type PageObjectTreeChild =
   | {
@@ -195,9 +223,12 @@ export function renderPageObjectTreeChanges(
   before: PageObjectTreeRead,
   after: PageObjectTreeRead
 ): string | undefined {
-  const changes = new TreeChanges(
-    StructuralTree.reconcile(before.tree, after.tree)
-  );
+  const changes = new TreeChanges({
+    before: before.tree,
+    after: after.tree,
+    reconciled: StructuralTree.reconcile(before.tree, after.tree),
+    followed: after.followed,
+  });
   const lines: string[] = [];
   for (const old of before.objects)
     if (!after.objects.some((node) => sameNode(node, old)))
@@ -248,7 +279,7 @@ function reorderedLines(after: PageObjectTreeChild): string[] {
 
 /** The changes between two reads of the tree, by their captures reconciled. */
 class TreeChanges {
-  constructor(private readonly reconciled: StructuralTree) {}
+  constructor(private readonly captures: ElementCaptures) {}
 
   ofNode(before: PageObjectTreeNode, after: PageObjectTreeNode): string[] {
     const lines: string[] = [];
@@ -303,7 +334,7 @@ class TreeChanges {
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
     const { head, lines, reordered } = elementChanges(
-      this.reconciled,
+      this.captures,
       before.elements,
       after.elements,
       one

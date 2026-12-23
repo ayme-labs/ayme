@@ -8,7 +8,7 @@ import {
   argumentsToJson,
   fieldsOf,
   groupFields,
-  initialArguments,
+  initialValues,
   signatureOf,
   withArgument,
 } from "../domain/fields";
@@ -45,9 +45,7 @@ export function useRunCard({
       ),
     [tool.argumentsSchema, tool.parameters, schemaText]
   );
-  const [args, setArgs] = useState(() =>
-    initialArguments(tool.argumentsSchema)
-  );
+  const [args, setArgs] = useState(() => initialValues(fields));
   const [json, setJson] = useState<JsonState>();
   // While the JSON editor is open: how its arguments break the tool's schema.
   const violations = useMemo(

@@ -12,10 +12,7 @@ import {
  * plain data from the document's in-page module, whose refs, synthetic ones
  * included, are the document's own, whoever captures.
  */
-export type CapturePage = (
-  keep?: readonly string[],
-  ready?: () => Promise<void>
-) => Promise<Capture>;
+export type CapturePage = (keep?: readonly string[]) => Promise<Capture>;
 
 /** What a reader of a capture asks of it besides its tree. */
 export type CaptureAsk = {
@@ -24,11 +21,6 @@ export type CaptureAsk = {
    * a Page Object's declared span of text.
    */
   keep?: readonly string[];
-  /**
-   * Resolves when the capture may begin. It is awaited after what the
-   * capture needs is gathered, right before the page is read.
-   */
-  ready?: () => Promise<void>;
 };
 
 /**
@@ -77,8 +69,8 @@ export class PageStateSession {
    * Capture the page. Its refs, `e` and `s_` alike, are the document's own,
    * so a ref a look showed names the element it showed.
    */
-  async look({ keep, ready }: CaptureAsk = {}): Promise<PageStateLook> {
-    const capture = this.read(await this.captureDocument(keep, ready));
+  async look({ keep }: CaptureAsk = {}): Promise<PageStateLook> {
+    const capture = this.read(await this.captureDocument(keep));
     return { ...capture, ...renderPageState(capture) };
   }
 

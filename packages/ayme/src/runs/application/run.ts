@@ -47,7 +47,7 @@ export type RunContext = {
    * answers: its Page Objects, their declared children and their ids.
    */
   pageObjectTree(): Promise<string>;
-  /** The Page State Session of the Run's page: its actions and captures go through it. */
+  /** The Page State Session of the Run's page: its actions go through it. */
   readonly pageStateSession: PageStateSession;
   /** How the Run measures whether its input would reach an element: the runtime's Reach. */
   readonly reach: Reach;

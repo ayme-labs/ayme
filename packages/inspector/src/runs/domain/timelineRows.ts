@@ -1,5 +1,6 @@
 import { isPanelRun } from "./logRuns";
-import { pageObjectsToolName, type Run } from "./run";
+import { pageObjectsToolName } from "../../shared/domain";
+import type { Run } from "./run";
 
 /**
  * The timeline's rows of the `shown` runs, newest first: a row per Run,

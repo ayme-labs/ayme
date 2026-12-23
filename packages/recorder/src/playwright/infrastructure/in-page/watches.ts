@@ -108,14 +108,18 @@ declare global {
  * inside a link or a button: its ref, which Playwright's report names, goes
  * along only to say which report the note is of, and so does the held click
  * the event is, as the gate tells it (`heldClickOf`): it runs before this,
- * on `window`.
+ * on `window`. Where the page has no such binding (`reachesPlaywright`), it
+ * tells nothing, since an error thrown here would show as the page's own.
  */
 export function targetWatchIn(tell: string, rules: TargetRules): void {
   if (window.__aymeRecorderTargetWatch) return;
   const told = (seen: InputNote) =>
     void (
-      window as unknown as Record<string, (seen: InputNote) => Promise<void>>
-    )[tell]!(seen);
+      window as unknown as Record<
+        string,
+        ((seen: InputNote) => Promise<void>) | undefined
+      >
+    )[tell]?.(seen);
   const heldClickOf = (event: Event) =>
     window.__aymeRecorderGate?.heldClickOf(event) ?? null;
   const read = (event: Event) => {
@@ -185,12 +189,15 @@ declare global {
  * calls the binding named `changed` whenever the document's elements change,
  * open shadow roots included, and whenever a field's value does, as with
  * each key typed. It only says that something happened: what a
- * Settled Page is, core decides, in the adapter's process.
+ * Settled Page is, core decides, in the adapter's process. Where the page has
+ * no such binding, it says nothing, as the target watch does.
  */
 export function installActivityWatch(changed: string): void {
   if (window.__aymeRecorderActivity) return;
   const tell = () =>
-    void (window as unknown as Record<string, () => Promise<void>>)[changed]!();
+    void (
+      window as unknown as Record<string, (() => Promise<void>) | undefined>
+    )[changed]?.();
   const observer = new MutationObserver(tell);
   window.__aymeRecorderActivity = {
     watch(on) {

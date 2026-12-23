@@ -388,10 +388,13 @@ export function createAymeOn(
    * The Page Object Tree now, its element children read from one capture
    * of the page that keeps each of them as a node.
    */
-  const readPageObjectTreeNow = async () => {
+  const readPageObjectTreeNow = async (follow?: readonly string[]) => {
     const read = await target
       .registry()
-      .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+      .readPageObjectTree(
+        (keep) => target.pageState().session.look({ keep }),
+        follow
+      );
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   function stop() {
