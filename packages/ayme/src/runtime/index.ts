@@ -11,6 +11,7 @@ export type {
 export { createHighlights } from "./inspectorHighlights";
 export type { Highlightable } from "./inspectorHighlights";
 export { createNodeHost } from "./playwrightRuntime";
+export { refuseOlderPlaywright } from "./supportedPlaywright";
 export {
   measureReachWith,
   observePageObjects,

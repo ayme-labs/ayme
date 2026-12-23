@@ -380,14 +380,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
     function snapshot(ref: string): Promise<string> {
       const element = page.locator(selectorForRef(ref));
       const timeout = SNAPSHOT_TIMEOUT_MS;
-      return (
-        element
-          .ariaSnapshot({ mode: "ai", timeout })
-          // Playwright 1.59 to 1.61 look the element up outside the page's
-          // own world in this mode, where `ayme-ref` finds nothing.
-          .catch(() => element.ariaSnapshot({ timeout }))
-          .catch(() => "")
-      );
+      return element.ariaSnapshot({ mode: "ai", timeout }).catch(() => "");
     }
 
     /**

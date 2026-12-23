@@ -1,9 +1,13 @@
 // The Playwright entry (ADR-0049): ayme over a real Playwright Page, for a
 // Node host. It composes the session code over the Page it is handed and
 // carries no browser code: no Playwright Lite, no document, no Inspector.
+import { createRequire } from "node:module";
+
 import { selectors } from "@playwright/test";
+import { peerDependencies } from "../package.json";
 import {
   createNodeHost,
+  refuseOlderPlaywright,
   type PlaywrightAyme,
   type PlaywrightAymeOptions,
 } from "./runtime";
@@ -13,10 +17,15 @@ export type { PlaywrightAyme, PlaywrightAymeOptions };
 /**
  * A runtime session over the Playwright `Page` `options.page`, inert until
  * `start()`, which resolves with the function that stops it. It registers
- * the `ayme-ref` engine on Playwright's `selectors`, once per process, so a
- * ref a page state prints resolves in the host's own Playwright calls.
+ * the `ayme-ref` engine on Playwright's `selectors`, once per process, by
+ * which ayme finds an element it has named.
+ * Throws on a Playwright older than ayme supports.
  */
 export function createAyme(options: PlaywrightAymeOptions): PlaywrightAyme {
+  const { version } = createRequire(import.meta.url)(
+    "@playwright/test/package.json"
+  ) as { version: string };
+  refuseOlderPlaywright(version, peerDependencies["@playwright/test"]);
   return createNodeHost(options, selectors);
 }
 

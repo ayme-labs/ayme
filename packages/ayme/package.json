@@ -70,7 +70,7 @@
     "zod": "^4.5.4"
   },
   "peerDependencies": {
-    "@playwright/test": ">=1.29 <1.67",
+    "@playwright/test": ">=1.62 <1.67",
     "@typescript/typescript6": "^6.0.2",
     "typescript": ">=5.4 <8"
   },
