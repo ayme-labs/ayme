@@ -50,7 +50,7 @@ export class ProjectsPage extends AppPage {
 
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
 
-Ask only with reads that answer at once, such as `isVisible()`, `count()` or `allInnerTexts()`. One that waits for a missing element, such as `getAttribute()` or `textContent()`, makes each ask wait out Playwright's `actionTimeout`, 5 seconds in a Session unless your config sets it, and one `ayme` command asks several times.
+Ask only with reads that answer at once, such as `isVisible()`, `count()` or `allInnerTexts()`. One that waits for a missing element, such as `isEnabled()`, `getAttribute()` or `textContent()`, makes each ask wait out Playwright's `actionTimeout`, 5 seconds in a Session unless your config sets it, and one `ayme` command asks several times.
 
 A path with `:name` segments, such as `/projects/:id`, never equals the URL's path. Compare it segment by segment instead, or call your router's matcher:
 
@@ -189,7 +189,7 @@ RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove proje
 
 `ProjectRow.remove` stays listed, because it can run on Launch plan. When no row can run it, the tool stays listed as unavailable, with that reason, which an agent reads in `ayme tools`.
 
-The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads.
+The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads that answer at once.
 
 **`destructive`** marks an action whose effect cannot be undone. Mark an action that deletes, sends, submits, pays or creates something in the real world, such as removing a project, placing an order or signing a contract. Leave unmarked an action the user can take back, such as opening a dialog, filling a form or archiving into a tab they can restore from.
 
