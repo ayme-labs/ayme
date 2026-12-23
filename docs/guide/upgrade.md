@@ -2,6 +2,29 @@
 
 What to change in your project when you move to a new release of ayme.
 
+## From 0.5 to 0.6
+
+### Change your code
+
+- **An `@ayme.action` that returns a Page Object**, alone or in an array: `ayme open` and `ayme attach` no longer start a Session when `ayme/page-objects.ts` neither lists the returned class nor reaches it through the models it lists. Up to 0.5 the Session started, and the returned Page Object silently had no tools. The error names the action and the class:
+
+  ```text
+  Page Object Action ProjectsPage.openNewProjectDialog returns NewProjectDialog, which is not listed in ayme/page-objects.ts, and no class listed there reaches it.
+  ```
+
+  For a dialog, a row or another part of a page, declare it on the model that shows it, with [`@ayme.child`](guides/ayme-page-objects.md#aymechild), or `@ayme.collection` for a list:
+
+  ```ts
+  @ayme.child
+  get newProjectDialog() {
+    return new NewProjectDialog(this.page.getByRole("dialog"));
+  }
+  ```
+
+  For a page, list its class in `ayme/page-objects.ts`.
+
+- **Two Page Object classes with one name**: an array an action returns now counts for the rule that a model reaches no two classes of one name. If the build says `reaches two different classes named "Row"`, rename one.
+
 ## From 0.4 to 0.5
 
 In 0.5, ayme runs only beside your app: a Session of the `ayme` command runs your Page Objects for a coding agent, as in 0.4. Everything that ran ayme inside your app's page is gone. [Connect an agent](guides/connect-an-agent.md) shows the setup.

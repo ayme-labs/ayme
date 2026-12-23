@@ -118,7 +118,7 @@ export class ProjectsPage extends AppPage {
 `@ayme.action` marks a method as a Page Object Action, which becomes a tool named after its class and method, such as `ProjectsPage.openNewProjectDialog`.
 Leave helper methods that only read the page unmarked, such as ones that return a heading's text or count rows; your tests can still call them.
 
-An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
+An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools: `ayme/page-objects.ts` must list its class, or a model reached from there must declare it, as [`@ayme.child`](#aymechild) shows. When neither does, the build fails, and the error names the action and the class it returns.
 
 The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
 
@@ -211,7 +211,7 @@ export class ProjectRow extends AppComponent {
 
 Declare what an agent reads or acts on, such as the inputs, buttons and lists the model's actions are about. Leave undeclared what only your tests or helper code use, layout wrappers, and the root itself.
 
-A child Page Object needs the declaration too. ayme reaches a component only through the members its models declare. Without `@ayme.collection` on `projects` below, no `ProjectRow` is reached, and `ProjectRow.remove` never becomes a tool. Nothing warns you. The [Inspector](inspector.md)'s Model lens shows what a model holds.
+A child Page Object needs the declaration too. ayme reaches a component only through the members its models declare. Without `@ayme.collection` on `projects` below, no `ProjectRow` is reached, and `ProjectRow.remove` never becomes a tool. Nothing warns you, unless [an action returns](#aymeaction) a `ProjectRow`. The [Inspector](inspector.md)'s Model lens shows what a model holds.
 
 The build reads `@ayme.child` and `@ayme.collection` only in a Page Object Model and the classes it extends: in a helper class with no `@ayme` in its chain, which a model holds but does not extend, it ignores them, and a model that declares that helper as its child fails the build with `Page Object Child SearchPage.searchBox holds neither a Locator nor a Page Object (SearchBox).`
 

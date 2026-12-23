@@ -620,12 +620,19 @@ function classManifest(
       const parameters = toolParameters(checker, member, className, methodName);
       // An inherited action that returns its declaring class shows this one.
       const returnPoms = returnPomClassDeclarations(checker, member).map(
-        (pom) => (pom === member.parent ? declaration : pom)
+        ({ pom, inArray }) => ({
+          pom: pom === member.parent ? declaration : pom,
+          inArray,
+        })
       );
-      returnReferences.push(...returnPoms);
-      const returnPomNames = [
-        ...new Set(returnPoms.map((pom) => pom.name!.text)),
+      returnReferences.push(...returnPoms.map(({ pom }) => pom));
+      const namesOf = (returned: readonly ReturnedPom[]) => [
+        ...new Set(returned.map(({ pom }) => pom.name!.text)),
       ];
+      const returnPomNames = namesOf(returnPoms);
+      const returnPomLists = namesOf(
+        returnPoms.filter(({ inArray }) => inArray)
+      );
       tools.push({
         methodName,
         toolName: `${className}.${methodName}`,
@@ -635,6 +642,7 @@ function classManifest(
         ...(description.destructive ? { destructive: true } : {}),
         parameters,
         ...(returnPomNames.length === 0 ? {} : { returnPoms: returnPomNames }),
+        ...(returnPomLists.length === 0 ? {} : { returnPomLists }),
       } satisfies ToolManifest);
     }
   }
@@ -801,36 +809,50 @@ function callableSignature(
   );
 }
 
+/** A Page Object an action returns: alone, or in an array. */
+type ReturnedPom = { pom: TypeScript.ClassDeclaration; inArray: boolean };
+
 function returnPomClassDeclarations(
   checker: TypeScript.TypeChecker,
   declaration: TypeScript.MethodDeclaration
-) {
+): ReturnedPom[] {
   const signature = checker.getSignatureFromDeclaration(declaration);
   if (!signature) return [];
   return returnPomDeclarations(
     checker,
     checker.getReturnTypeOfSignature(signature)
-  ).filter((candidate) => candidate.name);
+  ).filter(({ pom }) => pom.name);
 }
 
 function returnPomDeclarations(
   checker: TypeScript.TypeChecker,
   type: TypeScript.Type,
-  seen = new Set<TypeScript.Type>()
-): TypeScript.ClassDeclaration[] {
-  if (seen.has(type)) return [];
-  seen.add(type);
+  inArray = false,
+  // Apart, since `Row | Row[]` returns the class both ways.
+  seen = {
+    alone: new Set<TypeScript.Type>(),
+    inArray: new Set<TypeScript.Type>(),
+  }
+): ReturnedPom[] {
+  const seenHere = inArray ? seen.inArray : seen.alone;
+  if (seenHere.has(type)) return [];
+  seenHere.add(type);
 
   if (isNamedType(type, "Promise")) {
     const value = checker.getTypeArguments(type as TypeScript.TypeReference)[0];
-    return value ? returnPomDeclarations(checker, value, seen) : [];
+    return value ? returnPomDeclarations(checker, value, inArray, seen) : [];
   }
   if (type.isUnion()) {
     return type.types.flatMap((member) =>
-      returnPomDeclarations(checker, member, seen)
+      returnPomDeclarations(checker, member, inArray, seen)
     );
   }
-  return pomDeclarations(checker, type);
+  const isArray = checker.isArrayType(type);
+  if (isArray || checker.isTupleType(type)) {
+    const items = checker.getIndexTypeOfType(type, ts.IndexKind.Number)!;
+    return returnPomDeclarations(checker, items, inArray || isArray, seen);
+  }
+  return pomDeclarations(checker, type).map((pom) => ({ pom, inArray }));
 }
 
 function componentDeclaration(

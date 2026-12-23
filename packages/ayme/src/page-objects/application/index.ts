@@ -19,3 +19,4 @@ export type {
 export type { PageDriver } from "./pageDriver";
 export { createPageObjectIdSource } from "./pageObjectIds";
 export type { PageObjectIdSource } from "./pageObjectIds";
+export { unreachedReturns } from "./unreachedReturns";

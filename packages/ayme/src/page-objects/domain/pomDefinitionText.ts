@@ -6,6 +6,7 @@ import type {
 } from "../../shared";
 import {
   inputParameters,
+  returnedAs,
   typeRequires,
   type InputParameter,
 } from "./actionTool";
@@ -52,8 +53,9 @@ function renderChild(child: PomDefinition["children"][number]): string {
 
 function renderAction(action: PomDefinitionAction, ownerName: string): string {
   const parameters = renderActionParameters(action.parameters);
+  const isList = (name: string) => !!action.returnPomLists?.includes(name);
   const returnPoms = action.returnPoms.map((name) =>
-    name === ownerName ? "this" : name
+    returnedAs(name === ownerName ? "this" : name, isList(name))
   );
   const returnType = returnPoms.length > 0 ? `: ${returnPoms.join(" | ")}` : "";
   return `${action.name}(${parameters})${returnType}`;
