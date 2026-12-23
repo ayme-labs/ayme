@@ -90,12 +90,12 @@ const OWN_PLACE = {
 
 /** `code` of the file at `path`, with the variables {@link OWN_PLACE} names
  * set for it, or undefined when it asks for none. They go before its first
- * statement, on the same line, so every line keeps its number. */
+ * statement, on the same line, so every line keeps its number. A name can be
+ * written in many ways, as `require?.resolve`, so a file that only might hold
+ * one gets them too: a variable nobody reads does no harm, and one nobody sets
+ * breaks the file. */
 function withOwnPlace(path: string, code: string): string | undefined {
-  if (
-    !/__(?:file|dir)name|import\s*\.\s*meta|require\s*\.\s*resolve/.test(code)
-  )
-    return undefined;
+  if (!/__(?:file|dir)name|meta|resolve/.test(code)) return undefined;
   const file = JSON.stringify(path);
   const variables = [
     `var __ayme_filename = ${file}`,
@@ -103,19 +103,35 @@ function withOwnPlace(path: string, code: string): string | undefined {
     `__ayme_url = ${JSON.stringify(pathToFileURL(path).href)}`,
     `__ayme_resolve = __ayme_createRequire(${file}).resolve; `,
   ].join(", ");
-  return code.replace(/^(?:#!.*\n)?/, (hashbang) => hashbang + variables);
+  return code.replace(/(?:#!.*\r?\n)?/, (hashbang) => hashbang + variables);
+}
+
+/** An error, or a note of one, at its place in the file as written: without
+ * the variables of {@link withOwnPlace} in the line it quotes. */
+function asWritten<M extends Pick<esbuild.Note, "location">>(message: M): M {
+  const { location } = message;
+  const [added] =
+    /var __ayme_filename = .*?\.resolve; /.exec(location?.lineText ?? "") ?? [];
+  if (!location || !added) return message;
+  return {
+    ...message,
+    location: {
+      ...location,
+      column: location.column - Buffer.byteLength(added),
+      lineText: location.lineText.replace(added, ""),
+    },
+  };
 }
 
 /** Gives each source file of the build that asks for it its own place. */
 const ownPlaces = (): esbuild.Plugin => ({
   name: "ayme-own-places",
   setup(build) {
-    build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
-      const contents = withOwnPlace(path, await readFile(path, "utf8"));
-      return contents === undefined
-        ? undefined
-        : { contents, loader: "default" };
-    });
+    // Without contents, esbuild reads the file itself.
+    build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => ({
+      contents: withOwnPlace(path, await readFile(path, "utf8")),
+      loader: "default",
+    }));
   },
 });
 
@@ -334,18 +350,22 @@ const bundle = (
     catch: (failure) => failure as esbuild.BuildFailure,
   }).pipe(
     Effect.map(({ outputFiles }) => outputFiles[0]!.text),
-    Effect.catch((failure) =>
-      Effect.promise(() =>
-        esbuild.formatMessages(failure.errors ?? [{ text: String(failure) }], {
+    Effect.catch((failure) => {
+      const errors = failure.errors?.map((error) => ({
+        ...asWritten(error),
+        notes: error.notes.map(asWritten),
+      }));
+      return Effect.promise(() =>
+        esbuild.formatMessages(errors ?? [{ text: String(failure) }], {
           kind: "error",
           color: false,
         })
       ).pipe(
         Effect.flatMap((messages) =>
-          Effect.fail(buildFailed(entry, messages, failure.errors ?? []))
+          Effect.fail(buildFailed(entry, messages, errors ?? []))
         )
-      )
-    )
+      );
+    })
   );
 };
 
