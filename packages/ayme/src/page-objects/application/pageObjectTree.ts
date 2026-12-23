@@ -84,9 +84,10 @@ export async function readPageObjectTree(
     refs
   );
   pending.forEach(({ child, siblings }, index) => {
-    child.elements = forest.refs[index]!.flatMap((ref) => {
+    child.elements = forest.refs[index]!.flatMap((ref, at) => {
       const text = ref === undefined ? "" : elementText(forest.tree, ref);
-      return ref !== undefined && text.trim() ? [{ ref, text }] : [];
+      const element = snapshots[index]![at]!.ref;
+      return ref !== undefined && text.trim() ? [{ ref, text, element }] : [];
     });
     if (!child.collection && child.elements.length === 0)
       siblings.splice(siblings.indexOf(child), 1);

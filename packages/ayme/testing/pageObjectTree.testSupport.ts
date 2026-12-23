@@ -20,12 +20,18 @@ export type ElementsOf = (name: string, refs: string | string[]) => Child;
 /**
  * A Page Object Tree read over a capture of the page `yaml` writes in aria
  * snapshot notation with refs, its element children made by `objects` from
- * that capture.
+ * that capture. `followed` gives, for an element of an earlier read, the
+ * ref the same element of the page has in this one.
  */
 export function treeRead(
   yaml: string,
-  objects: (elements: ElementsOf) => PageObjectTreeNode[]
+  objects: (elements: ElementsOf) => PageObjectTreeNode[],
+  followed: Record<string, string> = {}
 ): PageObjectTreeRead {
+  // An element is named by the ref the earlier read had for it.
+  const before = new Map(
+    Object.entries(followed).map(([was, now]) => [now, was])
+  );
   const tree = StructuralTree.fromAriaSnapshotYaml(
     yaml,
     new SyntheticAriaRefFactory()
@@ -36,7 +42,8 @@ export function treeRead(
     collection: Array.isArray(refs),
     elements: [refs].flat().flatMap((ref) => {
       const text = elementText(tree, ref as AriaRef);
-      return text ? [{ ref, text }] : [];
+      const element = before.get(ref) ?? ref;
+      return text ? [{ ref, text, element }] : [];
     }),
   });
   return { objects: objects(elements), tree, threw: [] };

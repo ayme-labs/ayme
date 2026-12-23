@@ -14,7 +14,7 @@ import type { JsonValue } from "../shared";
 
 /** The page as a Page Object Tool's Run reaches it, inside the Run's turn. */
 type PageObjectToolPage = {
-  /** The Page Object Tree now, and the capture of the page it was read from. */
+  /** The Page Object Tree now. */
   readPageObjectTree(): Promise<PageObjectTreeRead>;
   url(): string;
 };

@@ -7,7 +7,15 @@ import { WhatTheModelSees } from "./WhatTheModelSees";
 
 /** A tool's page in the detail pane. */
 export class ToolPage extends PanelPart {
-  constructor(detail: Locator) {
+  /**
+   * @param detail the detail pane.
+   * @param portalRoot an element holding the Inspector's portal, where the
+   *   run card's dropdowns open.
+   */
+  constructor(
+    detail: Locator,
+    private readonly portalRoot: Locator
+  ) {
     super(detail.locator("article[data-tool-page]"));
   }
 
@@ -19,7 +27,7 @@ export class ToolPage extends PanelPart {
   /** The tool's run card. */
   @ayme.child
   get card(): RunCard {
-    return new RunCard(this.root.getByRole("form"));
+    return new RunCard(this.root.getByRole("form"), this.portalRoot);
   }
 
   /** The tool's name. */
