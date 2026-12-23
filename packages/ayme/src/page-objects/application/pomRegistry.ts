@@ -279,6 +279,10 @@ export function createPomRegistry(
 
   async function probeRegistrations(signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
+    const inRun: PageDriver = {
+      ...driver,
+      probe: (root) => driver.probe(root, signal),
+    };
     // Each Page Object's observation is committed as it completes, so one
     // that is slow to read does not hold back the others' tools. The probe
     // ends only once every observation has, even when a subscriber throws,
@@ -286,7 +290,7 @@ export function createPomRegistry(
     const settled = await Promise.allSettled(
       [...registeredPoms].map(async (registration) => {
         const observed = await observePageObject(
-          driver,
+          inRun,
           registration.instance,
           registration.manifest,
           projectDir

@@ -13,9 +13,9 @@ export type PageDriver = {
    * Probes one Page Object Root without scrolling or sending input, in one
    * task in the page: how many elements its locator matched and, for one
    * element, whether it is present (ADR-0061) and available (ADR-0062) and
-   * its ref.
+   * its ref. A probe run of `watch` passes its `signal`.
    */
-  probe(root: Locator): Promise<RootState>;
+  probe(root: Locator, signal?: AbortSignal): Promise<RootState>;
   /** The Structural Ref of each element `locator` resolves to now. */
   refs(locator: Locator): Promise<string[]>;
   /**

@@ -17,7 +17,7 @@ ayme now reads your page with Playwright's own accessibility snapshots, those of
 2. If a test of yours compares the text of `page_objects` or of a Page Object Tool's `changes`, run it and update what it expects. These read differently:
    - A child that is a plain wrapper, such as a `div` around a heading and a button, a custom element with a shadow root, or a hidden element around a visible one, now shows what it holds. It showed nothing, or less, before.
    - A table with a caption is named by it.
-   - In `changes`, a tooltip whose text changed reads `old → new`, no longer as one removed and one added. Inside an element with `pointer-events: none`, several texts that changed at once read as removed and added, and one element put in place of another reads `old → new`.
+   - In `changes`, a tooltip whose text changed reads `old → new`, no longer as one removed and one added. Inside an element with `pointer-events: none`, several texts that changed at once read as removed and added, one element put in place of another reads `old → new`, and an added row shows its cells.
    - The reason a tool can't run names an `iframe` that is in the way, and no longer a plain `svg`.
    - The rest of the text follows your project's Playwright, so an update of Playwright can change it.
 

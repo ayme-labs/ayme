@@ -89,9 +89,10 @@ export type InPage = {
    * whether it is on the page (Page Object Presence) and a click would reach
    * it (Page Object Availability), measured with the Locator resolved in one
    * task in the page, never scrolling or sending input (ADR-0061,
-   * ADR-0062).
+   * ADR-0062). A probe run of `watch` passes its `signal`, so what it finds
+   * counts for that watch alone.
    */
-  probe(root: Locator): Promise<RootState>;
+  probe(root: Locator, signal?: AbortSignal): Promise<RootState>;
   /**
    * Runs `probe` now and after every change of the page, one run at a time;
    * changes during a run coalesce into one follow-up. The run follows the
@@ -424,23 +425,18 @@ export function createInPageHost(version = packageVersion): InPageHost {
         : node.role;
     }
 
-    // The probe run under way: what each element in the way is named, by ref,
-    // since a dialog over a long list is in the way of every row and each
-    // snapshot of a large one takes long; and the roots, by ref, whether each
-    // is on the page.
-    let run:
-      | {
-          named: Map<string, Promise<string | undefined>>;
-          roots: Map<string, boolean>;
-        }
-      | undefined;
+    // The latest probe run of each watch: what each element in the way is
+    // named, by ref, since a dialog over a long list is in the way of every
+    // row and each snapshot of a large one takes long; and the roots, by ref,
+    // whether each is on the page. By watch, since the last run of a stopped
+    // one can still be probing when the next watch runs.
+    type ProbeRun = {
+      named: Map<string, Promise<string | undefined>>;
+      roots: Map<string, boolean>;
+    };
+    const runs = new WeakMap<AbortSignal, ProbeRun>();
     // Whether the module holds roots that are not on the page.
     let holdsAbsent = false;
-    function roleAndNameInRun(ref: string): Promise<string | undefined> {
-      const named = run?.named.get(ref) ?? roleAndName(ref);
-      run?.named.set(ref, named);
-      return named;
-    }
     /** Hands the module the roots a run found, when it leaves or left some out for them. */
     async function handRoots(roots: ReadonlyMap<string, boolean>) {
       const refs = (present: boolean) =>
@@ -456,11 +452,14 @@ export function createInPageHost(version = packageVersion): InPageHost {
      * names it: by the first of its elements the snapshot gives a role.
      */
     async function named<T extends { inTheWay?: string[] }>(
-      measured: T
+      measured: T,
+      names: ProbeRun["named"] = new Map()
     ): Promise<Omit<T, "inTheWay"> & { inTheWay?: string }> {
       const { inTheWay: elements = [], ...rest } = measured;
       for (const ref of elements) {
-        const inTheWay = await roleAndNameInRun(ref);
+        const naming = names.get(ref) ?? roleAndName(ref);
+        names.set(ref, naming);
+        const inTheWay = await naming;
         if (inTheWay !== undefined) return { ...rest, inTheWay };
       }
       return rest;
@@ -512,7 +511,8 @@ export function createInPageHost(version = packageVersion): InPageHost {
         }
         return answered(await measure("after-scroll"));
       },
-      async probe(root) {
+      async probe(root, signal) {
+        const run = signal && runs.get(signal);
         const probed = await callOn<ProbedRoot>(
           root,
           "probe",
@@ -523,7 +523,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // An element that is the root of several is on the page for one of them.
         if (ref !== undefined)
           run?.roots.set(ref, present || run.roots.get(ref) === true);
-        return named(probed);
+        return named(probed, run?.named);
       },
       mint: (target) => callOn<string[]>(target, "mint"),
       async snapshots(target, ignored) {
@@ -560,17 +560,10 @@ export function createInPageHost(version = packageVersion): InPageHost {
       watch(probe) {
         return watcher.start({
           async probe(signal) {
-            const own: NonNullable<typeof run> = {
-              named: new Map(),
-              roots: new Map(),
-            };
-            run = own;
-            // A watch that starts before this one's last run ended has a run
-            // of its own by then.
-            await probe(signal).finally(() => {
-              if (run === own) run = undefined;
-            });
-            if (!signal.aborted) await handRoots(own.roots);
+            const run: ProbeRun = { named: new Map(), roots: new Map() };
+            runs.set(signal, run);
+            await probe(signal);
+            if (!signal.aborted) await handRoots(run.roots);
           },
           watching: (on) => call<ChangeState>("watch", [{ binding, on }]),
           changes: () => call<ChangeState>("changes", []),

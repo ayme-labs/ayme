@@ -278,37 +278,49 @@ function exposingFails(page: Page, error: (name: string) => Error): Page {
 }
 
 describe("a snapshot Playwright does not take in time", () => {
-  /** A page of two paragraphs, on which the first snapshot runs into its timeout, after `meanwhile`. */
+  /** A page of two paragraphs, and a snapshot that runs into its timeout, after `meanwhile`. */
   async function slowPage(meanwhile?: (page: Page) => Promise<void>) {
     const page = await newPage();
     await page.setContent("<p>One</p><p>Two</p>");
     const items = page.locator("p");
-    vi.spyOn(
+    const taken = vi.spyOn(
       Object.getPrototypeOf(items) as typeof items,
       "ariaSnapshot"
-    ).mockImplementationOnce(async () => {
+    );
+    const timesOut = async () => {
       await meanwhile?.(page);
       throw new errors.TimeoutError("Timeout 1000ms exceeded.");
-    });
-    return (await built.inPage(page).snapshots(items)).map(({ yaml }) => yaml);
+    };
+    const texts = async () =>
+      (await built.inPage(page).snapshots(items)).map(({ yaml }) => yaml);
+    return { taken, timesOut, texts };
   }
   afterEach(() => vi.restoreAllMocks());
 
   it("is taken again while the element is there, since an empty one says it is not", async () => {
-    expect(await slowPage()).toEqual([
+    const { taken, timesOut, texts } = await slowPage();
+    taken.mockImplementationOnce(timesOut);
+
+    expect(await texts()).toEqual([
       expect.stringContaining("One"),
       expect.stringContaining("Two"),
     ]);
   });
 
   it("is empty once the element left", async () => {
-    const removeFirst = (page: Page) =>
-      page.evaluate(() => document.querySelector("p")!.remove());
+    const { taken, timesOut, texts } = await slowPage((page) =>
+      page.evaluate(() => document.querySelector("p")!.remove())
+    );
+    taken.mockImplementationOnce(timesOut);
 
-    expect(await slowPage(removeFirst)).toEqual([
-      "",
-      expect.stringContaining("Two"),
-    ]);
+    expect(await texts()).toEqual(["", expect.stringContaining("Two")]);
+  });
+
+  it("fails the read when no attempt is in time and the element is still there", async () => {
+    const { taken, timesOut, texts } = await slowPage();
+    taken.mockImplementation(timesOut);
+
+    await expect(texts()).rejects.toThrow("Timeout 1000ms exceeded.");
   });
 });
 

@@ -85,6 +85,31 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
   expect(renderPageObjectTree(objects)).toBe("Plain");
 });
 
+it("fails when an element's snapshot does, since a tree without it says it is not on the page", async () => {
+  class Plain {
+    link = page.locator("body");
+  }
+  const manifest: PomManifest = {
+    className: "Plain",
+    members: [member("link", "getter", "locator")],
+    tools: [],
+    components: [],
+  };
+  const observed = await observePageObject(driver, new Plain(), manifest);
+  const tooSlow = {
+    snapshots: () => Promise.reject(new Error("Timeout 30000ms exceeded.")),
+  };
+
+  await expect(
+    readPageObjectTree(
+      tooSlow,
+      [{ id: manifest.className, manifest, ...observed }],
+      ids,
+      refs
+    )
+  ).rejects.toThrow("Timeout 30000ms exceeded.");
+});
+
 describe("ayme's own diagnostics in the tree read", () => {
   const manifest: PomManifest = {
     className: "Shell",

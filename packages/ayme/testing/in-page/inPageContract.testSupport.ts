@@ -452,6 +452,16 @@ export function inPageContract(lane: InPageLane) {
       }
     );
 
+    it("an iframe in the way is named by its role", async () => {
+      const { inPageOf, ref } = await reachPage(
+        '<button>Save</button><iframe style="position:fixed;inset:0"></iframe>'
+      );
+
+      expect(await inPageOf.measureReach(ref)).toMatchObject({
+        inTheWay: "iframe",
+      });
+    });
+
     it("what is in the way is named as Playwright's snapshot prints it: its name quoted, and left out past 900 characters", async () => {
       const { page, inPageOf, ref } = await reachPage(
         `<button>Save</button><div id="cover" role="dialog" aria-label='Delete "Draft"' style="position:fixed;inset:0"></div>`
@@ -872,27 +882,36 @@ export function inPageContract(lane: InPageLane) {
       expect(await inPageOf.names(page.locator("button, p"), ref!)).toBe(false);
     });
 
-    it("keeps the roots a watch finds apart from those of the watch before it, whose last run ends meanwhile", async () => {
+    it("keeps the roots a watch finds apart from those of the watch before it, whose last run is still probing", async () => {
       const page = await lane.newPage();
       await setBody(
         page,
-        '<main>App<nav aria-label="Menu" style="position:fixed;left:-500px;width:200px"><a href="/">Home</a></nav></main>'
+        `<style>nav { position: fixed; left: -500px; width: 200px }</style>
+         <main>App
+           <nav id="old" aria-label="Old"><a href="/">Home</a></nav>
+           <nav id="menu" aria-label="Menu"><a href="/">Home</a></nav>
+         </main>`
       );
       const inPageOf = lane.createHost(page).inPage(page);
       /** A probe that says when it has begun, and ends when it is let. */
-      const held = (then: () => Promise<unknown>) => {
+      const held = (then: (signal: AbortSignal) => Promise<unknown>) => {
         const begun = Promise.withResolvers<void>();
         const end = Promise.withResolvers<void>();
-        const probe = async () => {
+        const probe = async (signal: AbortSignal) => {
           begun.resolve();
           await end.promise;
-          await then();
+          await then(signal);
         };
         return { probe, begun: begun.promise, end: end.resolve };
       };
       const ended = Promise.withResolvers<void>();
-      const before = held(async () => ended.resolve());
-      const after = held(() => inPageOf.probe(page.locator("nav")));
+      const before = held(async (signal) => {
+        await inPageOf.probe(page.locator("#old"), signal);
+        ended.resolve();
+      });
+      const after = held((signal) =>
+        inPageOf.probe(page.locator("#menu"), signal)
+      );
       const stopBefore = inPageOf.watch(before.probe);
       await before.begun;
       stopBefore();
@@ -944,10 +963,10 @@ export function inPageContract(lane: InPageLane) {
         "ariaSnapshot"
       );
       const named: (string | undefined)[] = [];
-      const stop = inPageOf.watch(async () => {
+      const stop = inPageOf.watch(async (signal) => {
         for (const name of ["One", "Two"]) {
           const button = page.locator("button", { hasText: name });
-          named.push((await inPageOf.probe(button)).inTheWay);
+          named.push((await inPageOf.probe(button, signal)).inTheWay);
         }
       });
 
