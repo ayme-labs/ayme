@@ -285,6 +285,11 @@ export type BrowserRequest =
    * so that nothing it does, as the page Playwright opens to read an origin
    * no page is at, is recorded or traced. */
   | { readonly kind: "saveStorage" }
+  /** Close every recorded page of a browser the recorder opened, and no
+   * other: the recorder window stays open. Asked by the composition root once
+   * the recorder has failed and that window stays to say why, never by the
+   * lifecycle. Nothing answers it, and each page's closing is told. */
+  | { readonly kind: "closePages" }
   /** Have Playwright's recorder pick the element whose visibility is
    * asserted, or stop picking, and have every page leave the picking click
    * alone meanwhile: it is Playwright's, and never reaches the page. Picking
@@ -871,11 +876,7 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "inputsNotRecorded":
       return inputsNotRecorded(state, happening);
     case "requestFailed":
-      // The storage state is saved once the recording is over: its failure
-      // is no failure of a recording's request.
-      return happening.request.kind === "saveStorage"
-        ? storageNotSaved(state, happening.reason)
-        : failed(state, happening.request, happening.reason);
+      return requestFailed(state, happening.request, happening.reason);
     case "traceStopped":
       return writePackage(state, happening.trace);
     case "traceDiscarded":
@@ -3192,6 +3193,24 @@ function release(inputs: readonly Input[]): ToDo[] {
     }));
 }
 
+/** What is asked once the recording is over fails no request of a
+ * recording. */
+function requestFailed(
+  state: LifecycleState,
+  request: BrowserRequest,
+  reason: string
+): Step {
+  switch (request.kind) {
+    case "saveStorage":
+      return storageNotSaved(state, reason);
+    case "closePages":
+      // The recorder has ended: the pages stay open until the browser closes.
+      return stay(state);
+    default:
+      return failed(state, request, reason);
+  }
+}
+
 /**
  * The browser could not carry out a request, and no other answer to it
  * comes. Nothing may wait for one: each request has what follows when it
@@ -3199,7 +3218,7 @@ function release(inputs: readonly Input[]): ToDo[] {
  */
 function failed(
   state: LifecycleState,
-  request: Exclude<BrowserRequest, { kind: "saveStorage" }>,
+  request: Exclude<BrowserRequest, { kind: "saveStorage" | "closePages" }>,
   reason: string
 ): Step {
   switch (request.kind) {

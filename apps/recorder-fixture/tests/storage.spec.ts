@@ -2,11 +2,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { RecorderWindow } from "@ayme-dev/recorder-window/testing";
-import { chromium, type Browser } from "@playwright/test";
+import { chromium } from "@playwright/test";
 
 import { CartPage } from "#pom/CartPage";
 import { LoginPage } from "#pom/LoginPage";
-import { expect, personAt, test } from "./fixtures";
+import { expect, pageAt, personAt, test } from "./fixtures";
 import { stockTraceTool } from "./stockTrace";
 
 // --load-storage and --save-storage: the names, the file and the behaviour of
@@ -16,18 +16,6 @@ import { stockTraceTool } from "./stockTrace";
 /** The window's address, once the command has printed it. */
 const windowUrlOf = (stdout: string) =>
   /^Recorder UI: (http:\/\/127\.0\.0\.1:\d+\/)$/m.exec(stdout)?.[1];
-
-/** The page at `url` in a browser the test is connected to, once Playwright
- * knows of it. */
-async function pageAt(browser: Browser, url: string) {
-  const find = () =>
-    browser
-      .contexts()
-      .flatMap((context) => context.pages())
-      .find((page) => page.url() === url);
-  await expect.poll(() => find() !== undefined).toBe(true);
-  return find()!;
-}
 
 /** A storage state file as Playwright writes it. */
 type StorageState = {

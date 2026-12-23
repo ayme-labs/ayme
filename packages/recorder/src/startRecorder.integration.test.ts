@@ -256,7 +256,8 @@ exports.chromium = {
       browser.emit("context", context);
       const frame = { evaluate: async () => undefined, url: () => "http://stand-in.test/" };
       const page = emitter({
-        goto: async () => {},
+        goto: () =>
+          exports.control.loading ? new Promise(() => {}) : Promise.resolve(),
         url: () => "http://stand-in.test/",
         mainFrame: () => frame,
         frames: () => [frame],
@@ -318,6 +319,8 @@ exports.chromium = {
         holdClick(): void;
         /** Set, Playwright's recorder cannot be started. */
         recorderBroken?: boolean;
+        /** Set, the page never finishes loading. */
+        loading?: boolean;
         /** Set, the page can be read after all. */
         readable?: boolean;
         /** Set, the trace cannot be started. */
@@ -360,6 +363,21 @@ it(
     expect(control.tracing).toEqual(["start", "stop, kept"]);
   }
 );
+
+it("starts while the page at its URL is still loading, and takes Record", async () => {
+  const control = await installPlaywrightWithUnreadablePage(folder);
+  control.loading = true;
+  control.readable = true;
+
+  const recorder = await startRecorder({
+    projectDir: folder,
+    browser: { launch: { url: "http://stand-in.test/" } },
+  });
+
+  await expect(recorder.send({ type: "record" })).resolves.toBe("applied");
+  recorder.end();
+  await expect(recorder.done).resolves.toEqual({ kind: "empty" });
+});
 
 it("fails to start, naming the supported range, when Playwright's recorder is not found", async () => {
   await installPlaywrightWithUnreadablePage(folder, {

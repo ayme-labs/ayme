@@ -12,10 +12,6 @@ export class CartItem {
   async backToShop(): Promise<ShopPage> {
     throw new Error("Not called.");
   }
-
-  quantity(): number {
-    return 1;
-  }
 }
 
 @ayme

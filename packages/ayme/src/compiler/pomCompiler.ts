@@ -2,10 +2,7 @@ import { typeScriptVersion } from "./typescriptApi";
 
 import type { PomManifest } from "../shared";
 
-import {
-  derivePomManifests,
-  type SkippedPomMethod,
-} from "./derivePomManifests";
+import { derivePomManifests } from "./derivePomManifests";
 import { projectCompilerOptions } from "./pomProgram";
 import { registerPomModule } from "./registerPomModule";
 import { createPomTransform, type PomPrograms } from "./transformPomModule";
@@ -18,12 +15,6 @@ export type PomCompilerOptions = {
    * the nearest tsconfig.
    */
   tsconfigPath?: string;
-  /**
-   * Receives, for each compiled file, the public methods of its Page Object
-   * Models and their Page Object Children that are neither actions nor
-   * declared Page Object Children.
-   */
-  onSkipped?: (fileName: string, methods: SkippedPomMethod[]) => void;
 };
 
 /** A compiled Page Object Model module. */
@@ -79,9 +70,9 @@ export function createPomCompiler(
   options: PomCompilerOptions = {}
 ): PomCompiler {
   assertSupportedTypeScript(typeScriptVersion);
-  const { tsconfigPath, onSkipped } = options;
+  const { tsconfigPath } = options;
   const programs: PomPrograms = new Map();
-  const transform = createPomTransform({ tsconfigPath }, onSkipped, programs);
+  const transform = createPomTransform({ tsconfigPath }, programs);
   return {
     compile(fileName, source, { emit, onDependencies }) {
       // Without a byte order mark, which the transpile leaves out, so the

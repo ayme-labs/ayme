@@ -59,6 +59,11 @@ CONSTANTS
   StartBlank, \* codegen --start-recording: the page opens blank (the first
               \* document), Record is the first step, and the page goes to its
               \* address once the pages hold inputs back (SB opening)
+  LoadsAtStart,\* with StartBlank: ayme capture <url> without
+              \* --start-recording. The page is on its way to its address as
+              \* the recorder is handed out, which waits for no load (SB
+              \* goto), so Record, and all that follows it, may come before
+              \* the page is there or after
   ActOnBlank, \* with StartBlank: the person may click the blank page, or pick
               \* an element of it, before it has gone to its address
   ContinueOnBlank,\* with StartBlank: Continue may be pressed while the page is
@@ -1322,8 +1327,9 @@ Flushed(k) ==
   /\ \/ \E j \in Inputs : ord[j] > ord[k] /\ ev[j] \in {"flying", "in", "lost"}
      \/ \E j \in Inputs : revOrd[j] > ord[k]
 \* With StartBlank, the recorder is handed out once Record is answered: Record
-\* is the first step (startRecorder), and nobody acts before it.
-RecordFirst == StartBlank /\ rounds = 0
+\* is the first step (startRecorder), and nobody acts before it. Not so with
+\* LoadsAtStart, where the person presses Record.
+RecordFirst == StartBlank /\ ~LoadsAtStart /\ rounds = 0
 \* With Quick, what a person waits for before their next action (above).
 QuickDone ==
   /\ gateQ = <<>>
@@ -1371,7 +1377,8 @@ MayClickHere == ActOnBlank \/ ~BlankHere
 ClickComes(i) == (PersonMayAct /\ IsNext(i)) \/ (at[i] = "pressing" /\ ReleaseMayCome)
 ClickButtons(i) ==
   IF at[i] = "pressing" THEN Buttons \cap {"left", "leftNotUnderPointer"} ELSE Buttons \ {"press"}
-\* The page still goes to its address once the pages hold inputs back.
+\* The page still goes to its address once the pages hold inputs back (with
+\* LoadsAtStart it is on its way there from the start, until it is there).
 Opening == BlankHere /\ page = "open" /\ ~navFlying
 WaitingPg == Cardinality({j \in Inputs : HeldHere(j)})
 NavOptions == IF doc < MaxDoc /\ ~navFlying THEN BOOLEAN ELSE {FALSE}
@@ -1410,7 +1417,7 @@ Init ==
   /\ pgArriving = "none" /\ pgArrival = 0 /\ prs = {} /\ arrQ = {} /\ sbPress = 0 /\ leftOpen = {}
   /\ shown = [e \in Ids |-> FALSE] /\ txt = [e \in Ids |-> 0]
   /\ fin = [e \in Ids |-> FALSE] /\ pos = [e \in Ids |-> 0]
-  /\ page = "open" /\ doc = 1 /\ navFlying = FALSE /\ gateOn = FALSE /\ holdPg = FALSE
+  /\ page = "open" /\ doc = 1 /\ navFlying = LoadsAtStart /\ gateOn = FALSE /\ holdPg = FALSE
   /\ gateStart = FALSE /\ pickPg = FALSE /\ unpick = FALSE /\ mode = "none"
   /\ tracing = "off" /\ clock = 1 /\ docOf = <<1>> /\ readFly = NoRead /\ seen = 1
   /\ kind = [i \in Inputs |-> "none"] /\ at = [i \in Inputs |-> "notyet"]

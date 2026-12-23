@@ -216,6 +216,272 @@ describe("one observation of a Page Object", () => {
     ]);
   });
 
+  describe("of a class that a getter builds anew inside itself", () => {
+    // Deeper than any page here, so a walk that does not end fails its test.
+    const TOO_DEEP = 12;
+    const child = (memberName: string, componentClassName: string) =>
+      ({
+        ...component(memberName, componentClassName),
+        access: "getter",
+      }) as const;
+    const model = (className: string, ...members: PomManifest["members"]) => ({
+      className,
+      members,
+      tools: [],
+    });
+    const pathsOf = async (instance: object, manifest: PomManifest) =>
+      (
+        await observePageObject(litePageDriver, instance, manifest)
+      ).instances.map(({ path }) => path);
+
+    class Menu {
+      constructor(
+        readonly root: Locator,
+        readonly depth = 1
+      ) {
+        if (depth > TOO_DEEP) throw new Error("The walk went too deep.");
+      }
+      get submenu() {
+        return new Menu(
+          this.root.locator("> li > [role=menu]"),
+          this.depth + 1
+        );
+      }
+    }
+    ayme({ root: (self: Menu) => self.root })(Menu);
+    const menuPage: PomManifest = {
+      ...model("Page", child("menu", "Menu")),
+      components: [model("Menu", child("submenu", "Menu"))],
+    };
+
+    it("ends at the second one in a row that is not on the page", async () => {
+      const paths = await pathsOf(
+        { menu: new Menu(page.locator("#menu")) },
+        menuPage
+      );
+
+      expect(paths).toEqual(["", "menu", "menu.submenu"]);
+    });
+
+    it("reads every one that is on the page, however deep", async () => {
+      document.body.innerHTML = `
+        <ul role="menu" id="menu"><li>File
+          <ul role="menu"><li>Share
+            <ul role="menu"><li>By mail</li></ul></li></ul></li></ul>
+      `;
+
+      const { instances } = await observePageObject(
+        litePageDriver,
+        { menu: new Menu(page.locator("#menu")) },
+        menuPage
+      );
+
+      const found = instances.filter(({ rootCount }) => rootCount === 1);
+      expect(found.map(({ path }) => path)).toEqual([
+        "menu",
+        "menu.submenu",
+        "menu.submenu.submenu",
+      ]);
+    });
+
+    it("reads every one whose root matches several elements, however many match the same number", async () => {
+      document.body.innerHTML = `
+        <p class="a"></p><p class="a"></p>
+        <p class="b"></p><p class="b"></p>
+        <p class="c"></p>
+      `;
+      const chain = ["a", "b", "c", "none"];
+      class Item {
+        constructor(readonly level = 0) {}
+        get root() {
+          return page.locator(`.${chain[this.level]}`);
+        }
+        get next() {
+          return new Item(Math.min(this.level + 1, chain.length - 1));
+        }
+      }
+      ayme({ root: (self: Item) => self.root })(Item);
+
+      const paths = await pathsOf(
+        { item: new Item() },
+        {
+          ...model("Page", child("item", "Item")),
+          components: [model("Item", child("next", "Item"))],
+        }
+      );
+
+      expect(paths.at(-1)).toBe("item.next.next.next.next");
+    });
+
+    it("ends when a root that matches several elements narrows itself and still matches them", async () => {
+      document.body.innerHTML = "<p>One</p><p>Two</p>";
+      class Rows {
+        constructor(
+          readonly root = page.locator("p"),
+          readonly depth = 1
+        ) {
+          if (depth > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get worded() {
+          return new Rows(this.root.filter({ hasText: /\w/ }), this.depth + 1);
+        }
+      }
+      ayme({ root: (self: Rows) => self.root })(Rows);
+
+      const paths = await pathsOf(
+        { rows: new Rows() },
+        {
+          ...model("Page", child("rows", "Rows")),
+          components: [model("Rows", child("worded", "Rows"))],
+        }
+      );
+
+      expect(paths).toEqual(["", "rows", "rows.worded"]);
+    });
+
+    it("ends when the getter keeps its answer in a field of its own name", async () => {
+      class Lazy extends Menu {
+        override get submenu() {
+          const value = new Lazy(this.root.locator("ul"), this.depth + 1);
+          Object.defineProperty(this, "submenu", { value });
+          return value;
+        }
+      }
+
+      const paths = await pathsOf(
+        { menu: new Lazy(page.locator("#menu")) },
+        menuPage
+      );
+
+      expect(paths).toEqual(["", "menu", "menu.submenu"]);
+    });
+
+    it("ends where two that hold each other come back to an element", async () => {
+      document.body.innerHTML = '<div id="card"></div><div id="dialog"></div>';
+      let built = 0;
+      class Card {
+        root = page.locator("#card");
+        constructor() {
+          if (++built > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get dialog() {
+          return new Dialog();
+        }
+      }
+      class Dialog {
+        root = page.locator("#dialog");
+        get card() {
+          return new Card();
+        }
+      }
+      ayme({ root: (self: Card) => self.root })(Card);
+      ayme({ root: (self: Dialog) => self.root })(Dialog);
+
+      const paths = await pathsOf(
+        { card: new Card() },
+        {
+          ...model("Page", child("card", "Card")),
+          components: [
+            model("Card", child("dialog", "Dialog")),
+            model("Dialog", child("card", "Card")),
+          ],
+        }
+      );
+
+      expect(paths).toEqual(["", "card", "card.dialog", "card.dialog.card"]);
+    });
+
+    it("ends at a root-less one, which sits where the one around it does", async () => {
+      let built = 0;
+      class Shell {
+        constructor() {
+          if (++built > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get shell() {
+          return new Shell();
+        }
+      }
+
+      const paths = await pathsOf(new Shell(), {
+        ...model("Shell", child("shell", "Shell")),
+        components: [model("Shell", child("shell", "Shell"))],
+      });
+
+      expect(paths).toEqual(["", "shell"]);
+    });
+
+    it("reads on through a root-less class that repeats between elements, and one of another class at the same element", async () => {
+      document.body.innerHTML =
+        '<div id="a"><div id="b"><div id="c"></div></div></div>';
+      const ids = ["a", "b", "c"];
+      class Folder {
+        constructor(readonly level = 0) {}
+        get root() {
+          return page.locator(`#${ids[this.level]}`);
+        }
+        get header() {
+          return rooted(this.root, { label: new Label() });
+        }
+        get body() {
+          return new Body(this.level);
+        }
+      }
+      class Body {
+        constructor(readonly level: number) {}
+        get folders() {
+          return this.level + 1 < ids.length
+            ? [new Folder(this.level + 1)]
+            : [];
+        }
+      }
+      ayme({ root: (self: Folder) => self.root })(Folder);
+
+      const paths = await pathsOf(
+        { folder: new Folder() },
+        {
+          ...model("Page", child("folder", "Folder")),
+          components: [
+            model("Folder", child("header", "Header"), child("body", "Body")),
+            model("Header", child("label", "Label")),
+            model("Body", { ...child("folders", "Folder"), collection: true }),
+            label,
+          ],
+        }
+      );
+
+      expect(paths).toContain("folder.header.label");
+      expect(paths).toContain(
+        "folder.body.folders[0].body.folders[0].header.label"
+      );
+    });
+  });
+
+  it("reads every one of a class that its fields hold, a present one below two that are not on the page included", async () => {
+    document.body.innerHTML = '<p id="third"></p>';
+    const step = (selector: string, next?: object) =>
+      rooted(page.locator(selector), { next });
+    const first = step("#first", step("#second", step("#third")));
+
+    const { instances } = await observePageObject(
+      litePageDriver,
+      { first },
+      {
+        className: "Wizard",
+        members: [component("first", "Step")],
+        tools: [],
+        components: [
+          {
+            className: "Step",
+            members: [component("next", "Step")],
+            tools: [],
+          },
+        ],
+      }
+    );
+
+    expect(instances.map(({ path }) => path)).toContain("first.next.next");
+  });
+
   it("lists the roots and members of every instance it walks as targets", async () => {
     document.body.innerHTML = `
       <ul><li id="src">src<ul><li id="lib">lib</li></ul></li></ul>

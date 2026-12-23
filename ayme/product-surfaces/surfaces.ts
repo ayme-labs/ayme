@@ -100,7 +100,7 @@ export const surfaces = {
   },
   recorderCommand: {
     name: "`ayme capture` command",
-    what: "The `ayme` command of @ayme-dev/cli. `ayme capture` opens the app at an address in Chromium for recording, with options to open it without a window, to start already recording, and to load or save a login; with `--cdp=<url>` instead, it records a Chromium that is already running. When Chromium cannot be opened, it names Playwright's own command that installs it. When the recording ends, it prints where the package is saved, how many steps were recorded with less and how many places may be missing something, and what the save left out, and exits with 0, 1 or 2. It also prints its help and its version",
+    what: "The `ayme` command of @ayme-dev/cli. `ayme capture` opens the app at an address in Chromium for recording, with options to open it without a window, to start already recording, and to load or save a login; with `--cdp=<url>` instead, it records a Chromium that is already running. When Chromium cannot be opened, it names Playwright's own command that installs it. When the recording ends, it prints where the package is saved, how many steps were recorded with less and how many places may be missing something, and what the save left out, and exits with 0, 1 or 2. When a recording fails in a visible browser it opened, it says why, closes the recorded pages, and exits only once the Recorder window is closed or the command is stopped. It also prints its help and its version",
     consumers: {
       appTester: "Starts a recording, and loads or saves a login",
       codingAgent:

@@ -2,10 +2,7 @@ import path from "node:path";
 
 import { type TypeScript } from "./typescriptApi";
 
-import {
-  derivePomManifestsFromProgram,
-  type SkippedPomMethod,
-} from "./derivePomManifests";
+import { derivePomManifestsFromProgram } from "./derivePomManifests";
 import {
   carriesPomMarker,
   createPomProgram,
@@ -30,7 +27,6 @@ export type PomPrograms = Map<string, TypeScript.Program>;
  */
 export function createPomTransform(
   options: PomProjectOptions = {},
-  onSkipped?: (fileName: string, methods: SkippedPomMethod[]) => void,
   programs?: PomPrograms
 ) {
   return (
@@ -51,11 +47,7 @@ export function createPomTransform(
     const program = pomProgramFor(fileName, options, programs);
     let manifests;
     try {
-      manifests = derivePomManifestsFromProgram(
-        fileName,
-        program,
-        onSkipped && ((methods) => onSkipped(fileName, methods))
-      );
+      manifests = derivePomManifestsFromProgram(fileName, program);
     } catch (error) {
       // A bundler may watch this module's dependencies only after a transform
       // succeeds, so a retry must not reuse the Program that read the broken

@@ -429,6 +429,10 @@ function terminal() {
  * tells a subscriber each of `states` as it subscribes. */
 function recorder(states: RecorderState[] = []) {
   let finish!: (outcome: RecordingOutcome) => void;
+  let stay!: (failed: RecordingOutcome | null) => void;
+  const windowStays = new Promise<RecordingOutcome | null>(
+    (resolve) => (stay = resolve)
+  );
   const done = new Promise<RecordingOutcome>((resolve) => (finish = resolve));
   const handle = {
     windowUrl: null,
@@ -441,8 +445,18 @@ function recorder(states: RecorderState[] = []) {
       return () => {};
     },
     done,
+    windowStays,
   };
-  return { handle, finish };
+  return {
+    handle,
+    /** It has ended, and its window is closed. */
+    finish(outcome: RecordingOutcome) {
+      stay(null);
+      finish(outcome);
+    },
+    /** It failed, and its window stays open to say so. */
+    failInWindow: stay,
+  };
 }
 
 const launched = { launch: { url: "http://shop.test/", headless: true } };
@@ -603,6 +617,26 @@ describe("how a run of ayme capture ends", () => {
         "The trace is saved, without the call ids that open each step in it.\n"
     );
     expect(at.stderr.text).toBe("");
+  });
+
+  it("says why a recording failed while its window stays open, once, and how to end, and exits with 1", async () => {
+    const { handle, finish, failInWindow } = recorder();
+    const at = terminal();
+    const run = runUntilEnd(handle, launched, at);
+    const started = at.stdout.text;
+    const told =
+      "The recorder failed: ENOSPC\nThe Recorder window stays open and says why. Close it, or press Ctrl+C here, to end.\n";
+
+    failInWindow({ kind: "failed", reason: "ENOSPC" });
+    await expect.poll(() => at.stderr.text).toBe(told);
+    at.emit("SIGINT");
+    expect(handle.ends).toBe(1);
+    finish({ kind: "failed", reason: "ENOSPC" });
+
+    expect(await run).toBe(1);
+    expect(at.stderr.text).toBe(told);
+    // Not "Saving…": nothing is left to save.
+    expect(at.stdout.text).toBe(started);
   });
 
   it("goes on to the end when the terminal is gone and every write fails", async () => {

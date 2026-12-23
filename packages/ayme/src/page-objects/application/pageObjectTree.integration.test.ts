@@ -129,6 +129,30 @@ it("reads each declared element's ref as often however many refs it follows", as
   );
 });
 
+it("shows a Page Object that comes back inside itself with no list of its children, which would read as empty", async () => {
+  class Panel {
+    get panel() {
+      return new Panel();
+    }
+    async rows() {
+      return [];
+    }
+  }
+  const members = [
+    member("panel", "getter", "component"),
+    member("rows", "method", "component", true),
+  ];
+
+  const { tree } = await read(new Panel(), {
+    className: "Panel",
+    members,
+    tools: [],
+    components: [{ className: "Panel", members, tools: [] }],
+  });
+
+  expect(tree).toBe(["Panel", "  panel: Panel", "  rows: []"].join("\n"));
+});
+
 describe("ayme's own diagnostics in the tree read", () => {
   const manifest: PomManifest = {
     className: "Shell",

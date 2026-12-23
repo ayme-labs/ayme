@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   derivePomManifests,
   derivePomManifestsFromProgram,
-  type SkippedPomMethod,
 } from "./derivePomManifests";
 import {
   diagnosticsOf,
@@ -1087,22 +1086,13 @@ describe("derivePomManifests", () => {
     expect(componentsOf("SettingsPage")).toEqual([]);
   });
 
-  it("lists Children of Children once, and reports their unmarked methods", () => {
-    const fileName = path.resolve(
-      "src/compiler/fixtures/nestedChildren/shopPage.ts"
-    );
-    let skipped: SkippedPomMethod[] = [];
-    const [manifest] = derivePomManifestsFromProgram(
-      fileName,
-      createPomProgram(fileName),
-      (methods) => (skipped = methods)
-    );
+  it("lists Children of Children once", () => {
+    const [manifest] = manifestsOf("nestedChildren/shopPage");
 
     // CartItem's action returns ShopPage, which closes the loop.
     expect(
       manifest?.components.map((component) => component.className)
     ).toEqual(["Cart", "CartItem", "ShopPage"]);
-    expect(skipped).toEqual([{ name: "CartItem.quantity" }]);
   });
 
   describe("inherited @ayme recognition", () => {
@@ -1902,23 +1892,10 @@ describe("derivePomManifests", () => {
         }
       );
 
-      it("builds a model whose unmarked method destructures an index signature, and reports why it can be no action", () => {
-        const file = path.resolve(
-          "src/compiler/fixtures/unsupportedPatterns/unmarkedIndexSignaturePatternPom.ts"
-        );
-        let skipped: SkippedPomMethod[] = [];
-        derivePomManifestsFromProgram(
-          file,
-          createPomProgram(file),
-          (methods) => (skipped = methods)
-        );
-        expect(skipped).toEqual([
-          {
-            name: "UnmarkedIndexSignaturePatternPom.pick",
-            unsupported:
-              "the type of parameter { a }: Record<string, string> has an index signature",
-          },
-        ]);
+      it("builds a model whose unmarked method destructures an index signature", () => {
+        expect(
+          manifestsOf("unsupportedPatterns/unmarkedIndexSignaturePatternPom")
+        ).toEqual([expect.objectContaining({ tools: [] })]);
       });
 
       it("takes an object pattern's quoted keys with their defaults, and its computed ones from the type", () => {
