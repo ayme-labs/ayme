@@ -1,6 +1,6 @@
 // The Page Object compiler, for Node: a Session of the `ayme` command and the
 // playground's Vite plugin compile Page Object Models with it. Part of a Page
-// Object Model's metadata, such as which methods are actions and their
+// Object Model's metadata, such as which methods are public and their
 // parameters' types, exists only in TypeScript, which compilation to
 // JavaScript erases. So it is derived at build time and carried in the built
 // code: not by reflection at run time, which would ship the TypeScript
