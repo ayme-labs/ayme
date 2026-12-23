@@ -1,4 +1,3 @@
-export { browserMonotonicClock } from "./browserMonotonicClock";
 export type {
   ActionOutcome,
   Capture,
