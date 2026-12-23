@@ -191,6 +191,8 @@ RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove proje
 
 The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads that answer at once.
 
+`available` guards the tool call only. An action that calls another action as a method, such as `await row.remove()`, runs it without that check, as your Playwright tests do. When the outer action needs the same condition, give it its own `available`, which gets the Page Object but not the call's arguments.
+
 **`destructive`** marks an action whose effect cannot be undone. Mark an action that deletes, sends, submits, pays or creates something in the real world, such as removing a project, placing an order or signing a contract. Leave unmarked an action the user can take back, such as opening a dialog, filling a form or archiving into a tab they can restore from.
 
 ```ts
