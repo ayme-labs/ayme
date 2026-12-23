@@ -526,13 +526,19 @@ it("switches Playwright's recorder off and on by its mode, and starts it once", 
 
 it("hands the recorder the window it serves: its handle says where", async () => {
   await installPlaywrightWithUnreadablePage(folder);
+  const window = join(folder, "window");
+  await mkdir(window);
+  await writeFile(join(window, "index.html"), "the recorder's window");
   const recorder = await startRecorder({
     projectDir: folder,
     browser: { launch: { url: "http://stand-in.test/" } },
-    window: { folder },
+    window: { folder: window },
   });
 
   expect(recorder.windowUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+  expect(await (await fetch(recorder.windowUrl!)).text()).toBe(
+    "the recorder's window"
+  );
   recorder.end();
   await expect(recorder.done).resolves.toEqual({ kind: "empty" });
 });

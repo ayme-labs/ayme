@@ -125,6 +125,8 @@ export function InspectorApp({
     pageStateRead,
     within: (path) => runtime.members.within(path),
     known: (path) => knowsMember(runtime.pageModel, path),
+    ofPage: (path) =>
+      state.pageObjects.some(({ id }) => path.startsWith(`${id}.`)),
   });
   useEffect(() => {
     if (stale && pageStateRead)

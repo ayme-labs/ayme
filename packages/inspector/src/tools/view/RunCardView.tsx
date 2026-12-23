@@ -501,7 +501,9 @@ function RunResult({
         )}
       </div>
       {failed && (
-        <p className="m-0 font-mono text-xs wrap-anywhere">{run.error}</p>
+        <p className="m-0 font-mono text-xs whitespace-pre-wrap wrap-anywhere">
+          {run.error}
+        </p>
       )}
     </div>
   );

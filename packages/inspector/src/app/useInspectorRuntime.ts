@@ -49,11 +49,13 @@ export function useInspectorRuntime() {
         toolName,
         latestMembers.current,
         latestStructure.current,
-        latestCollectionItems.current.get(toolName)
-      ).find((item) => item.id === id),
+        latestCollectionItems.current
+          .get(toolName)
+          ?.filter((item) => item.id === id)
+      )[0],
     []
   );
-  const { runs, waiting, invoke, clear } = useRuns({
+  const { runs, waiting, invoke, clear, nameItems } = useRuns({
     onSettled: onRunSettled,
     itemOf,
   });
@@ -89,7 +91,8 @@ export function useInspectorRuntime() {
   );
   useEffect(() => {
     latestStructure.current = structure;
-  }, [structure]);
+    nameItems();
+  }, [structure, nameItems]);
   const runnableTools = useMemo(
     () => listRunnableTools(registeredPoms, tools),
     [registeredPoms, tools]
