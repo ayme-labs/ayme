@@ -468,6 +468,36 @@ describe("the page model", () => {
     expect(objectAt(objects, "TodoPage.archiveDialog").threw).toBe(sentence);
   });
 
+  it("keeps the failed read of a child named root apart from its Page Object, which is on the page", () => {
+    const failedRoot = {
+      kind: "locator" as const,
+      count: 0,
+      error: "Error in its getter: boom.",
+    };
+    const { objects } = buildPageModel(
+      [
+        registration(
+          [
+            ...probed.filter(
+              ({ memberName }) => memberName !== "archiveDialog.root"
+            ),
+            { memberName: "root", ...failedRoot },
+            { memberName: "archiveDialog.root", ...failedRoot },
+          ],
+          [...present, "archiveDialog"]
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage")).not.toHaveProperty("threw");
+    expect(objectAt(objects, "TodoPage.archiveDialog")).not.toHaveProperty(
+      "threw"
+    );
+  });
+
   it("shows why a collection's getter threw in place of its item count", () => {
     const sentence = "Error in its getter: boom.";
     const { objects } = buildPageModel(

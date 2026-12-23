@@ -54,8 +54,9 @@ export type PageObjectNode = {
   /** Whether it is on the page now. A collection is when it has items. */
   live: boolean;
   /**
-   * Why it is not on the page, when Page Object Code threw: the sentence
-   * every output names the failure with, without the path, which the node has.
+   * Why it is not on the page, when a read of it failed: the sentence every
+   * output names Page Object Code that threw with, without the path, which
+   * the node has, or ayme's own message, which keeps its path.
    */
   threw?: string;
   /** A collection's item count. */
@@ -87,9 +88,9 @@ export type ObjectMember = {
    */
   state?: string;
   /**
-   * Why it is not on the page, when its read failed, such as Page Object
-   * Code that threw: the sentence every output names it with, without the
-   * path, which the member has.
+   * Why it is not on the page, when its read failed: the sentence every
+   * output names Page Object Code that threw with, without the path, which
+   * the member has, or ayme's own message, which keeps its path.
    */
   threw?: string;
   /**
@@ -508,20 +509,22 @@ function collectionAt(
   };
 }
 
-/** `threw` as a part of a node or member: none while nothing threw. */
+/** `threw` as a part of a node or member: none while no read failed. */
 function threwOf(threw: string | undefined): { threw?: string } {
   return threw === undefined ? {} : { threw };
 }
 
 /**
- * Why the Page Object at `path` is not on the page, when Page Object Code
- * threw: its present or root predicate's failure, or, for a child, its
- * getter's, which its root's observation carries.
+ * Why the Page Object at `path` is not on the page, when a read of it failed:
+ * its present or root predicate's failure, or what its root's observation
+ * carries: for a child its getter's failure, or ayme's own message.
  */
 function threwAt(context: Context, path: string): { threw?: string } {
+  const root = context.observations.get(rootObservationPath(path));
   return threwOf(
     context.registration.threw?.[path] ??
-      context.observations.get(rootObservationPath(path))?.error
+      // A child named `root` has the same path, and its failure is its own.
+      (root?.kind === "component-root" ? root.error : undefined)
   );
 }
 
