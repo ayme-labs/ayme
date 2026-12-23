@@ -378,7 +378,7 @@ function DetailHead({
         {threw && (
           <span
             data-head-threw
-            className="flex items-start gap-1.5 text-xs leading-normal"
+            className="flex items-start gap-1.5 text-xs leading-normal text-destructive"
           >
             <FailedRead error={threw} />
           </span>
@@ -397,15 +397,13 @@ function DetailHead({
   );
 }
 
-/** Why a read failed, in the look of a failed Run: it is an error in the
- * project's own code. */
+/** Why a read failed, with the icon of a failed Run, whose colour the caller
+ * gives it: it is an error in the project's own code. */
 function FailedRead({ error }: { error: string }) {
   return (
     <>
-      <XIcon className="size-3.5 flex-none text-destructive" aria-hidden />
-      <span className={cn("min-w-0 text-destructive", clampedError)}>
-        {error}
-      </span>
+      <XIcon className="size-3.5 flex-none" aria-hidden />
+      <span className={clampedError}>{error}</span>
     </>
   );
 }
@@ -644,7 +642,7 @@ function MemberRow({
           // Under the name, its icon under the row's.
           <span
             data-threw
-            className="flex items-start gap-2 text-2xs leading-snug"
+            className="flex items-start gap-2 text-2xs leading-snug text-destructive"
           >
             <FailedRead error={threw} />
           </span>
