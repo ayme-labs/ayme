@@ -185,3 +185,27 @@ it("keeps apart two collections that differ only in a Locator no wrapped Page an
     ])
   ).toEqual(["A", "B", "C", "D"]);
 });
+
+it("reads an item taken within a row through the row's pin, and tells of its click once", async ({
+  skip,
+}) => {
+  await registerAymeRef(selectors);
+  const shown = await pageShowing(
+    "<table><tr><td>A0</td><td>A1</td></tr><tr><td>B0</td><td>B1</td></tr></table>"
+  );
+  const told: string[] = [];
+  const page = instrumentedPage(shown, ({ operation }) => told.push(operation));
+  const rows = page.locator("tr");
+  const cells = page.locator("td");
+  skip(!("within" in cells), "Playwright before 1.64 has no Locator.within()");
+  const cell = cells.nth(1).within(rows.nth(1));
+
+  // Noted as an item of the rows, so a read pins the rows.
+  expect(itemsOf(cell).map(({ collection }) => collection)).toEqual([rows]);
+  expect(await textsInOneRead(shown, [rows.nth(0), cell])).toEqual([
+    "A0A1",
+    "B1",
+  ]);
+  await cell.click();
+  expect(told).toEqual(["click"]);
+});
