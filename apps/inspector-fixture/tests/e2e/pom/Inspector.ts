@@ -315,6 +315,17 @@ export class RunCard extends Part {
     return this.on((root) => root.getByLabel(path));
   }
 
+  /** Chooses an option of a dropdown, by what it shows. */
+  async choose(path: string, label: string) {
+    await this.field(path).click();
+    // The list opens in the Inspector's portal, outside the card.
+    await this.tab
+      .on((screen) =>
+        screen.getByRole("listbox", path).getByRole("option", label)
+      )
+      .click();
+  }
+
   /** Why the session would refuse a call now, under the tool's name. */
   get reason(): On {
     return this.on((root) =>
@@ -350,7 +361,7 @@ export class RunCard extends Part {
       } else if (
         await this.on((root) => root.getByRole("combobox", path)).count()
       )
-        await (await field.front()).selectOption(String(value));
+        await this.choose(path, String(value));
       else await field.fill(String(value));
     }
   }

@@ -1,3 +1,4 @@
+import { actionFacts } from "@ayme-dev/ayme/inspector";
 import type {
   PomDefinition,
   PomMemberObservation,
@@ -132,8 +133,7 @@ export type Signature = (parameters: readonly ToolParameter[]) => string;
  * Builds the page model from the registered Page Objects, the live tools
  * (the ones the session lists, available or not), the Page Object Model definitions
  * snapshot returns, and how to write an action's signature. An action's
- * description is its registered tool's, which the registrations carry as
- * agents read it, on the page or off it.
+ * description is its Agent Description, on the page or off it.
  */
 export function buildPageModel(
   registrations: readonly InspectorPageObject[],
@@ -141,19 +141,9 @@ export function buildPageModel(
   definitions: readonly PomDefinition[],
   signature: Signature
 ): PageModel {
-  const descriptions = new Map(
-    registrations.flatMap(({ tools }) =>
-      tools.map((tool) => [tool.name, tool.agentDescription] as const)
-    )
-  );
-  // An action the registry has no tool for yet keeps what its author wrote.
-  const describe = (toolName: string, own: string | undefined) =>
-    descriptionOf(
-      descriptions.has(toolName) ? descriptions.get(toolName) : own
-    );
   const registered = registrations.map((registration) =>
     withKeys(
-      pageObject(registration, { liveToolNames, signature, describe }),
+      pageObject(registration, { liveToolNames, signature }),
       registration.id
     )
   );
@@ -172,17 +162,14 @@ export function buildPageModel(
     members: definition.children
       .map((member) => modelMember(definition.name, member))
       .filter((member) => !rootMembers.has(member.path)),
-    actions: definition.actions.map((action) => {
-      const toolName = `${definition.name}.${action.name}`;
-      return {
-        name: action.name,
-        ...describe(toolName, action.description),
-        signature: signature(action.parameters),
-        toolName,
-        ...(action.destructive ? { destructive: true as const } : {}),
-        live: liveToolNames.has(toolName),
-      };
-    }),
+    actions: definition.actions.map((action) => ({
+      name: action.name,
+      ...descriptionOf(action.agentDescription),
+      signature: signature(action.parameters),
+      toolName: action.toolName,
+      ...(action.destructive ? { destructive: true as const } : {}),
+      live: liveToolNames.has(action.toolName),
+    })),
     instancePaths: instances
       .filter((node) => node.className === definition.name)
       .map((node) => node.path),
@@ -237,11 +224,7 @@ function descriptionOf(description: string | undefined) {
 
 function pageObject(
   registration: InspectorPageObject,
-  {
-    liveToolNames,
-    signature,
-    describe,
-  }: Pick<Context, "liveToolNames" | "signature" | "describe">
+  { liveToolNames, signature }: Pick<Context, "liveToolNames" | "signature">
 ): UnkeyedNode {
   const { manifest } = registration;
   const context: Context = {
@@ -249,7 +232,6 @@ function pageObject(
     presentPaths: new Set(registration.presentPaths),
     liveToolNames,
     signature,
-    describe,
     components: new Map(
       manifest.components.map((component) => [component.className, component])
     ),
@@ -276,11 +258,6 @@ type Context = {
   presentPaths: ReadonlySet<string>;
   liveToolNames: ReadonlySet<string>;
   signature: Signature;
-  /** An action's description, by its tool's name and its author's text. */
-  describe: (
-    toolName: string,
-    own: string | undefined
-  ) => { description?: string };
   components: ReadonlyMap<string, PomManifest["components"][number]>;
   observations: ReadonlyMap<string, PomMemberObservation>;
 };
@@ -336,9 +313,7 @@ function objectParts(
         ? objectParts(context, component, childPath, nested)
         : {
             members: [],
-            actions: component
-              ? actionsAt(context, component.tools, childPath)
-              : [],
+            actions: component ? actionsAt(context, component, childPath) : [],
             children: [],
           };
 
@@ -375,7 +350,7 @@ function objectParts(
         actions: component
           ? actionsAt(
               context,
-              component.tools,
+              component,
               items.some((item) => item.live)
             )
           : [],
@@ -419,7 +394,7 @@ function objectParts(
 
   return {
     members,
-    actions: actionsAt(context, model.tools, path),
+    actions: actionsAt(context, model, path),
     children,
   };
 }
@@ -431,13 +406,13 @@ function objectParts(
  */
 function actionsAt(
   context: Context,
-  tools: readonly ToolManifest[],
+  model: { className: string; tools: readonly ToolManifest[] },
   at: string | boolean
 ): ObjectAction[] {
   const present = typeof at === "boolean" ? at : context.presentPaths.has(at);
-  return tools.map((action) => ({
+  return model.tools.map((action) => ({
     name: action.methodName,
-    ...context.describe(action.toolName, action.description),
+    ...descriptionOf(actionFacts(action, model.className).agentDescription),
     signature: context.signature(action.parameters),
     toolName: action.toolName,
     ...(action.destructive ? { destructive: true as const } : {}),

@@ -303,10 +303,23 @@ it.each([true, false])(
       agentDescription: "Save the document. Then shows ConfirmDialog.",
     };
     const opener = { ...save, ...shown };
+    const [toolbar] = manifest.components;
+    const { returnPoms } = shown;
+    const opening: PomManifest = {
+      ...manifest,
+      components: [
+        {
+          ...toolbar!,
+          tools: toolbar!.tools.map((tool) => ({ ...tool, returnPoms })),
+        },
+      ],
+    };
     renderApp({
       toolbarOnPage,
       live: toolbarOnPage ? [{ ...saveTool(true)[0]!, ...shown }] : [],
-      registrations: [{ ...editor(toolbarOnPage), tools: [opener] }],
+      registrations: [
+        { ...editor(toolbarOnPage), manifest: opening, tools: [opener] },
+      ],
     });
     await inspector.navigator.page.object("Editor.toolbar").click();
     const action = toolbarOnPage

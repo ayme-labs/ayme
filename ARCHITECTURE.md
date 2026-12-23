@@ -180,7 +180,7 @@ call on the running page.
 - **App developers → Session**
   - Flows:
     - → `ayme inspect`, run in the project's folder, which prints the Inspector window's address; then the window's requests over a WebSocket at `/inspector/ws`, admitted by the window's own origin; from the Inspector an Agent App shows in its chat, the same requests over the same WebSocket, admitted by the Session's token from the Agent App's origin
-    - ← the window's address; the Inspector page and script; the answers and events of the Inspector contract of the Tab the Session works on, a new page when that Tab changes, and how the Session ended
+    - ← the window's address; the Inspector page and script; the answers and events of the Inspector contract of the Tab the Session works on, to which the Session adds a note under a failed Run's error when it knows why the Run failed, a new page when that Tab changes, and how the Session ended
   - Evidence: verified: [packages/session/src/session/domain/inspector.ts](packages/session/src/session/domain/inspector.ts), [packages/session/src/process/infrastructure/inspectorWindow.ts](packages/session/src/process/infrastructure/inspectorWindow.ts), [packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts](packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts)
 - **Playground visitors → Playground**
   - Flows:

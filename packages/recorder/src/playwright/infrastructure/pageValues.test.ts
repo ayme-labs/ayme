@@ -42,6 +42,11 @@ describe("what a page tells of an input it held", () => {
       ...click,
       button: "right",
     });
+    expect(heldByPageIn({ ...click, detail: 2, selectedText: true })).toEqual({
+      ...click,
+      detail: 2,
+      selectedText: true,
+    });
     expect(heldByPageIn(key)).toEqual(key);
   });
 

@@ -13,6 +13,7 @@ function action(
 ): PomDefinitionAction {
   return {
     name,
+    toolName: `Page.${name}`,
     returnPoms: [],
     inputSchema: inputSchemaFor(parameters),
     parameters,
@@ -85,6 +86,20 @@ describe("renderPomDefinitions", () => {
         },
       ])
     ).toBe(["ShapesPage", `  ${shapesLine}`].join("\n"));
+  });
+
+  it("renders every Page Object an action may return, its own as this", () => {
+    expect(
+      renderPomDefinitions([
+        {
+          name: "LoginPage",
+          children: [],
+          actions: [
+            { ...action("signIn", []), returnPoms: ["LoginPage", "HomePage"] },
+          ],
+        },
+      ])
+    ).toBe(["LoginPage", "  signIn(): this | HomePage"].join("\n"));
   });
 
   it("renders a destructured parameter in the shape of its pattern", () => {

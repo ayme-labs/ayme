@@ -62,8 +62,8 @@ test("hovering a run's Interaction highlights its element on the Session's page"
 });
 
 // The run card's and Runs' own choices, made with the mouse in the closed
-// shadow root the window mounts in. None of them is a popup that could
-// close before the press lands.
+// shadow root the window mounts in. A dropdown's list opens over the panel,
+// outside the card, so this also shows a press on it lands.
 test("a collection action runs on the item and choice picked with the mouse", async ({
   inspector,
   listPage,
@@ -76,7 +76,7 @@ test("a collection action runs on the item and choice picked with the mouse", as
   await mark.jsonSwitch.click();
   await mark.formSwitch.click();
   // "done" is the field's first choice, which it shows before any pick.
-  await mark.field("state").selectOption("todo");
+  await mark.choose("state", "todo");
   await mark.runButton.click();
 
   const item = (text: string) =>

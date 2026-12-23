@@ -25,6 +25,19 @@ it("preserves the original count and identity only for a matched left click", ()
   expect(heldClickOf({ name: "click" }, null)).toBeUndefined();
 });
 
+it("says of a matched left click that it selected text", () => {
+  const held = {
+    document: "doc",
+    seq: 2,
+    count: 2,
+    button: "left",
+    selectedText: true,
+  } as const;
+  expect(heldClickOf({ name: "click" }, held)).toMatchObject({
+    selectedText: true,
+  });
+});
+
 // Playwright's picture of the page at a click: the link lists, the icon
 // inside it does not.
 const tree = [

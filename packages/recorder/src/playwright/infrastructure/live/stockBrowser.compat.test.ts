@@ -2603,6 +2603,94 @@ it(`reports click count 2 for a double click even when Playwright sends the seco
     expect(namedLine(report)).toMatch(/link "Pull requests"/);
 });
 
+// Issue #1558. The browser selects the word on the second press, which the
+// gate leaves alone, and both clicks still reach the page.
+it("says of a double click whether it selected text: a word of a paragraph, in an open shadow root too, but not one that leaves an earlier selection as it was", async () => {
+  const browser = await onStockPlaywright(`
+    <style>p { width: max-content }</style>
+    <p id="text">Orders</p>
+    <p id="fixed" style="user-select: none">Total</p>
+    <div id="card"></div>
+    <script>
+      document.getElementById("card").attachShadow({ mode: "open" }).innerHTML =
+        "<p id=inside>Returns</p>";
+      window.got = [];
+      for (const type of ["click", "dblclick"])
+        addEventListener(type, ({ detail }) => got.push(type + detail));
+    </script>`);
+  await reporting(browser);
+  await browser.ask({ kind: "holdInputs", on: true });
+  await browser.toldOf("inputsHeld");
+
+  const doubleClicked = async (selector: string, after: number) => {
+    const target = browser.page.locator(selector);
+    await browser.click(target);
+    await browser.click(target, "left", 2);
+    const held = () =>
+      browser.told.filter((signal) => signal.kind === "inputHeld").slice(after);
+    await expect.poll(() => held().length).toBe(2);
+    for (const { input } of held()) {
+      await browser.ask({ kind: "passOn", input });
+      await browser.toldOf("inputPassedOn", (told) => told.input === input);
+    }
+    const seqs = () =>
+      browser.told
+        .filter((signal) => signal.kind === "interactionReported")
+        .map(({ report }) => report)
+        .filter(({ heldClick }) => heldClick?.seq === after + 2);
+    await expect.poll(() => seqs().length, { timeout: 10_000 }).toBe(1);
+    return seqs()[0]!.heldClick;
+  };
+
+  expect(await doubleClicked("#text", 0)).toMatchObject({ selectedText: true });
+  expect(await doubleClicked("#fixed", 2)).not.toHaveProperty("selectedText");
+  expect(await browser.page.evaluate("String(getSelection())")).toBe("Orders");
+  expect(await doubleClicked("#inside", 4)).toMatchObject({
+    selectedText: true,
+  });
+  expect(await browser.page.evaluate("got")).toEqual(
+    Array(3).fill(["click1", "click2", "dblclick2"]).flat()
+  );
+});
+
+// Read as a click is told of: an error there would lose the click, held by
+// then, from the page and the recording alike.
+it.each([
+  [
+    "replaced getSelection with one that gives less than a Selection",
+    `<script>document.getSelection = () => ({ toString: () => "" });</script>`,
+  ],
+  [
+    "made its selection throw when it is read",
+    `<script>Object.defineProperty(Selection.prototype, "isCollapsed", {
+      get() { throw new Error("tampered isCollapsed"); },
+    });</script>`,
+  ],
+  [
+    "has an element that takes the name getSelection on the document",
+    `<img name="getSelection">`,
+  ],
+])(
+  "holds a click, tells of it and gives it to the page, on a page that %s",
+  async (_, own) => {
+    const browser = await onStockPlaywright(
+      `${own}<button onclick="this.textContent = 'Added'">Add</button>`
+    );
+    await reporting(browser);
+    await browser.ask({ kind: "holdInputs", on: true });
+    await browser.toldOf("inputsHeld");
+
+    await browser.click(browser.page.locator("button"));
+
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.ask({ kind: "passOn", input });
+    await browser.toldOf("interactionReported");
+    await expect
+      .poll(() => browser.page.locator("button").textContent())
+      .toBe("Added");
+  }
+);
+
 // Playwright reports a right-click and a middle click before the page's
 // note of it is told. A note of an earlier input can name the same element
 // under the pointer: the note of the click before it, made when the element
