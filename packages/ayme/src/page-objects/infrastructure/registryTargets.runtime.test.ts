@@ -65,7 +65,12 @@ describe("registered Locator children's targets in Chromium", () => {
           access: "field",
           collection: true,
         },
-        { memberName: "hint", kind: "locator", access: "field" },
+        {
+          memberName: "hint",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
       ],
       components: [],
     });

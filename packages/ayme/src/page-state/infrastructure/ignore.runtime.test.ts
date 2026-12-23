@@ -35,7 +35,14 @@ function panelModel() {
   model({ root: rootOf })(Panel);
   const manifest: PomManifest = {
     className: "Panel",
-    members: [{ memberName: "root", kind: "locator", access: "field" }],
+    members: [
+      {
+        memberName: "root",
+        kind: "locator",
+        access: "field",
+        collection: false,
+      },
+    ],
     tools: [action("act", "Panel.act")],
     components: [],
   };

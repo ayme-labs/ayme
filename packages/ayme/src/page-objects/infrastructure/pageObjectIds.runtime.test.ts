@@ -62,7 +62,14 @@ describe("Page Object ids on a real page", () => {
       components: [
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Item.archive")],
         },
       ],

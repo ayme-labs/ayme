@@ -46,7 +46,14 @@ const itemsManifest = (
   components: [
     {
       className: "Item",
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [action("Item.archive", description)],
     },
   ],
@@ -254,7 +261,12 @@ describe("collection instances targeted by Page Object id", () => {
         {
           className: "Group",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "items",
               kind: "component",
@@ -267,7 +279,14 @@ describe("collection instances targeted by Page Object id", () => {
         },
         {
           className: "Item",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Item.doAction", "Perform action.")],
         },
       ],
@@ -320,7 +339,12 @@ describe("collection instances targeted by Page Object id", () => {
         {
           className: "Item",
           members: [
-            { memberName: "root", kind: "locator", access: "field" },
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "child",
               kind: "component",
@@ -333,7 +357,14 @@ describe("collection instances targeted by Page Object id", () => {
         },
         {
           className: "Child",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [action("Child.open", "Open this child.")],
         },
       ],

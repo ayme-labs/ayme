@@ -37,7 +37,14 @@ it("answers a registered Page Object, its members by path and its definition tex
   compiled(Form, {
     className: "Form",
     components: [],
-    members: [{ memberName: "saveButton", kind: "locator", access: "getter" }],
+    members: [
+      {
+        memberName: "saveButton",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
+    ],
     tools: [{ methodName: "save", toolName: "Form.save", parameters: [] }],
   });
   const ayme = await hostOn(

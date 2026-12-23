@@ -1317,7 +1317,14 @@ export function inPageContract(lane: InPageLane) {
     const toolName = "SettingsPage.open";
     const settingsManifest = {
       className: "SettingsPage",
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [
         {
           methodName: "open",
