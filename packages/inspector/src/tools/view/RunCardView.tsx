@@ -35,7 +35,11 @@ import {
   type Run,
 } from "../../runs/domain";
 import type { Field, FieldGroup } from "../domain/fields";
-import type { RunCardLook } from "../domain/press";
+import {
+  PROGRESS_TEXT,
+  type Progress,
+  type RunCardLook,
+} from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
 
 /**
@@ -56,9 +60,9 @@ export function RunCardView({
   target,
   goneItem,
   look,
-  last,
+  lastEnded,
   lastSuccess,
-  waiting,
+  progress,
   submit,
   toggleOpen,
   pickItem,
@@ -94,11 +98,11 @@ export function RunCardView({
   goneItem: CollectionItem | undefined;
   /** What pressing Run does, whether Run is off, and whether the form shows. */
   look: RunCardLook;
-  /** Its last run, and its last successful one. */
-  last: Run | undefined;
+  /** Its last run that ended, and its last successful one. */
+  lastEnded: Run | undefined;
   lastSuccess: Run | undefined;
-  /** Whether a run of it waits for its turn on the Tab. */
-  waiting: boolean;
+  /** How far its last run is, until it ends. */
+  progress: Progress | undefined;
   submit: (event: FormEvent) => void;
   toggleOpen: () => void;
   pickItem: (item: CollectionItem) => void;
@@ -113,9 +117,18 @@ export function RunCardView({
       type="submit"
       size="xs"
       disabled={look.runDisabled}
+      loading={progress !== undefined}
       title={look.runTitle}
     >
-      <PlayIcon className="size-3.5" aria-hidden />
+      {progress ? (
+        <LoaderCircleIcon
+          data-spinner
+          className="size-3.5 animate-spin"
+          aria-hidden
+        />
+      ) : (
+        <PlayIcon className="size-3.5" aria-hidden />
+      )}
       Run
     </Button>
   );
@@ -132,7 +145,7 @@ export function RunCardView({
       aria-label={tool.action}
       data-present={present}
       data-available={available}
-      className="mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[available=false]:opacity-60"
+      className="relative mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[available=false]:opacity-60"
       onSubmit={submit}
     >
       {head && (
@@ -258,15 +271,12 @@ export function RunCardView({
         </>
       )}
 
-      {waiting ? (
-        <WaitingForTurn />
-      ) : (
-        <LastResult
-          run={last}
-          lastSuccess={lastSuccess}
-          onShowRun={onShowRun}
-        />
-      )}
+      <Outcome
+        run={lastEnded}
+        progress={progress}
+        lastSuccess={lastSuccess}
+        onShowRun={onShowRun}
+      />
     </form>
   );
 }
@@ -395,12 +405,6 @@ function interactionCount(run: ChildRun): number {
   );
 }
 
-const statusStyle = {
-  running: "bg-muted text-muted-foreground",
-  succeeded: "bg-success/10 text-success",
-  failed: "bg-destructive/10 text-destructive",
-} as const;
-
 /**
  * That the item the card ran on left the page, under those still there. A page
  * load gives every item a new id, so one that reads the same may be listed:
@@ -431,25 +435,60 @@ function GoneItem({
   );
 }
 
-/** The last run's result, once there is one. */
-function LastResult({
+/**
+ * How the runs went: the last ended one's result, set back while the next one
+ * waits or runs, which Run shows and only a screen reader hears here. One live
+ * region holds both and is always there, since a screen reader can miss what
+ * a region says as it appears.
+ */
+function Outcome({
   run,
+  progress,
   ...rest
-}: Omit<ComponentProps<typeof RunResult>, "run"> & { run: Run | undefined }) {
-  return run && <RunResult run={run} {...rest} />;
+}: Omit<ComponentProps<typeof RunResult>, "run" | "setBack"> & {
+  run: Run | undefined;
+  progress: Progress | undefined;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Last result"
+      // Empty, it takes no room or gap in the card.
+      className={cn(!run && "sr-only")}
+    >
+      {progress && (
+        <span data-progress={progress} className="sr-only">
+          {PROGRESS_TEXT[progress]}
+        </span>
+      )}
+      {run && (
+        // A new run's result is a new element, so one that reads the same as
+        // the last is announced too.
+        <RunResult
+          key={run.id}
+          run={run}
+          setBack={progress !== undefined}
+          {...rest}
+        />
+      )}
+    </div>
+  );
 }
 
 /**
- * The last run's status, its duration, how many Interactions it and the
+ * An ended run's status, its duration, how many Interactions it and the
  * runs nested under it performed, and its error.
  * Its result shows in Runs, which the link opens.
  */
 function RunResult({
   run,
+  setBack,
   lastSuccess,
   onShowRun,
 }: {
   run: Run;
+  /** Whether it is the result before the run under way. */
+  setBack: boolean;
   lastSuccess: Run | undefined;
   onShowRun: (runId: string) => void;
 }) {
@@ -458,31 +497,27 @@ function RunResult({
   // A run interrupted by a reload has no known duration.
   const duration =
     run.durationMs === undefined ? "" : ` · ${formatDuration(run.durationMs)}`;
-  const label =
-    run.status === "running"
-      ? "Running…"
-      : run.status === "succeeded"
-        ? `Succeeded${duration} · ${interactions}`
-        : `Failed${duration}`;
+  const failed = run.status === "failed";
+  const Icon = failed ? XIcon : CheckIcon;
   return (
     <div
-      role="status"
-      aria-label="Last result"
       data-status={run.status}
+      inert={setBack}
       className={cn(
-        "flex flex-col gap-1 rounded-md px-2 py-1.5 text-xs",
-        statusStyle[run.status]
+        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+        "flex flex-col gap-1 rounded-md px-2 py-1.5 text-xs inert:opacity-50",
+        failed
+          ? "bg-destructive/10 text-destructive"
+          : "bg-success/10 text-success"
       )}
     >
       <div className="flex items-center gap-1.5">
-        {run.status === "running" && (
-          <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
-        )}
-        {run.status === "succeeded" && (
-          <CheckIcon className="size-3.5" aria-hidden />
-        )}
-        {run.status === "failed" && <XIcon className="size-3.5" aria-hidden />}
-        <span className="tabular-nums">{label}</span>
+        <Icon className="size-3.5" aria-hidden />
+        <span className="tabular-nums">
+          {failed
+            ? `Failed${duration}`
+            : `Succeeded${duration} · ${interactions}`}
+        </span>
         <span className="flex-1" />
         {lastSuccess && (
           <button
@@ -499,27 +534,9 @@ function RunResult({
           </button>
         )}
       </div>
-      {run.status === "failed" && (
+      {failed && (
         <p className="m-0 font-mono text-xs wrap-anywhere">{run.error}</p>
       )}
-    </div>
-  );
-}
-
-/** In place of the last run's result, while the next run waits for the Tab. */
-function WaitingForTurn() {
-  return (
-    <div
-      role="status"
-      aria-label="Last result"
-      className={cn(
-        // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-        "flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs",
-        statusStyle.running
-      )}
-    >
-      <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
-      Waiting for its turn…
     </div>
   );
 }

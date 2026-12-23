@@ -97,6 +97,7 @@ function settledTransport() {
   let current = state;
   const observers = new Set<InspectorObserver>();
   const waiting: ((why: string) => void)[] = [];
+  let asked = 0;
   const never = () => new Promise<never>(() => {});
   const transport: InspectorContract = {
     getState: async () => current,
@@ -104,14 +105,20 @@ function settledTransport() {
       observers.add(observer);
       return () => void observers.delete(observer);
     },
-    runTool: () =>
-      new Promise((_, reject) => waiting.push((why) => reject(new Error(why)))),
+    runTool: () => {
+      asked++;
+      return new Promise((_, reject) =>
+        waiting.push((why) => reject(new Error(why)))
+      );
+    },
     highlight: never,
     look: never,
     pomDefinitionText: async () => "",
   };
   return {
     transport,
+    /** How many Runs the panel asked for. */
+    runsAsked: () => asked,
     /** Refuses the oldest Run still waiting, with `why`. */
     refuse: (why = DIALOG_OPEN) => waiting.shift()!(why),
     list(runs: Run[]) {
@@ -136,6 +143,10 @@ function mountOn(transport: InspectorContract) {
   });
 }
 
+/** Presses Run without waiting for it to be on, as a click or a key does. */
+const pressAnyway = (card: Awaited<ReturnType<typeof inspector.tool>>) =>
+  card.runButton.evaluate((button) => (button as HTMLElement).click());
+
 const logRun = (run: {
   id: string;
   tool: string;
@@ -150,26 +161,45 @@ const logRun = (run: {
   ...run,
 });
 
-it("keeps Run off from the press until the Run ends, saying it waits for its turn until the Tab starts it", async () => {
+it("shows on Run that its press waits, then runs, without a row, and keeps it off until the Run ends", async () => {
   const session = settledTransport();
   mountOn(session.transport);
   const card = await inspector.tool("mark_element");
+  const width = async () => (await card.runButton.boundingBox())!.width;
+  const idleWidth = await width();
 
   await card.run();
 
   await expect
-    .poll(() => card.lastResult.textContent())
+    .poll(() => card.progress.textContent())
     .toBe("Waiting for its turn…");
+  expect(await card.runButton.getAttribute("title")).toBe(
+    "Waiting for its turn…"
+  );
+  expect(await card.runSpinner.count()).toBe(1);
+  expect(await width()).toBe(idleWidth);
   expect(await card.runButton.isDisabled()).toBe(true);
+  expect(await card.lastResult.count()).toBe(0);
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
 
   const listed = logRun({ id: "1", tool: "mark_element" });
   session.list([listed]);
-  await expect.poll(() => card.lastResult.textContent()).toBe("Running…");
+  await expect.poll(() => card.progress.textContent()).toBe("Running…");
+  expect(await card.runButton.getAttribute("title")).toBe("Running…");
+  expect(await card.runSpinner.count()).toBe(1);
+  expect(await width()).toBe(idleWidth);
   expect(await card.runButton.isDisabled()).toBe(true);
+  expect(await card.lastResult.count()).toBe(0);
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
 
   session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
   await expect.poll(() => card.lastResult.textContent()).toContain("Succeeded");
+  expect(await card.progress.count()).toBe(0);
+  expect(await card.runSpinner.count()).toBe(0);
   expect(await card.runButton.isDisabled()).toBe(false);
+  expect(await card.runButton.getAttribute("title")).toBe("Run mark_element");
 });
 
 it("leaves Run on for another tool while one waits for its turn", async () => {
@@ -182,7 +212,8 @@ it("leaves Run on for another tool while one waits for its turn", async () => {
   const other = await inspector.tool("count_elements");
 
   await expect.poll(() => other.runButton.isDisabled()).toBe(false);
-  expect(await other.lastResult.count()).toBe(0);
+  expect(await other.runSpinner.count()).toBe(0);
+  expect(await other.progress.count()).toBe(0);
 });
 
 it("lets a Run be pressed again once the Session refused it while it waited", async () => {
