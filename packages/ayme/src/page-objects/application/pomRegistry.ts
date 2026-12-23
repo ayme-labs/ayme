@@ -757,17 +757,26 @@ function createTool(
       // class rooted at the same element is not it.
       const ofItsClass = (list: readonly PomInstanceObservation[]) =>
         list.filter(({ className }) => className === resolved.className);
-      const reading = driver.reading();
       const previous = await rootedAt(
-        reading,
+        driver,
         ofItsClass(instances),
         resolved.ref
       );
       observed = await rootedAt(
-        reading,
+        driver,
         ofItsClass(instancesOf(tool)),
         resolved.ref
       );
+      if (!previous && !observed) {
+        // The list may have changed since that probe, and moved the row.
+        driver.refresh();
+        await driver.probed();
+        observed = await rootedAt(
+          driver,
+          ofItsClass(instancesOf(tool)),
+          resolved.ref
+        );
+      }
       // That probe may observe a replacement model. Keep the pre-call
       // verdict only for the same live instance.
       if (previous && (!observed || previous.instance === observed.instance))
@@ -845,19 +854,26 @@ function pageObjectFailure(
 }
 
 /**
- * The instance whose root's Locator resolves to the one element the Structural
- * Ref `ref` names, as the page driver checks now: what tells a ref from
- * another instance's, or from the root a Locator has moved on to.
+ * The instance observed at the element the Structural Ref `ref` names, while
+ * its root's Locator still resolves to that one element, as the page driver
+ * checks now: a Locator moves on to another element when its list changes.
  */
 async function rootedAt(
   driver: PageDriver,
   instances: readonly PomInstanceObservation[],
   ref: string
 ): Promise<PomInstanceObservation | undefined> {
-  for (const instance of instances)
+  // By element, in one call: asking each root's Locator resolves a whole
+  // list for each of its rows (#1021).
+  const [named, ...roots] = await driver.currentRefs([
+    ref,
+    ...instances.map(({ root }) => root?.ref ?? ""),
+  ]);
+  if (named === undefined) return undefined;
+  for (const [index, instance] of instances.entries())
     if (
+      roots[index] === named &&
       instance.rootLocator !== undefined &&
-      instance.root?.ref &&
       (await driver.names(instance.rootLocator, ref))
     )
       return instance;

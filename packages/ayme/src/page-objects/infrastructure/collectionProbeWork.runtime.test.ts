@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { createRequire } from "node:module";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { observePageObjects } from "../../internal";
 import { rooted } from "../../../testing/pomRoot.testSupport";
@@ -24,6 +24,12 @@ useChromium();
 /** Called with each row's root the first time its name is read. */
 let onFirstNameRead: ((page: Page) => Promise<void>) | undefined;
 
+/** The name of each row and card a call acted on. */
+const opened: (string | null)[] = [];
+const open = (root: Locator) => async () => {
+  opened.push(await root.locator("span").textContent());
+};
+
 class ProjectsPage {
   constructor(readonly page: Page) {}
   async rows() {
@@ -35,7 +41,7 @@ class ProjectsPage {
     return rows.map((root: Locator) =>
       rooted(root, {
         moveUp: root.getByRole("button"),
-        open: async () => {},
+        open: open(root),
         get name() {
           const read = onFirstNameRead;
           onFirstNameRead = undefined;
@@ -96,7 +102,7 @@ class BoardPage {
       rooted(root, {
         cards: async () =>
           (await root.getByRole("listitem").all()).map((card) =>
-            rooted(card, { open: card.getByRole("button") })
+            rooted(card, { button: card.getByRole("button"), open: open(card) })
           ),
       })
     );
@@ -133,9 +139,9 @@ compiled(BoardPage, {
       className: "Card",
       members: [
         { memberName: "root", kind: "locator", access: "field" },
-        { memberName: "open", kind: "locator", access: "field" },
+        { memberName: "button", kind: "locator", access: "field" },
       ],
-      tools: [],
+      tools: [action("Card.open")],
     },
   ],
 });
@@ -336,6 +342,102 @@ it("calls a tool on the last of many rows with about the selector work of the fi
 
   // Resolving the collection for each row asked made it 2×.
   expect(last / first).toBeLessThan(1.5);
+});
+
+/**
+ * Calls `tool` on `id` while `changes` change the page: each before or after
+ * the call asks for the nth time whether a row is the one `id` names.
+ */
+async function callAsPageChanges(
+  { page, ayme }: Awaited<ReturnType<typeof projects>>,
+  tool: string,
+  id: string,
+  changes: { before?: number; after?: number; change: string }[]
+): Promise<void> {
+  const locators = Object.getPrototypeOf(page.locator("li")) as Locator;
+  const evaluateAll = locators.evaluateAll;
+  let asked = 0;
+  const make = async (at: "before" | "after", ask: number) => {
+    for (const each of changes)
+      if (each[at] === ask) await page.evaluate(each.change);
+  };
+  const spy = vi
+    .spyOn(locators, "evaluateAll")
+    .mockImplementation(async function (this: Locator, ...args) {
+      if ((args[1] as { name?: string }).name !== "names")
+        return evaluateAll.apply(this, args as never);
+      const ask = ++asked;
+      await make("before", ask);
+      const answer = await evaluateAll.apply(this, args as never);
+      await make("after", ask);
+      return answer;
+    } as typeof evaluateAll);
+  opened.length = 0;
+  try {
+    await ayme.tools.run(tool, { id, args: {} });
+  } finally {
+    spy.mockRestore();
+  }
+  // The page did change while the call looked for its row.
+  expect(asked).toBeGreaterThan(1);
+}
+
+const list = 'document.querySelector("ul")';
+const added = `${list}.insertAdjacentHTML("afterbegin", ${JSON.stringify(row("New"))})`;
+
+it.each([
+  ["a row is added above it", [{ before: 1, change: added }]],
+  [
+    "a row stands above it for a moment",
+    [
+      { before: 1, change: added },
+      { after: 2, change: `${list}.firstElementChild.remove()` },
+    ],
+  ],
+  [
+    "it moves to the top",
+    [{ before: 1, change: `${list}.prepend(${list}.children[2])` }],
+  ],
+])(
+  "acts on the row its id names though %s while the call looks for it",
+  async (_, changes) => {
+    const shown = await projects(5);
+    const id = await idInTree(shown.ayme, "ProjectRow", 2);
+
+    await callAsPageChanges(shown, "ProjectRow.open", id, changes);
+
+    expect(opened).toEqual(["Project 2"]);
+  }
+);
+
+it("acts on the card its id names though the columns swap while the call looks for it", async () => {
+  const page = await pageShowing(
+    ["A", "B"]
+      .map((column) => `<ul>${row(`${column}0`)}${row(`${column}1`)}</ul>`)
+      .join("")
+  );
+  const ayme = await hostOn(page, [BoardPage]);
+  await observePageObjects(ayme);
+  const id = await idInTree(ayme, "Card", 1);
+
+  await callAsPageChanges({ page, ayme }, "Card.open", id, [
+    { before: 1, change: `${list}.before(${list}.nextElementSibling)` },
+  ]);
+
+  expect(opened).toEqual(["A1"]);
+});
+
+it("refuses a call whose row is replaced by one that looks the same while the call looks for it", async () => {
+  const shown = await projects(5);
+  const id = await idInTree(shown.ayme, "ProjectRow", 2);
+  const old = `${list}.children[2]`;
+
+  await expect(
+    callAsPageChanges(shown, "ProjectRow.open", id, [
+      { before: 1, change: `${old}.replaceWith(${old}.cloneNode(true))` },
+    ])
+  ).rejects.toThrow(id);
+  expect(opened).toEqual([]);
 });
 
 it("reads every row again after the collection changed, as no pin outlives its read", async () => {

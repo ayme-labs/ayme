@@ -113,8 +113,6 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
       return driver.probe((await through(root)).locator, label);
     },
     refs: async (locator) => driver.refs((await through(locator)).locator),
-    names: async (locator, ref) =>
-      driver.names((await through(locator)).locator, ref),
   };
 }
 
