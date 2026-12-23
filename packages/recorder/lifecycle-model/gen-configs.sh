@@ -223,6 +223,12 @@ mk Limit-ClosedPageWaits "$IN" 1 1 1 1   0    0     $T     $F   $F   $F    $T   
 # An end while a dialog a held input opened is open: the wrap-up waits for
 # that input no more (#1765), where it once waited for the person.
 mk Path-DialogOpenAtEnd "$IN" 1 1 1 1   0    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X4_WrapUpNeverGetsStuck" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" $T
+# A browser that answers so late that the wrap-up gave up, and Record or
+# Continue was pressed again meanwhile (#2002): Quick is off, as the answers
+# that are late are those it takes for quick. Rule 5 is not checked here: a
+# click's report as late as that is recorded in the next recording, which
+# this config is not about.
+mk Path-LateAnswer  "$IN" 1 1   1   2   0    0     $F     $F   $T   $F    $F    $F      $F $F "INVARIANTS X18_AnsweredOnceItRecords X19_LetGoOnceThePageDid R03c_TracingRunsThroughPause" "" "" "$LEFT"
 mk Path-AfterStop   "$IN" 2 1   1   1   0    0     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS N1_AfterStopInTimeOrder N1b_AfterStopBothInTimeOrder N2_AfterStopStartsInTime"
 mk Path-StopClickCtrlC "$IN" 2 1 1   1   0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT X5_StopWindowIsRecorded"
 mk Path-HeldKeyAfterStop "$IN" 2 1 1 1   0    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS N1_AfterStopInTimeOrder X5_StopWindowIsRecorded"
@@ -332,6 +338,8 @@ mk Probes-Window    "$IN" 2 1   1   1   1    0     $F     $F   $F   $F    $T    
 mk Probes-Window-Navigation "$IN" 2 2 1 1 1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT P19_NeverNavigatesUnderALiveFill"
 mk Probes-Continue  "$IN" 1 1   1   2   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANT P22_NeverStartsAFillFromARevision"
 mk Probes-LateRevision "$IN" 2 1 1   1   1    0     $F     $F   $F   $F    $T    $T      $F $F "INVARIANT P23_NeverSetsAFinalFillsText"
+mk Probes-LateAnswer "$IN" 1 1  1   2   0    0     $F     $F   $T   $F    $F    $F      $F $F "INVARIANT P40_NeverRecordsWithALateAnswer" "" "" "$LEFT"
+mk Probes-LateAnswer-Continue "$IN" 1 1 0 2 0 0    $F     $F   $T   $F    $F    $F      $F $F "INVARIANT P41_NeverContinuesWithALateAnswer" "" "" "$LEFT"
 # --save-storage: the save is reached with nothing recorded, with a package,
 # and fails.
 mk Probes-Storage   "$IN" 1 1   1   1   0    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverFailsToSaveTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite" $F $F "$LR" $F $F $F $F $F $T $T $F $F $F $T

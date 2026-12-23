@@ -92,11 +92,11 @@ The switches each config sets are the constants at the top of `Recorder.tla`, ea
 
 Assumptions, as yes/no questions (the model's answer in brackets):
 
-1. Quick (above). [yes in the rule configs; no in `Races` and `Race-LastText`; revisions only, in `Race-LateRevision*`]
+1. Quick (above). [yes in the rule configs; no in `Races`, `Race-LastText` and `Path-LateAnswer`; revisions only, in `Race-LateRevision*`]
 2. Does Playwright report in the order it saw the inputs, and do reports leave a closing page in that order? [yes]
 3. Does a typing report, or a revision, reach the engine before the answer to a read taken after the typing? [yes]
 4. Does a left click's report come about half a second late, unless a later input comes first, and a right or middle click's at once? [yes; Playwright 1.64 `RecorderSignalProcessor`]
-5. Does the browser answer every request within the time limit? [yes, except in `TimeLimit`, and for a read in the `*-ReadsTimeOut` configs]
+5. Does the browser answer every request within the time limit? [yes, except in `TimeLimit`, for a read in the `*-ReadsTimeOut` configs, and in `Path-LateAnswer`: the wrap-up gives up, and the answer to what it, or the Record before it, asked of the gate or of Playwright's recorder comes once Record or Continue has asked again (X18, X19; [#2002](https://github.com/ayme-labs/ayme/issues/2002))]
 6. Is the person's next command heard after a held input that came before it? [yes]
 7. Is switching Playwright's recorder off answered only once every report still being read is told? [yes; SB `reportInteractions`]
 8. Does the page's message that it holds a click reach the engine before the person's next command? [yes; no in `Race-HeldMessageAfterStop`]
@@ -120,6 +120,7 @@ The model leaves out:
 - **What a press changed** (TL `acted`): the model has no Change Tree. A press changes more than the focus when the person's step says so (`made[i].acts`), as the engine reads it from every element of the Change Tree (TL `acted`, `focusOnly`, b5edcea6), and every other input that reached the page changes it; the timeline compares what came between a press's "before" and its "after" (`ChangedBetween`).
 - **What an open dialog blocks besides its input's answer.** A read of the page fails at once while it is open (SB `takeSnapshot`); in the model such a read may also succeed, and only the reads `ReadsTimeOut` lets run out can fail. The pages' gate is switched without waiting for a page whose dialog is open (SB `unlessDialog`); in the model the gate switches there as on any page.
 - **The window's theme.** It goes from the window's channel to the toolbar's bridge past the engine (WC `showTheme`, TB `showTheme`), so no step of the lifecycle reads or changes it.
+- **A trace's start that comes after the next Record.** A Clear is over once its trace is thrown away, which here is never before the trace had started; in the engine that wait has a time (L `TRACE_STOP_LIMIT_MS`). L `answersAnEarlierStretch` drops such a start as it drops the answers `Path-LateAnswer` covers, and the engine's tests check it.
 - **More than one page or tab**, frames, popups, attach mode; a press in a frame, and a press of another button than the left.
 - **A click that reaches the page untouched whose message comes late** (race R10 for it), one that leads to another page, and one made while Playwright picks in a document that was not told of it.
 - **Double clicks**, key presses as their own kind (they act as clicks), a right or middle click that leads to another page, a key typed while a click's held message is still on its way (race R10), a key typed while the page holds keys after the first one, typing while Playwright picks, the hover highlight, what the outcome counts of the saved package and whether the trace came with all its call ids (data the outcome carries, with no step of its own), discard by entry contents, hard kills.

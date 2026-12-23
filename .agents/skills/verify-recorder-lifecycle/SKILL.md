@@ -65,7 +65,9 @@ each function named in a comment beside the operator that models it (search
   Record),
   `keepRead`, `atRecord`, `causeOf`, `unanswered`, `withoutItsSnapshot` and `lostId`
   for a read that runs out of its time (`ReadsTimeOut`; `moved` on the
-  page's gate), to `shown` and `offered`.
+  page's gate), `answersAnEarlierStretch` and `askedIn` for an answer that
+  comes after the next Record or Continue (`lateGate`, `lateMode`), to
+  `shown` and `offered`.
 - `packages/recorder/src/playwright/infrastructure/live/stockBrowser.ts`:
   `passOnHeld`, `heldInput`, `passOn`, `holdInputs`, `letInputsThrough`, `reportInteractions`,
   `pressOnly` and the `pressed` press it keeps, the `request` and

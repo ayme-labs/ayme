@@ -49,6 +49,7 @@ Limit-ClosedPageWaits: X4_WrapUpNeverGetsStuck
 Limit-BlankPageInput: X3_NothingYouDidIsDropped R04_FinishSavesEverything F1_ShowsOnceItHasItsPlace
 # Paths the engine once broke: each holds.
 Path-DialogOpenAtEnd:
+Path-LateAnswer:
 Path-AfterStop:
 Path-StopClickCtrlC:
 Path-HeldKeyAfterStop:
@@ -96,6 +97,8 @@ Probes-Window: P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFin
 Probes-Window-Navigation: P19_NeverNavigatesUnderALiveFill
 Probes-Continue: P22_NeverStartsAFillFromARevision
 Probes-LateRevision: P23_NeverSetsAFinalFillsText
+Probes-LateAnswer: P40_NeverRecordsWithALateAnswer
+Probes-LateAnswer-Continue: P41_NeverContinuesWithALateAnswer
 Probes-Storage: P26_NeverSavesStorageWithNothingRecorded P27_NeverSavesStorageWithAPackage P28_NeverFailsToSaveTheStorage P29_NeverSavesStorageAfterTheTraceFailedToStart P30_NeverSavesStorageAfterAFailedStartsTraceIsGone P31_NeverSavesStorageAfterAFailedWrite
 Probes-Untouched: P32_NeverRecordsAnUntouchedClickFromAnEarlierRead P33_NeverRecordsAnUntouchedClickFromALaterRead
 Probes-Stray: P39_NeverSwallowsAStrayClick P34_NeverRecordsAPress
