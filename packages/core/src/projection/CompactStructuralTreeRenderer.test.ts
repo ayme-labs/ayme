@@ -144,6 +144,27 @@ describe("CompactStructuralTreeRenderer", () => {
     );
   });
 
+  it("lists a node's own structural properties before the properties the projection adds", () => {
+    const tree = parse('- link "Docs" [ref=e1]:\n  - /url: /docs');
+
+    const rendered = renderCompactStructuralNodeForest(
+      projectStructuralNodeForest(
+        {
+          roots: [tree.root],
+          structuralNode: (node) => node,
+          children: (node) => node.children,
+        },
+        {
+          properties: () => [{ key: "pom", label: "pom", value: ["A", "B"] }],
+        }
+      )
+    );
+
+    expect(rendered).toBe(
+      '- [ref=e1] link "Docs":\n  - /url: /docs\n  - /pom: ["A","B"]'
+    );
+  });
+
   it("uses the projection to select nodes and omit structural identities", () => {
     const tree = parse('- button "Keep" [ref=e1]\n- link "Omit" [ref=e2]');
 

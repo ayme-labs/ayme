@@ -1,0 +1,83 @@
+/*
+ * What a tool panel changes in the design system: the Inspector and the
+ * Recorder's window, whose regions, cards and controls sit close together.
+ * Import it after `globals.css` or `theme.css`.
+ *
+ * Light values leave out a dark `:root`, whose `.dark` values in tokens.css
+ * would otherwise lose to them.
+ */
+
+/*
+ * Stronger borders, so regions, cards and controls stay distinct in both
+ * themes. Inputs reach 3:1 against the panel (WCAG non-text contrast);
+ * dividers and outlines stay quieter. The palette has no step between 500 and
+ * 600 that reaches 3:1, so inputs mix one.
+ *
+ * A selected row is a step above a hovered one (tokens.css gives --accent and
+ * --muted one colour), and in light, secondary and status text reach 4.5:1
+ * (WCAG AA) on the panel and on their own tints, as they already do in dark.
+ */
+:root:not(.dark),
+:host {
+  --border: var(--color-neutral-500);
+  --sidebar-border: var(--color-neutral-500);
+  --input: color-mix(
+    in oklab,
+    var(--color-neutral-500),
+    var(--color-neutral-600) 65%
+  );
+  --accent: var(--color-neutral-300);
+  --muted-foreground: color-mix(
+    in oklab,
+    var(--color-neutral-600),
+    var(--color-neutral-700) 50%
+  );
+  --success: color-mix(
+    in oklab,
+    var(--color-green-600),
+    var(--color-green-700) 35%
+  );
+  --warning: var(--color-orange-600);
+  --destructive: var(--color-red-600);
+}
+
+.dark {
+  --border: var(--color-neutral-700);
+  --sidebar-border: var(--color-neutral-700);
+  --input: color-mix(
+    in oklab,
+    var(--color-neutral-700),
+    var(--color-neutral-600) 60%
+  );
+  --accent: var(--color-neutral-700);
+}
+
+/* Asked for more contrast: stronger secondary text, and borders as inputs'. */
+@media (prefers-contrast: more) {
+  :root:not(.dark),
+  :host {
+    --muted-foreground: var(--color-neutral-700);
+    --border: var(--input);
+  }
+
+  .dark {
+    --muted-foreground: var(--color-neutral-300);
+    --border: var(--input);
+  }
+}
+
+/*
+ * A tap answers at once, and a long press or a double click on a control
+ * doesn't select its label. Text the panel shows stays selectable. Base
+ * styles, so a control's own `touch-none` still wins.
+ */
+@layer base {
+  :is(button, [role="button"], a, label, select) {
+    touch-action: manipulation;
+  }
+
+  :is(button, [role="button"]) {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
