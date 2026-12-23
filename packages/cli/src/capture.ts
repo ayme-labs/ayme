@@ -176,6 +176,10 @@ export function outcomeReport(
   };
 }
 
+/** That a failed recorder's window stays open, and how to end. */
+export const windowStaysLine =
+  "The Recorder window stays open and says why. Close it, or press Ctrl+C here, to end.\n";
+
 /** What a person is told of an error that stopped the recorder from starting:
  * its own sentence, with no stack trace, and Playwright's own command that
  * installs Chromium when a browser it was to open could not be. Nothing for
@@ -237,7 +241,10 @@ function shown(cause: unknown): string {
  * caught, which ends the recorder as Ctrl+C does, with a save.
  */
 export async function runUntilEnd(
-  recorder: Pick<Recorder, "end" | "done" | "windowUrl" | "playwright">,
+  recorder: Pick<
+    Recorder,
+    "end" | "done" | "windowStays" | "windowUrl" | "playwright"
+  >,
   browser: RecorderOptions["browser"],
   terminal: EventEmitter & {
     readonly stdout: Writable;
@@ -279,11 +286,18 @@ export async function runUntilEnd(
       startLines(browser, recorder.windowUrl, recorder.playwright)
     );
 
+    const failed = await recorder.windowStays;
     const { stream, text, code } = outcomeReport(
-      await recorder.done,
+      failed ?? (await recorder.done),
       "launch" in browser ? browser.launch.saveStorage : undefined
     );
     write(stream, text);
+    if (failed) {
+      write(stream, windowStaysLine);
+      // Nothing is left to save: a Ctrl+C only closes the window.
+      saying = false;
+      await recorder.done;
+    }
     return broke ? 1 : code;
   } finally {
     // An error after the end is the process's own again.

@@ -89,7 +89,9 @@ call on the running page.
   structure. It ends when Finish is
   pressed, the last page is closed or it is stopped from the terminal. A recording that
   was started ends by writing a Recording Package, with its trace beside it, into the
-  project's `ayme/recordings`; without one it ends with "empty"
+  project's `ayme/recordings`; without one it ends with "empty". When it fails, the window
+  it opened where a person sees it stays open, with the browser, until they close it or
+  stop the process from the terminal; the recorded pages close at once
 - Technology: Node CLI (`ayme capture <url>` and `ayme capture --cdp=<url>`, of the `ayme`
   command from `@ayme-dev/cli`), over the engine `@ayme-dev/recorder`, whose
   flows are written with Effect; `@ayme-dev/cli` is published and bundles the engine and
