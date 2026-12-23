@@ -6,6 +6,7 @@ import {
   ListTreeIcon,
   MapPinIcon,
   WrenchIcon,
+  XIcon,
   ZapIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -375,16 +376,12 @@ function DetailHead({
           </span>
         )}
         {threw && (
-          <p
+          <span
             data-head-threw
-            className={cn(
-              // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-              "text-xs leading-normal text-muted-foreground",
-              clampedError
-            )}
+            className="flex items-start gap-1.5 text-xs leading-normal"
           >
-            {threw}
-          </p>
+            <FailedRead error={threw} />
+          </span>
         )}
       </div>
       {missing && (
@@ -397,6 +394,19 @@ function DetailHead({
         </Badge>
       )}
     </div>
+  );
+}
+
+/** Why a read failed, in the look of a failed Run: it is an error in the
+ * project's own code. */
+function FailedRead({ error }: { error: string }) {
+  return (
+    <>
+      <XIcon className="size-3.5 flex-none text-destructive" aria-hidden />
+      <span className={cn("min-w-0 text-destructive", clampedError)}>
+        {error}
+      </span>
+    </>
   );
 }
 
@@ -631,15 +641,12 @@ function MemberRow({
           )}
         </span>
         {threw && (
-          // Under the name, past the icon, where its state would be.
+          // Under the name, its icon under the row's.
           <span
             data-threw
-            className={cn(
-              "pl-5.5 text-2xs leading-snug text-muted-foreground",
-              clampedError
-            )}
+            className="flex items-start gap-2 text-2xs leading-snug"
           >
-            {threw}
+            <FailedRead error={threw} />
           </span>
         )}
         {note && (
