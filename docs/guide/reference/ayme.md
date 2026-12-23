@@ -277,7 +277,7 @@ For a Page Object Tool, `run` resolves once its action has returned and the page
 
 A value that holds something JSON has no form for, such as a `Date`, a `Map`, a Locator or `NaN`, is in `resultText` instead, as Node prints it: `{ paidAt: 1970-01-01T00:00:00.000Z }`. An instance whose text is over 1,000 characters, such as a Playwright `Page` or a Page Object that holds one, shows as its class alone: `{ name: 'Ada', dialog: [InvoiceDialog] }`. A text over 4,000 characters is cut, and ends by saying so. A Page Object the action is declared to return has neither field: `changes` and `page_objects` show it.
 
-`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a collection whose items only changed order reads `(reordered)` after its name, with its items below in their new order. It is absent when the Page Objects did not change.
+`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a declared child whose content only changed order, such as a list or table that was sorted, reads `(reordered)` after its name, with its content below in the new order. When something else in the child changed too, only that is listed, not the new order. A focus that moved does not count as such a change: the child still reads `(reordered)`, and `[active]` in its content shows where the focus is now. It is absent when the Page Objects did not change.
 
 ```ts
 {

@@ -1,11 +1,11 @@
-import { useRecorder, type RecorderChannel } from "../channel";
-import { ToolbarView, useSystemDark } from "../controls";
+import { useRecorder, useWindowTheme, type ToolbarChannel } from "../channel";
+import { ToolbarView, useDark } from "../controls";
 
 /** The toolbar in a recorded page: the controls, showing the newest state
- * the channel has told, dark when the system's scheme is, followed live. */
-export function RecorderToolbar({ channel }: { channel: RecorderChannel }) {
+ * the channel has told, in the theme the recorder's window is on. */
+export function RecorderToolbar({ channel }: { channel: ToolbarChannel }) {
   const { state, send } = useRecorder(channel);
-  const dark = useSystemDark();
+  const dark = useDark(useWindowTheme(channel));
   return (
     <div className={dark ? "dark" : undefined}>
       <ToolbarView state={state} onCommand={send} />

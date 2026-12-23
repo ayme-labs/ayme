@@ -7,7 +7,7 @@ import { createTRPCUntypedClient, createWSClient, wsLink } from "@trpc/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 
-import type { RecorderUpdate } from "../../contract";
+import type { RecorderUpdate, ThemePreference } from "../../contract";
 import {
   serveWindow,
   type WindowServer,
@@ -27,7 +27,9 @@ const update = (revision: number) =>
 function standIn() {
   const listeners = new Set<(update: RecorderUpdate) => void>();
   let newest = update(1);
+  const themes: ThemePreference[] = [];
   const target: WindowTarget = {
+    showTheme: (theme) => void themes.push(theme),
     send: () => Promise.resolve("applied"),
     subscribe(listener) {
       listeners.add(listener);
@@ -37,6 +39,7 @@ function standIn() {
   };
   return {
     target,
+    themes,
     listeners,
     publish(revision: number) {
       newest = update(revision);
@@ -122,7 +125,7 @@ function subscribe(port: number) {
     onData: (data) => seen.updates.push((data as RecorderUpdate).revision),
   });
   ends.push(() => socket.close());
-  return { seen, unsubscribe: () => subscription.unsubscribe() };
+  return { seen, client, unsubscribe: () => subscription.unsubscribe() };
 }
 
 describe("who the window's server answers", () => {
@@ -285,6 +288,21 @@ describe("what the window's server answers", () => {
       type: "application/octet-stream",
       body: "bytes",
     });
+  });
+});
+
+describe("the theme a window is on", () => {
+  it("is handed on when it is one of the three, and refused when it is not", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const { client } = subscribe(server.port);
+
+    await client.mutation("showTheme", "dark");
+    await expect(client.mutation("showTheme", "purple")).rejects.toThrow();
+    await client.mutation("showTheme", "system");
+
+    expect(recorder.themes).toEqual(["dark", "system"]);
   });
 });
 

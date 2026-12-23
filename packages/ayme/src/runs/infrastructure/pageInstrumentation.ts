@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { isCollectionElement } from "../../shared";
 import {
   interactionOf,
-  isCollectionElement,
   type CallSubject,
   type Interaction,
 } from "../domain/interactions";
@@ -50,7 +50,9 @@ export function instrumentedPage(
   const handedOut = new WeakMap<object, object>();
   const gated = (value: unknown): unknown => {
     if (isPage(value)) return proxyPage;
-    if (!actionCalls) return value;
+    // A Locator a handler is handed back is a wrapper already, which asks the
+    // Host itself.
+    if (!actionCalls || targets.has(value as object)) return value;
     if (Array.isArray(value))
       return value.some((each) => isPage(each) || isPlaywrightObject(each))
         ? value.map(gated)
@@ -116,6 +118,8 @@ export function instrumentedPage(
       },
     });
   };
+  // What each wrapper stands in for.
+  const targets = new WeakMap<object, unknown>();
   const devices = new Map<string | symbol, object>();
   const device = (property: string | symbol) => {
     let bound = devices.get(property);
@@ -163,6 +167,15 @@ export function instrumentedPage(
         );
       return gatedResult(result);
     };
+    // Playwright makes `item.within(container)` by calling the container it is
+    // handed. A wrapped one would answer a wrapped Locator, which is wrapped
+    // again here, and each wrapper would tell of the Locator's calls. Only
+    // `within`: `addLocatorHandler` hands its Locator back to the handler,
+    // whose calls must still be told.
+    const handed = (property: string | symbol, args: unknown[]) =>
+      property === "within"
+        ? args.map((arg) => targets.get(arg as object) ?? arg)
+        : listening(property, args);
     const proxy: T = new Proxy(target, {
       get(_, property) {
         const member: unknown = Reflect.get(target, property);
@@ -189,7 +202,7 @@ export function instrumentedPage(
         const perform = (args: unknown[]) => {
           const run = () =>
             bindResult(
-              call(target, property, listening(property, args)),
+              call(target, property, handed(property, args)),
               property,
               args
             );
@@ -222,6 +235,7 @@ export function instrumentedPage(
         return (...args: unknown[]) => asked(() => perform(args));
       },
     });
+    targets.set(proxy, target);
     return proxy;
   }
 

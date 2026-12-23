@@ -82,6 +82,11 @@ export type InteractionDetails = {
    * It is the recorder's, not Playwright's, and comes with no selector: its
    * element is known by `targetRef` alone. Absent for any other. */
   readonly pressOnly?: true;
+  /** A double click that selected text on the page, as a word, or a triple
+   * click, as a paragraph: the person may have meant only that, or the page
+   * may act on it too. It is the recorder's, not Playwright's, and says
+   * nothing of which text. Absent for any other. */
+  readonly selectedText?: true;
   /** A press no click followed with no `targetRef`, in the words the page
    * gave its element, such as `option "Paris"`: no read lists the element,
    * as one the page took away with its whole list, or two elements fit it
@@ -123,6 +128,10 @@ export type ChangeRow = {
   /** For a changed element: each of its own properties that changed, in a
    * fixed order. Empty when what changed is none of these. */
   readonly changed?: readonly PropertyChange[];
+  /** For a changed element: the elements directly in it that stayed are now
+   * in another order. `changed` is empty when that is all. Absent when they
+   * are not. */
+  readonly reordered?: true;
   /** For an element that appeared or was removed: its own role, even when
    * `element` names it by an ancestor. Absent when the row names no
    * element. */
@@ -329,7 +338,16 @@ export type ToolbarMessage =
   /** Answered with the first `RecorderUpdate` whose revision is above
    * `after`: at once when there is one, or else when it comes. Answered with
    * null once the recorder has ended and the toolbar has been told so. */
-  | { readonly kind: "update"; readonly after: number };
+  | { readonly kind: "update"; readonly after: number }
+  /** Answered with the theme the window is on once that is another than
+   * `after`: at once when it is, or else when it changes. Answered with null
+   * once the recorder has ended. */
+  | { readonly kind: "theme"; readonly after: ThemePreference };
+
+/** The theme a person chose in the recorder's window, which the toolbar
+ * shows too. "system" follows the system's scheme. It is no part of the
+ * recorder's state: it records nothing. */
+export type ThemePreference = "system" | "light" | "dark";
 
 /** The name of the function the engine puts in every recorded page for the
  * toolbar. */

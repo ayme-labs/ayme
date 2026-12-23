@@ -9,7 +9,7 @@ import { elementOn } from "../../../testing/elementRefs.testSupport";
 import { ayme } from "../domain/decorators";
 import { alwaysReaches } from "../../../testing/reach.testSupport";
 import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
-import { rootTargetPath } from "../domain/pomTree";
+import { rootTargetPath } from "../../shared";
 import { registerCompiledPom } from "../application";
 import {
   startSession,

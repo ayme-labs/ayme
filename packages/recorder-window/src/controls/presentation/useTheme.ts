@@ -1,6 +1,7 @@
+import type { ThemePreference } from "@ayme-dev/recorder/contract";
 import { useCallback, useState, useSyncExternalStore } from "react";
 
-import { isDark, storedTheme, type ThemePreference } from "../domain/theme";
+import { isDark, storedTheme } from "../domain/theme";
 
 const darkScheme = "(prefers-color-scheme: dark)";
 /** Where the window keeps the person's choice, in this browser only. */
@@ -13,9 +14,9 @@ const subscribeToScheme = (onChange: () => void) => {
 };
 const systemIsDark = () => matchMedia(darkScheme).matches;
 
-/** Whether the system's scheme is dark, followed live. */
-export const useSystemDark = () =>
-  useSyncExternalStore(subscribeToScheme, systemIsDark);
+/** Whether a theme is dark now: the system's scheme is followed live. */
+export const useDark = (preference: ThemePreference) =>
+  isDark(preference, useSyncExternalStore(subscribeToScheme, systemIsDark));
 
 function readStored(): ThemePreference {
   try {
@@ -33,7 +34,6 @@ function readStored(): ThemePreference {
  */
 export function useTheme() {
   const [preference, setPreference] = useState(readStored);
-  const systemDark = useSystemDark();
   const choose = useCallback((next: ThemePreference) => {
     setPreference(next);
     try {
@@ -42,5 +42,5 @@ export function useTheme() {
       // A choice that cannot be stored lasts until the window reloads.
     }
   }, []);
-  return { preference, choose, dark: isDark(preference, systemDark) };
+  return { preference, choose, dark: useDark(preference) };
 }

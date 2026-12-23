@@ -54,6 +54,16 @@ export {
   HIT_TEST_THROUGH_ATTRIBUTE,
   onlyOwnMarks,
 } from "./excludedSubtree";
+export {
+  isCollectionElement,
+  itemPath,
+  joinPath,
+  parentPaths,
+  pathBelow,
+  rootObservationPath,
+  rootTargetPath,
+  splitMemberPath,
+} from "./memberPath";
 export type { ReachMeasurement } from "./reach";
 export type { RootState } from "./root";
 export { checkedToolInput, refuseViolations } from "./schemaValidation";

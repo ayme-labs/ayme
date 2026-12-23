@@ -7,7 +7,7 @@ import { createPage } from "@ayme-dev/playwright-lite";
 import type { PomComponentManifest, PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { rooted } from "../../../testing/pomRoot.testSupport";
-import { rootTargetPath } from "../domain/pomTree";
+import { rootTargetPath } from "../../shared";
 import { observePageObject, resolveTargets } from "./pomTreeWalk";
 import { inPage } from "../../in-page";
 import { inPageDriver } from "../infrastructure/inPageDriver";
