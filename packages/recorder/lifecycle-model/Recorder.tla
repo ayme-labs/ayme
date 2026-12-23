@@ -223,6 +223,11 @@ VARIABLES
   modeQ,          \* Playwright recorder mode changes, in order (SB inModeOrder):
                   \*   on | off (reportInteractions) | pickOn | pickOff (pick)
   traceQ,         \* trace requests: start | keep | discard
+  lateGate, lateMode, \* how many of the first in gateQ and modeQ were asked
+                  \* before the last Record or Continue: their answers are to
+                  \* an earlier stretch of recording (L answersAnEarlierStretch,
+                  \* askedIn, #2002). A trace's start needs none: here a Clear
+                  \* is over only once the trace it threw away had started
   \* --- the timeline and the package ---
   tl, tlAtPause, dis, kept, revLost,
   gaps,           \* the timeline's Recording Gaps: entries the engine left out
@@ -268,7 +273,7 @@ engVars == <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals,
              traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
              pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
              lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-             passReq, gateQ, modeQ, traceQ, tl, tlAtPause, dis, kept, revLost, gaps,
+             passReq, gateQ, modeQ, traceQ, lateGate, lateMode, tl, tlAtPause, dis, kept, revLost, gaps,
              pkg, saves, pkgHas, pkgDis, holdPg,
              keptSn, newT, pkgNew, shown, txt, fin, pos>>
 pageVars == <<page, doc, navFlying, gateOn, gateStart, pickPg, unpick, mode,
@@ -296,7 +301,7 @@ Eng == [phase |-> phase, boot |-> boot, resumed |-> resumed, picking |-> picking
         ent |-> ent, stage |-> stage, rep |-> rep, repOf |-> repOf,
         unrep |-> unrep, revised |-> revised, unt |-> unt, bsnap |-> bsnap, asnap |-> asnap,
         pend |-> pend, passReq |-> passReq, gateQ |-> gateQ, modeQ |-> modeQ,
-        traceQ |-> traceQ, tl |-> tl, tlAtPause |-> tlAtPause, dis |-> dis,
+        traceQ |-> traceQ, lateGate |-> lateGate, lateMode |-> lateMode, tl |-> tl, tlAtPause |-> tlAtPause, dis |-> dis,
         kept |-> kept, revLost |-> revLost, gaps |-> gaps, pkg |-> pkg, saves |-> saves,
         pkgHas |-> pkgHas, pkgDis |-> pkgDis, holdPg |-> holdPg,
         keptSn |-> keptSn, newT |-> newT,
@@ -320,6 +325,7 @@ Commit(t) ==   \* t is computed once (TLC passes arguments unevaluated)
     /\ unrep' = s.unrep /\ revised' = s.revised /\ unt' = s.unt /\ bsnap' = s.bsnap
     /\ asnap' = s.asnap /\ pend' = s.pend /\ passReq' = s.passReq
     /\ gateQ' = s.gateQ /\ modeQ' = s.modeQ /\ traceQ' = s.traceQ
+    /\ lateGate' = s.lateGate /\ lateMode' = s.lateMode
     /\ tl' = s.tl /\ tlAtPause' = s.tlAtPause /\ dis' = s.dis /\ kept' = s.kept
     /\ revLost' = s.revLost /\ gaps' = s.gaps /\ pkg' = s.pkg /\ saves' = s.saves
     /\ pkgHas' = s.pkgHas /\ pkgDis' = s.pkgDis /\ holdPg' = s.holdPg
@@ -835,6 +841,7 @@ Record(s) ==
             !.picking = "off", !.traceStarting = TRUE, !.lst = <<>>, !.pend = <<>>,
             !.pgHold = TRUE, !.pgLatest = 0, !.pgReported = FALSE, !.pgLastFill = 0, !.els = {},
             !.pgArriving = "none", !.pgArrival = 0,
+            !.lateGate = Len(s.gateQ), !.lateMode = Len(s.modeQ),
             !.traceQ = Append(@, "start")]
 
 \* L resume
@@ -843,6 +850,7 @@ Resume(s) ==
             !.picking = "off", !.traceStarting = FALSE, !.lst = <<>>, !.pend = <<>>,
             !.pgHold = TRUE, !.pgLatest = 0, !.pgReported = FALSE, !.pgLastFill = 0, !.els = {},
             !.pgArriving = "none", !.pgArrival = 0,
+            !.lateGate = Len(s.gateQ), !.lateMode = Len(s.modeQ),
             !.modeQ = Append(@, "on")]
 
 \* L clearPaused
@@ -1402,6 +1410,7 @@ Init ==
   /\ unt = [e \in Ids |-> "no"]
   /\ bsnap = [e \in Ids |-> 0] /\ asnap = [e \in Ids |-> 0] /\ pend = <<>>
   /\ passReq = [i \in Inputs |-> FALSE] /\ gateQ = <<>> /\ modeQ = <<>> /\ traceQ = <<>>
+  /\ lateGate = 0 /\ lateMode = 0
   /\ tl = {} /\ tlAtPause = {} /\ dis = {} /\ kept = {}
   /\ revLost = [i \in Inputs |-> FALSE] /\ gaps = {}
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}
@@ -1506,7 +1515,7 @@ YouDiscard(e) ==
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-                 passReq, gateQ, modeQ, traceQ, tl, gaps, tlAtPause, kept, revLost,
+                 passReq, gateQ, modeQ, traceQ, lateGate, lateMode, tl, gaps, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
                  pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
@@ -1519,7 +1528,7 @@ YouRestore(e) ==
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, storage, gen, pgHold, pgLatest, pgMoved,
                  lst, ent, stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend,
-                 passReq, gateQ, modeQ, traceQ, tl, gaps, tlAtPause, kept, revLost,
+                 passReq, gateQ, modeQ, traceQ, lateGate, lateMode, tl, gaps, tlAtPause, kept, revLost,
                  pkg, saves, pkgHas, pkgDis, holdPg, keptSn, newT, pkgNew,
                  pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  shown, txt, fin, pos,
@@ -2090,6 +2099,12 @@ RevisionArrives(i) ==
                  revMade, revAt, touched, heldEver, navs, wrong, overtook, surfVars, miscVars>>
   /\ Publish
 
+\* The browser carried out the first request of a queue. An answer to one of
+\* an earlier stretch of recording is no one's (L answersAnEarlierStretch):
+\* what the browser did for it is done all the same.
+GateDone == [Eng EXCEPT !.gateQ = Tail(@), !.lateGate = IF @ > 0 THEN @ - 1 ELSE 0]
+ModeDone == [Eng EXCEPT !.modeQ = Tail(@), !.lateMode = IF @ > 0 THEN @ - 1 ELSE 0]
+
 \* SB holdInputs: one more start for new documents (latest wins), then every
 \* document is switched, then "inputsHeld" is told.
 GateSwitchLands ==
@@ -2100,7 +2115,8 @@ GateSwitchLands ==
                ELSE IF WaitingPg = 0 THEN FALSE ELSE holdPg
      IN /\ gateStart' = IF page = "open" THEN want ELSE gateStart
         /\ gateOn' = IF page = "open" THEN want ELSE gateOn
-        /\ Commit(OnInputsHeld([Eng EXCEPT !.gateQ = Tail(@), !.holdPg = pg], want))
+        /\ Commit(LET s == [GateDone EXCEPT !.holdPg = pg]
+                  IN IF lateGate > 0 THEN s ELSE OnInputsHeld(s, want))
         \* SB holdInputs: once the pages hold inputs back, the page opened
         \* blank goes to its address (SB opening)
         /\ navFlying' = (navFlying \/ (want /\ Opening))
@@ -2116,26 +2132,26 @@ ModeLands ==
   /\ LET m == Head(modeQ) IN
      CASE m = "on" ->
             /\ mode' = "rec"
-            /\ Commit(OnReporting([Eng EXCEPT !.modeQ = Tail(@)], TRUE))
+            /\ Commit(IF lateMode > 0 THEN ModeDone ELSE OnReporting(ModeDone, TRUE))
             /\ UNCHANGED <<pickPg, unpick>>
        \* Answered once every report the pages sent, and every report still
        \* being read, has been told (SB reportInteractions, everyReportDelivered).
        [] m = "off" ->
             /\ \A k \in Inputs : ev[k] # "flying" /\ ~revFly[k]
             /\ mode' = "none"
-            /\ Commit(OnReporting([Eng EXCEPT !.modeQ = Tail(@)], FALSE))
+            /\ Commit(IF lateMode > 0 THEN ModeDone ELSE OnReporting(ModeDone, FALSE))
             /\ UNCHANGED <<pickPg, unpick>>
        [] m = "pickOn" ->
             /\ pickPg' = (page = "open") /\ unpick' = FALSE
             /\ mode' = "pick"
-            /\ Commit(OnPicking([Eng EXCEPT !.modeQ = Tail(@)], TRUE))
+            /\ Commit(OnPicking(ModeDone, TRUE))
        \* SB pick(false): Playwright's mode first, and the engine hears it; the
        \* open documents' gates are told after (GatesUnpick).
        [] OTHER ->
             /\ unpick' = (unpick \/ pickPg)
             /\ mode' = IF mode = "pick" THEN "rec" ELSE mode
-            /\ Commit(IF mode = "pick" THEN OnPicking([Eng EXCEPT !.modeQ = Tail(@)], FALSE)
-                      ELSE [Eng EXCEPT !.modeQ = Tail(@)])
+            /\ Commit(IF mode = "pick" THEN OnPicking(ModeDone, FALSE)
+                      ELSE ModeDone)
             /\ UNCHANGED <<pickPg>>
   /\ UNCHANGED <<page, doc, navFlying, gateOn, gateStart, tracing, clock, docOf, readFly, seen,
                  personVars, surfVars, miscVars>>
@@ -2164,7 +2180,7 @@ SavedArrives ==
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
+                 modeQ, traceQ, lateGate, lateMode, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
                  pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
@@ -2193,7 +2209,7 @@ PackageWriteFails ==
   /\ UNCHANGED <<boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, saves,
+                 modeQ, traceQ, lateGate, lateMode, tl, gaps, tlAtPause, dis, kept, revLost, saves,
                  holdPg, keptSn, newT, shown, txt, fin, pos,
                  pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
@@ -2201,12 +2217,13 @@ PackageWriteFails ==
 
 \* L failed for startTrace, reportInteractions or holdInputs while Record
 \* waits for it (StartFails): the browser cannot carry out the request Record
-\* waits for now, and nothing else comes of it.
+\* waits for now, and nothing else comes of it. A request of an earlier
+\* stretch that fails is told to no one, as its answer (GateDone, ModeDone).
 StartRequestFails ==
   /\ StartFails /\ phase = "recording" /\ boot # "none" /\ ~resumed
   /\ CASE boot = "trace" -> traceQ # <<>> /\ Head(traceQ) = "start"
-       [] boot = "report" -> modeQ # <<>> /\ Head(modeQ) = "on"
-       [] OTHER -> gateQ # <<>> /\ Head(gateQ) = TRUE
+       [] boot = "report" -> modeQ # <<>> /\ Head(modeQ) = "on" /\ lateMode = 0
+       [] OTHER -> gateQ # <<>> /\ Head(gateQ) = TRUE /\ lateGate = 0
   /\ Commit(CannotStart(CASE boot = "trace" -> [Eng EXCEPT !.traceQ = Tail(@)]
                           [] boot = "report" -> [Eng EXCEPT !.modeQ = Tail(@)]
                           [] OTHER -> [Eng EXCEPT !.gateQ = Tail(@)]))
@@ -2228,7 +2245,7 @@ StorageLands ==
   /\ UNCHANGED <<phase, boot, resumed, picking, goal, gateOffAsked, gateOff, finals, switchingOff,
                  traceStarting, discarding, stopping, savedTold, gen, pgHold, pgLatest, pgMoved, lst, ent,
                  stage, rep, repOf, unrep, revised, unt, bsnap, asnap, pend, passReq, gateQ,
-                 modeQ, traceQ, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
+                 modeQ, traceQ, lateGate, lateMode, tl, gaps, tlAtPause, dis, kept, revLost, pkg, saves, pkgHas,
                  pkgDis, holdPg, keptSn, newT, pkgNew, shown, txt, fin, pos,
                  pgReported, pgLastFill, els, pic, pgArriving, pgArrival, prs, arrQ, sbPress, leftOpen,
                  pageVars, personVars, surfVars, miscVars>>
@@ -2427,9 +2444,10 @@ OnItsOwn ==
 \* X3 and X5 are rule 13a, and R03b is 13b. S1 to S4 are the storage save's
 \* (--save-storage). F1 to F7 are the rules of typed text in the window. N1
 \* to N6 are narrower versions of rule 12, each for its own shortest path.
-\* P1 to P39 are probes: each must break, which shows the model reaches that
+\* P1 to P41 are probes: each must break, which shows the model reaches that
 \* situation. L1 and L2 are progress, checked with fairness (Progress.cfg).
-\* X14 to X17 are a press no click followed (#1529).
+\* X14 to X17 are a press no click followed (#1529). X18 and X19 are an
+\* answer to an earlier stretch of recording (#2002).
 \* X1p is rule 11 with a press left out.
 \* Also checked: X4, X6, X7, X10, X11, X12a, X13, X13e and D1, and the variants R03a to
 \* R03c, R04v, R06_DecisionsChangeOnlyByAPress, X3v, F1v, F3_FinalKeepsItsChanges,
@@ -2677,6 +2695,20 @@ X17_FocusOnlyPressIsNoStep ==
   \A e \in prs : (Kept(e) /\ ~made[In(e)].acts)
                    => (asnap[e] = 0 \/ bsnap[e] \notin keptSn \/ asnap[e] \notin keptSn
                        \/ unt[e] # "early")
+
+\* Record and Continue are answered by what they asked for themselves
+\* (#2002): once the button shows recording, the recording's trace runs,
+\* Playwright reports and the page holds inputs.
+X18_AnsweredOnceItRecords ==
+  (phase = "recording" /\ boot = "none")
+    => /\ tracing = "on"
+       /\ mode # "none"
+       /\ (page = "open" => gateOn)
+\* A wrap-up counts the page's inputs as let go only once they are: the
+\* answer to an earlier Stop does not say so (#2002). Clear while paused has
+\* nothing under way, and does not ask.
+X19_LetGoOnceThePageDid ==
+  (phase = "wrap" /\ ~discarding /\ gateOff) => (page = "open" => ~gateOn)
 
 \* 13a. Nothing done while recording is thrown away. Gives way for typing
 \*      once the five-second time limit passes (a click is kept as a
@@ -2983,6 +3015,13 @@ P34_NeverRecordsAPress == ~\E e \in prs : Kept(e)
 \* A press released on an element above it, behind an input the gate held:
 \* its click is swallowed (StrayClick).
 P39_NeverSwallowsAStrayClick == ~\E i \in Inputs : kind[i] = "stray" /\ hits[i] = 0
+\* An answer to an earlier stretch is on its way while Record waits for its
+\* own, and while Continue does, one to the Stop before it: no button stops
+\* a Record or a Continue that is not answered (#2002).
+P40_NeverRecordsWithALateAnswer ==
+  ~(phase = "recording" /\ ~resumed /\ boot # "none" /\ lateMode > 0 /\ Head(modeQ) = "on")
+P41_NeverContinuesWithALateAnswer ==
+  ~(phase = "recording" /\ resumed /\ boot # "none" /\ lateGate > 0)
 P35_NeverLeavesOutAPressItWrote == ~\E e \in prs : e \in tl /\ ~Kept(e)
 P36_NeverStartsAPressFromTheArrivalRead ==
   ~\E e \in prs : InL(Eng, e) /\ pgArrival # 0 /\ bsnap[e] = pgArrival
@@ -3117,6 +3156,7 @@ StartedRecording ==
   /\ unt = [e \in Ids |-> "no"]
   /\ bsnap = [e \in Ids |-> 0] /\ asnap = [e \in Ids |-> 0] /\ pend = <<>>
   /\ passReq = [i \in Inputs |-> FALSE] /\ gateQ = <<>> /\ modeQ = <<>> /\ traceQ = <<>>
+  /\ lateGate = 0 /\ lateMode = 0
   /\ tl = {} /\ tlAtPause = {} /\ dis = {} /\ kept = {}
   /\ revLost = [i \in Inputs |-> FALSE] /\ gaps = {}
   /\ pkg = "none" /\ saves = 0 /\ pkgHas = {} /\ pkgDis = {}

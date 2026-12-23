@@ -3375,6 +3375,18 @@ const toldSince = (
     .poll(() => browser.told.slice(since).some(matches), { timeout: 10_000 })
     .toBe(true);
 
+it("repeats in each answer which stretch of recording asked for it, so that a late one is not taken for the next one's", async () => {
+  const browser = await onStockPlaywright(BUTTONS);
+
+  await browser.ask({ kind: "startTrace", stretch: 2 });
+  await browser.ask({ kind: "reportInteractions", on: true, stretch: 3 });
+  await browser.ask({ kind: "holdInputs", on: true, stretch: 4 });
+
+  await browser.toldOf("traceStarted", ({ stretch }) => stretch === 2);
+  await browser.toldOf("reportingInteractions", ({ stretch }) => stretch === 3);
+  await browser.toldOf("inputsHeld", ({ stretch }) => stretch === 4);
+});
+
 /** Stop and Continue, in the order the engine asks for them, each request
  * once the one before is answered: Stop lets inputs through, then switches
  * Playwright's recorder off; Continue switches it on, then holds inputs. */

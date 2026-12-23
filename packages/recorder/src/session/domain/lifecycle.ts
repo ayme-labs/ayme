@@ -55,9 +55,12 @@ export type BrowserSignal =
     }
   | { readonly kind: "browserGone" }
   /** Playwright reports Interactions from now on, or no longer does. */
-  | { readonly kind: "reportingInteractions"; readonly on: boolean }
+  | ({
+      readonly kind: "reportingInteractions";
+      readonly on: boolean;
+    } & OfStretch)
   /** Every page confirms that it holds inputs back, or that it no longer does. */
-  | { readonly kind: "inputsHeld"; readonly on: boolean }
+  | ({ readonly kind: "inputsHeld"; readonly on: boolean } & OfStretch)
   /** A page held an input back: it has not reached the page yet, unless it
    * is a click that says when it did (`reachedAt`). */
   | {
@@ -171,7 +174,7 @@ export type BrowserSignal =
       readonly found: boolean;
     }
   /** The trace is started, as "startTrace" asked: snapshots may be marked. */
-  | { readonly kind: "traceStarted" }
+  | ({ readonly kind: "traceStarted" } & OfStretch)
   /** The trace is thrown away, as "stopTrace" without `keep` asked. */
   | { readonly kind: "traceDiscarded" }
   /** The storage state is saved, as "saveStorage" asked, or there was no
@@ -228,6 +231,12 @@ export type HeldInput =
   /** A key typed while an earlier input was held: it waits its turn. */
   | { readonly kind: "typing" };
 
+/** Which stretch of recording a request belongs to, repeated by its answer.
+ * Every Record and every Continue starts one, and a wrap-up that gives up
+ * leaves its requests unanswered: their answers can come once another
+ * stretch asked for the same (#2002). Absent for the first. */
+export type OfStretch = { readonly stretch?: number };
+
 /**
  * One thing the engine asks of the recorded browser. The browser takes a
  * request and returns at once; what comes of it is told later, as a
@@ -237,12 +246,12 @@ export type HeldInput =
 export type BrowserRequest =
   /** Have Playwright report Interactions from now on, or no longer: its own
    * recorder is switched on or off. Answered by "reportingInteractions". */
-  | { readonly kind: "reportInteractions"; readonly on: boolean }
+  | ({ readonly kind: "reportInteractions"; readonly on: boolean } & OfStretch)
   /** Hold inputs back in every page, or stop doing so. Answered by
    * "inputsHeld" once every page has confirmed. A page that stops also
    * stops holding what follows a held input, once nothing it held waits to
    * be passed on. */
-  | { readonly kind: "holdInputs"; readonly on: boolean }
+  | ({ readonly kind: "holdInputs"; readonly on: boolean } & OfStretch)
   /** Answered by "snapshotTaken" with a snapshot of this id. */
   | {
       readonly kind: "takeSnapshot";
@@ -271,7 +280,7 @@ export type BrowserRequest =
       readonly upTo: InputId | null;
     }
   /** Start the recording's one trace. Answered by "traceStarted". */
-  | { readonly kind: "startTrace" }
+  | ({ readonly kind: "startTrace" } & OfStretch)
   /** Stop the trace. Kept, it is answered by "traceStopped"; thrown away, by
    * "traceDiscarded". The browser holds neither request back behind another
    * of its own: the lifecycle asks for the next one when the last is
@@ -642,6 +651,12 @@ export type LifecycleState = {
    * after Clear and Record has a name of its own, so the late answer of one
    * asked before is no one's. It goes from one phase to the next. */
   readonly readsAsked?: number;
+  /** The stretch of recording last started (`OfStretch`). It goes from one
+   * phase to the next. */
+  readonly stretch?: number;
+  /** The stretch the last Record started: the recording's one trace is
+   * started there, whatever Continue starts after it. */
+  readonly recordedFrom?: number;
 } & (
   | { readonly phase: "notRecording" }
   | ({
@@ -807,8 +822,50 @@ const endingOf = (state: LifecycleState) =>
 const discarding = (state: LifecycleState) =>
   wrappingUpOf(state)?.discardingTrace ?? endingOf(state)?.discardingTrace;
 
+/** Whether it answers a request of a stretch of recording that is over: a
+ * wrap-up gave up waiting for it, and what the stretch under way asked for
+ * itself is not answered by it. */
+function answersAnEarlierStretch(
+  state: LifecycleState,
+  happening: Happening
+): boolean {
+  const answered =
+    happening.kind === "requestFailed" ? happening.request : happening;
+  switch (answered.kind) {
+    case "startTrace":
+    case "traceStarted":
+      return (answered.stretch ?? 1) !== (state.recordedFrom ?? 0);
+    case "reportInteractions":
+    case "reportingInteractions":
+    case "holdInputs":
+    case "inputsHeld":
+      return (answered.stretch ?? 1) !== (state.stretch ?? 0);
+    default:
+      return false;
+  }
+}
+
+/** What is asked, with the stretch of recording it is asked in. */
+function askedIn(stretch: number, item: ToDo): ToDo {
+  if (item.kind !== "browser" || stretch === 1) return item;
+  switch (item.ask.kind) {
+    case "startTrace":
+    case "reportInteractions":
+    case "holdInputs":
+      return { ...item, ask: { ...item.ask, stretch } };
+    default:
+      return item;
+  }
+}
+
 export function step(state: LifecycleState, happening: Happening): Step {
+  if (answersAnEarlierStretch(state, happening)) return stay(state);
   const next = stepOf(state, happening);
+  const started =
+    next.state.phase === "recording" && state.phase !== "recording"
+      ? next.state
+      : null;
+  const stretch = (state.stretch ?? 0) + (started ? 1 : 0);
   const highlights = next.state.highlights ?? state.highlights ?? 0;
   // A highlight is drawn only while recording or paused: what is drawn is
   // cleared when the recorder leaves both.
@@ -824,10 +881,14 @@ export function step(state: LifecycleState, happening: Happening): Step {
       highlights: leaves ? highlights + 1 : highlights,
       savesStorage: state.savesStorage,
       readsAsked: Math.max(state.readsAsked ?? 0, asked),
+      stretch,
+      recordedFrom:
+        started && !started.resumed ? stretch : (state.recordedFrom ?? 0),
     },
-    todo: leaves
+    todo: (leaves
       ? [...next.todo, drawHighlight(highlights + 1, null)]
-      : next.todo,
+      : next.todo
+    ).map((item) => askedIn(stretch, item)),
   };
 }
 
@@ -3251,7 +3312,7 @@ const switchedOff = (
   state: LifecycleState,
   what: "reportInteractions" | "holdInputs"
 ) =>
-  step(
+  stepOf(
     state,
     what === "holdInputs"
       ? { kind: "inputsHeld", on: false }
@@ -3268,7 +3329,7 @@ const traceNotStarted = (
   reason: string
 ) =>
   state.phase === "wrappingUp"
-    ? step(state, { kind: "traceStarted" })
+    ? stepOf(state, { kind: "traceStarted" })
     : cannotStart(state, request, reason);
 
 /**

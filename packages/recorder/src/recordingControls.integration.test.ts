@@ -290,8 +290,8 @@ describe("Continue", () => {
     } as const;
     await browser.asks(resumedAt);
     expect(browser.asked.slice(askedWhenPaused, askedWhenPaused + 3)).toEqual([
-      { kind: "reportInteractions", on: true },
-      { kind: "holdInputs", on: true },
+      { kind: "reportInteractions", on: true, stretch: 2 },
+      { kind: "holdInputs", on: true, stretch: 2 },
       resumedAt,
     ]);
     // No Visit was started, and the earlier entry is still there.

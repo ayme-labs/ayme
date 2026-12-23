@@ -226,9 +226,9 @@ export async function startScriptedRecorder(
   const answer = (request: BrowserRequest) => {
     switch (request.kind) {
       case "reportInteractions":
-        return tell({ kind: "reportingInteractions", on: request.on });
+        return tell({ ...request, kind: "reportingInteractions" });
       case "holdInputs": {
-        const confirm = () => tell({ kind: "inputsHeld", on: request.on });
+        const confirm = () => tell({ ...request, kind: "inputsHeld" });
         if (confirmationsHeld) confirmationsHeld.push(confirm);
         else confirm();
         return;
@@ -267,7 +267,7 @@ export async function startScriptedRecorder(
         settling = request;
         return;
       case "startTrace":
-        return answerTrace(() => tell({ kind: "traceStarted" }));
+        return answerTrace(() => tell({ ...request, kind: "traceStarted" }));
       case "stopTrace": {
         // A thrown-away trace is told gone; a kept one is written, and told
         // of once it is.
