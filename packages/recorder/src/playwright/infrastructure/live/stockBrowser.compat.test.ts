@@ -1524,9 +1524,15 @@ it("gives the element a person picks for an assertion the ref the adapter's own 
     expect.stringMatching(/^e\d+$/),
   ]);
 
+  // Each pick's own signals: an earlier pick's would let a click go out
+  // before picking is on, or hide that picking never ended (#1808).
+  const pickingTold = (on: boolean) =>
+    browser.told.filter(
+      (signal) => signal.kind === "picking" && signal.on === on
+    ).length;
   for (const [index, [element, ref]] of picks.entries()) {
     await browser.ask({ kind: "pick", on: true });
-    await browser.toldOf("picking", ({ on }) => on);
+    await expect.poll(() => pickingTold(true)).toBe(index + 1);
     await browser.click(element);
     await expect
       .poll(
@@ -1542,7 +1548,7 @@ it("gives the element a person picks for an assertion the ref the adapter's own 
       type: "assertVisible",
       snapshotTarget: ref,
     });
-    await browser.toldOf("picking", ({ on }) => !on);
+    await expect.poll(() => pickingTold(false)).toBe(index + 1);
   }
 });
 
