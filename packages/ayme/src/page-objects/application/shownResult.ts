@@ -8,9 +8,10 @@ import {
 /** Above this many characters, a text is cut: it is there for an agent to
  * read, and Node's own limits still let a list of lists print millions. */
 const MAX_TEXT = 4_000;
-/** Two fields that every object of Playwright's own has, one after the other,
- * as Node prints them: where they show, so do pages of Playwright's insides,
- * whether of a Page returned or of a Page Object that holds one. */
+/** Two fields that Playwright's objects for what is in the browser have, one
+ * after the other, as Node prints them. Its other objects, such as a Keyboard,
+ * hold one that has them, and so do most Page Objects: where the fields show,
+ * so do pages of Playwright's insides. */
 const PLAYWRIGHT_INSIDES = /\b_type: '\w+',\s+_guid: '/;
 /** How Playwright prints an APIResponse. Every header follows, which after a
  * login is the session cookie, so an agent is shown no more than this. */
@@ -113,39 +114,40 @@ function nodePrints(read: () => unknown): string | undefined {
   return text;
 }
 
+/** How a value says what `inspect` prints of it. */
+const INSPECT = Symbol.for("nodejs.util.inspect.custom");
+/** How many levels below a value `inspect` opens, unless told otherwise. */
+const DEPTH = 2;
+
 /**
  * A copy of `value` for `inspect`, which prints it as it would `value` but for
- * two things that would bury the rest of it: an error is its message, without
- * its stack, and an instance that shows Playwright's insides is its class name
- * alone. Each instance prints only once `inspect` reaches it.
+ * what would bury the rest of it or show a cookie: an error is its message
+ * alone, an APIResponse its status, and an instance that shows Playwright's
+ * insides its class name. An instance prints on its own, so its fields show
+ * however deep it stands, and only once `inspect` reaches it. Inside one,
+ * `inInstance`, others are copied like plain objects, which ends at a value
+ * that contains itself: `above` has the copies of what `value` is in.
  */
 function readable(
   value: unknown,
-  copies = new Map<unknown, unknown>()
+  inInstance = false,
+  levels = DEPTH,
+  above: ReadonlyMap<unknown, unknown> = new Map()
 ): unknown {
   if (
     (typeof value !== "object" && typeof value !== "function") ||
     value === null
   )
     return value;
-  // A value that contains itself has a copy that does.
-  if (copies.has(value)) return copies.get(value);
-  const copy = emptyLike(value);
-  if (!copy)
-    return {
-      [Symbol.for("nodejs.util.inspect.custom")]: () => {
-        // As Node writes an error without a stack.
-        if (value instanceof Error) return `[${String(value)}]`;
-        const text = nodePrints(() => value);
-        if (text === undefined || PLAYWRIGHT_INSIDES.test(text))
-          return classNameOf(value);
-        const response = API_RESPONSE.exec(text);
-        if (!response) return text;
-        return response.index === 0 ? response[0] : classNameOf(value);
-      },
-    };
-  copies.set(value, copy);
-  const read = (item: unknown) => readable(item, copies);
+  if (above.has(value)) return above.get(value);
+  const copy =
+    emptyLike(value) ?? (inInstance && isItsFields(value) ? {} : undefined);
+  if (!copy) return { [INSPECT]: () => instanceText(value) };
+  // `inspect` names what is this deep without opening it.
+  if (levels < 0) return value;
+  const copies = new Map(above).set(value, copy);
+  const read = (item: unknown) =>
+    readable(item, inInstance, levels - 1, copies);
   if (value instanceof Map)
     for (const [key, item] of value)
       (copy as typeof value).set(read(key), read(item));
@@ -165,13 +167,38 @@ function readable(
   return Object.setPrototypeOf(copy, Object.getPrototypeOf(value) as object);
 }
 
+/** What the answer shows of `value`, an instance of a class or a function. */
+function instanceText(value: object): string {
+  // As Node writes an error without a stack.
+  if (value instanceof Error) return `[${String(value)}]`;
+  const text = nodePrints(() => value);
+  if (text === undefined || PLAYWRIGHT_INSIDES.test(text))
+    return classNameOf(value);
+  const response = API_RESPONSE.exec(text);
+  if (response) return response.index === 0 ? response[0] : classNameOf(value);
+  // Again, for the errors in its fields.
+  return (
+    nodePrints(() => (isItsFields(value) ? readable(value, true) : value)) ??
+    text
+  );
+}
+
 /** An empty value of the kind `value` is, or undefined when it is an instance
- * of a class whose fields may not be all there is to it, such as a Date. */
+ * of a class, a Map, a Set or an array aside. */
 function emptyLike(value: object): object | undefined {
   if (value instanceof Map) return new Map();
   if (value instanceof Set) return new Set();
   if (Array.isArray(value)) return [];
   return isPlain(value) ? {} : undefined;
+}
+
+/** Whether `inspect` prints the fields of `value`, an instance, and no more: a
+ * Date or an Error has a tag of its own, and a URL its own way to print. */
+function isItsFields(value: object): boolean {
+  return (
+    Object.prototype.toString.call(value) === "[object Object]" &&
+    !(INSPECT in value)
+  );
 }
 
 /** The class of `value` as `inspect` writes one it does not open: `[Page]`. */

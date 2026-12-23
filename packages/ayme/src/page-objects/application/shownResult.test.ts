@@ -149,6 +149,60 @@ describe("a result JSON has no form for", () => {
     );
   });
 
+  describe("an error inside an instance of the project's own", () => {
+    class SaveResult {
+      declare parent?: SaveResult;
+      constructor(readonly detail: unknown) {}
+    }
+    const taken = Object.assign(
+      new Error("Taken.", { cause: new Error("Offline.") }),
+      { code: "E_TAKEN" }
+    );
+    const nested = new SaveResult(taken);
+    nested.parent = new SaveResult(nested);
+    nested.parent.parent = nested;
+
+    it.each([
+      [new SaveResult(taken), "SaveResult { detail: [Error: Taken.] }"],
+      [
+        { result: new SaveResult([taken]) },
+        "{ result: SaveResult { detail: [ [Error: Taken.] ] } }",
+      ],
+      [
+        new SaveResult(new Map([["name", { taken }]])),
+        "SaveResult { detail: Map(1) { 'name' => { taken: [Error: Taken.] } } }",
+      ],
+      [
+        new SaveResult(new SaveResult(taken)),
+        "SaveResult { detail: SaveResult { detail: [Error: Taken.] } }",
+      ],
+      [
+        nested,
+        "<ref *1> SaveResult { detail: [Error: Taken.], parent: SaveResult { detail: [Circular *1], parent: [Circular *1] } }",
+      ],
+      [
+        new SaveResult({ at: new Date(0), taken }),
+        "SaveResult { detail: { at: 1970-01-01T00:00:00.000Z, taken: [Error: Taken.] } }",
+      ],
+    ])("prints its message alone: %#", (value, text) => {
+      const { resultText } = shown(value);
+
+      expect(resultText!.replace(/\s+/g, " ")).toBe(text);
+    });
+
+    it("prints as an instance prints itself, where it does", () => {
+      class Failure extends SaveResult {
+        [inspect.custom]() {
+          return `Failure\n    at line 1`;
+        }
+      }
+
+      expect(shown(new Failure(taken)).resultText).toBe(
+        "Failure\n    at line 1"
+      );
+    });
+  });
+
   it.each([
     [dialog, "[Dialog]"],
     [new _Page(), "[Page]"],
@@ -278,7 +332,7 @@ describe("a result that cannot be read, of an action that ran", () => {
       { name: "Ada", order: throwing },
       "{ name: 'Ada', order: { total: [Getter] } }",
     ],
-    ["a list too deep to walk", deep, "[Array]"],
+    ["a list too deep to walk", deep, "[ [ [ [Array] ] ] ]"],
     ["a value that writes itself as nothing", unwritten, "{ a: 1 }"],
   ])("still answers, for %s", (_, value, resultText) => {
     expect(shown(value)).toStrictEqual({ resultText });

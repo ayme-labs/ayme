@@ -113,7 +113,7 @@ describe("Page Object Action results", () => {
     });
   });
 
-  it("names each of Playwright's own objects by its class alone, however deep it is, so none shows a header or a cookie", async () => {
+  it("names a Response, a Request, an APIRequestContext, a BrowserContext and a Browser by their class alone, so none shows a header or a cookie", async () => {
     class Visit {
       constructor(readonly seen: object) {}
     }
