@@ -121,7 +121,9 @@ export class RunCard extends PanelPart {
   /** That the item the person picked is gone from the page; absent until it is. */
   @ayme.child
   get goneItem(): Locator {
-    return this.root.getByRole("status", { name: "Picked instance" });
+    return this.root
+      .getByRole("status", { name: "Picked instance" })
+      .locator("p");
   }
 
   /** What a screen reader hears while a press waits for its turn or runs. */

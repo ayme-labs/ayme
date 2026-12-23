@@ -1361,6 +1361,9 @@ describe("a rooted action, once the items on the page change", () => {
     await card.fill({ text: "Oat milk" });
     await card.pickItem("Eggs");
     expect(await card.goneItem.count()).toBe(0);
+    // A screen reader can miss what a region says as the region appears.
+    const region = card.root.getByRole("status", { name: "Picked instance" });
+    expect(await region.count()).toBe(1);
 
     change({ items: [milk, jamSecond] });
 
