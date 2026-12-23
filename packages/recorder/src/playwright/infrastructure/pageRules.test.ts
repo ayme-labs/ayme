@@ -21,6 +21,7 @@ import {
   modifierMask,
   modifiersOf,
   namedByContent,
+  notExposedThere,
   ownRefOf,
   pressedElements,
   reachesPlaywright,
@@ -231,6 +232,29 @@ describe("the element under a point, through open shadow roots", () => {
 
   it("is none where the document has none", () => {
     expect(innermost<string>(null, inside({}))).toBeNull();
+  });
+});
+
+describe("which answer to a page's call comes from a client that did not expose the function", () => {
+  const answer = (error: unknown) => ({ name: "held", error });
+
+  it("is Playwright's error that this function is not exposed", () => {
+    expect(
+      notExposedThere(answer(new Error('Function "held" is not exposed')))
+    ).toBe(true);
+  });
+
+  it("is no other answer: a result, another error, one that only quotes it or names another function, or a thrown value that is no error", () => {
+    expect(notExposedThere({ name: "held" })).toBe(false);
+    for (const error of [
+      new Error("held failed"),
+      new Error('Caused by: Function "held" is not exposed'),
+      new Error('Function "other" is not exposed'),
+      'Function "held" is not exposed',
+      null,
+      undefined,
+    ])
+      expect(notExposedThere(answer(error))).toBe(false);
   });
 });
 
