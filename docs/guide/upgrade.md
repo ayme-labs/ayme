@@ -25,7 +25,23 @@ What to change in your project when you move to a new release of ayme.
 
 - **Two Page Object classes with one name**: an array an action returns now counts for the rule that a model reaches no two classes of one name. If the build says `reaches two different classes named "Row"`, rename one.
 
-- **`EXCLUDE_ATTRIBUTE` from `@ayme-dev/ayme`**: `@ayme-dev/ayme` no longer exports it. Write the attribute's name, `"data-ayme-exclude"`, in its place. The attribute works as before: an element that carries it, and everything inside it, stays out of what ayme reads and acts on.
+- **An `@ayme.action` on an overloaded method**: the build now fails. Up to 0.5 such a method silently became no tool.
+
+  ```text
+  Page Object Action TasksPage.addTask is overloaded; only a method without overloads can be a Page Object Action.
+  ```
+
+  Give the method one signature, or take `@ayme.action` off it. The mark counts on a class your model extends too: when your model overrides that method with one of its own, take the mark off the base class's method, and the model's own stays a tool.
+
+- **An `@ayme.action` whose name is not an identifier**, such as `"archive-item"()`: the build now fails. Up to 0.5 it silently became no tool.
+
+  ```text
+  Page Object Action TasksPage."archive-item" is not named by an identifier; only a method with an identifier name can be a Page Object Action.
+  ```
+
+  Rename the method, for example to `archiveItem`.
+
+- **`EXCLUDE_ATTRIBUTE` from `@ayme-dev/ayme`**: `@ayme-dev/ayme` no longer exports it, so TypeScript reports `has no exported member 'EXCLUDE_ATTRIBUTE'`, and a Session whose Page Objects import it does not start: `does not provide an export named 'EXCLUDE_ATTRIBUTE'`. Write the attribute's name, `"data-ayme-exclude"`, in its place. The attribute works as before: an element that carries it, and everything inside it, stays out of what ayme reads and acts on.
 
 ## From 0.4 to 0.5
 
