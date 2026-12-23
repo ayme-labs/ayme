@@ -32,8 +32,7 @@ function lookOf(
   const targets = refs.map((ref) => ({ path: ref, locator: ref, ref }));
   return {
     state: {
-      projected: { roots: [] },
-      refs,
+      elements: refs.map((ref) => ({ ref, label: ref })),
       targets,
       targetsByRef: {},
       rootedInstances: {},

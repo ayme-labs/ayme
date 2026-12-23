@@ -57,8 +57,7 @@ const cartDefinition = {
   actions: [],
 } as unknown as PomDefinition;
 const look: Omit<InspectorLook, "interactionRefs"> = {
-  projected: { roots: [] },
-  refs: ["e3"],
+  elements: [{ ref: "e3", label: "Save" }],
   targets: [{ path: "Cart.save", locator: "button", ref: "e3" }],
   targetsByRef: { e3: ["Cart.save"] },
   rootedInstances: {},

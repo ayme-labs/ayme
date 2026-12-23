@@ -419,7 +419,7 @@ describe("live Page Object availability", () => {
     });
     const hidden = await lookAtPage(host);
     expect(hidden.text).toBe("");
-    expect(hidden.look.refs).not.toContain(ref);
+    expect(hidden.look.elements.map(({ ref }) => ref)).not.toContain(ref);
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     await page
       .locator("#sidebar")

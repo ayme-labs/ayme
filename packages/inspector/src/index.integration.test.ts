@@ -118,9 +118,9 @@ it("leaves the Inspector UI out of the look of the engine the page hosts", async
   await Promise.resolve();
 
   const look = (await port.request("look", undefined)) as {
-    projected: unknown;
+    elements: unknown;
   };
-  const state = JSON.stringify(look.projected);
+  const state = JSON.stringify(look.elements);
 
   expect(state).toContain("Consumer application");
   // The panel is titled and labelled "ayme"; the host page never says it.

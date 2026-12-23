@@ -30,8 +30,7 @@ afterEach(() => {
 function fixturePort() {
   const state = { ...emptyInspectorState, revision: 1 };
   const look: InspectorLook = {
-    projected: { roots: [] },
-    refs: [],
+    elements: [],
     targets: [],
     targetsByRef: {},
     rootedInstances: {},

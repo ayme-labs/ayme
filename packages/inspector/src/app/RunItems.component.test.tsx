@@ -3,7 +3,6 @@ import { createPage } from "@ayme-dev/playwright-lite";
 
 import type { InspectorPageObject } from "@ayme-dev/ayme/inspector";
 
-import { forest, node } from "../../testing/structure/projected";
 import { renderInspector } from "./renderInspector";
 import { startedAyme, type PageFixture } from "../../testing/tools/startedAyme";
 import { Inspector } from "../../testing";
@@ -82,13 +81,6 @@ beforeEach(() => {
   const [milk, eggs] = host.querySelectorAll("li");
 
   fixture = {
-    projected: forest(
-      node(
-        { ref: "e1", role: "list", name: "Items" },
-        node({ ref: "e2", role: "listitem" }, "Milk"),
-        node({ ref: "e3", role: "listitem" }, "Eggs")
-      )
-    ),
     elementsByRef: new Map<string, Element>([
       ["e1", host],
       ["e2", milk!],
@@ -179,14 +171,6 @@ it("names the item of an agent's Run on an item just added, once a look has it",
   const bread = document.createElement("li");
   bread.textContent = "Bread";
   startedAyme.setPage({
-    projected: forest(
-      node(
-        { ref: "e1", role: "list", name: "Items" },
-        node({ ref: "e2", role: "listitem" }, "Milk"),
-        node({ ref: "e3", role: "listitem" }, "Eggs"),
-        node({ ref: "e4", role: "listitem" }, "Bread")
-      )
-    ),
     elementsByRef: new Map([...fixture.elementsByRef!, ["e4", bread]]),
     targets: [
       ...fixture.targets!,

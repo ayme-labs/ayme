@@ -1,10 +1,6 @@
 // The Inspector's look at a Host's page as plain data, over the stores it
 // is handed: the Page-keyed twin of inspectorLook.ts, which reads the
 // browser's own document, so that the ./playwright entry needs no document.
-import type {
-  AriaRef,
-  ProjectedStructuralNode,
-} from "@ayme-dev/core/structural-observation";
 import type { PomRegistry } from "../page-objects/application";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
 import type {
@@ -46,13 +42,12 @@ export async function lookAtInspectorStateOf({
     ]),
   ];
   const labelled = await labels(held);
-  const shown = held.flatMap((ref, index) => {
+  const elements = held.flatMap((ref, index) => {
     const label = labelled[index];
     return label === undefined ? [] : [{ ref, label }];
   });
-  const refs = shown.map(({ ref }) => ref);
   // A target or instance names its element by a ref of the look, or by none.
-  const inLook = new Set<string>(refs);
+  const inLook = new Set(elements.map(({ ref }) => ref));
   const refOf = (ref: string): string | undefined =>
     inLook.has(ref) ? ref : undefined;
 
@@ -87,27 +82,12 @@ export async function lookAtInspectorStateOf({
     });
 
   return {
-    projected: { roots: shown.map(elementNode) },
-    refs,
+    elements,
     targets: plainTargets,
     targetsByRef,
     rootedInstances,
   };
 }
-
-/** An element of a look, in the shape the Inspector reads. */
-const elementNode = ({ ref, label }: { ref: string; label: string }) =>
-  ({
-    ref: ref as AriaRef,
-    prefixes: [],
-    role: "generic",
-    name: label,
-    state: {},
-    cursorPointer: false,
-    properties: [],
-    children: [],
-    compact: false,
-  }) as unknown as ProjectedStructuralNode;
 
 /** The Page Objects registered in `registry` as plain data: no instance, and sets as lists. */
 export function registeredPageObjects(

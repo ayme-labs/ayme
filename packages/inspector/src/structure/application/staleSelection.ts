@@ -1,4 +1,4 @@
-import type { StructureTree } from "../domain/structure";
+import type { PageElement } from "../domain/pageElements";
 import { memberResolves } from "../domain/memberSelection";
 import type { Selection } from "../../navigation/domain";
 
@@ -18,7 +18,7 @@ export function isStaleSelection(
   selection: Selection,
   {
     hasView,
-    structure,
+    elements,
     pageStateRead,
     within,
     known,
@@ -26,7 +26,8 @@ export function isStaleSelection(
   }: {
     /** Whether some lens shows a view of the selection. */
     hasView: boolean;
-    structure: StructureTree;
+    /** The elements of the latest look. */
+    elements: readonly PageElement[];
     pageStateRead: boolean;
     /** The paths of what a member path names and of everything inside it. */
     within: (path: string) => ReadonlySet<string>;
@@ -42,7 +43,7 @@ export function isStaleSelection(
       pageStateRead &&
       (known(selection.path)
         ? !hasView && !ofPage(selection.path)
-        : !memberResolves(structure, within(selection.path)))
+        : !memberResolves(elements, within(selection.path)))
     );
   return !hasView;
 }

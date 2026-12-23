@@ -181,11 +181,7 @@ export async function lookAtPage(ayme: NodeHost) {
     "look",
     undefined
   )) as InspectorLook;
-  const labels = new Map(
-    look.projected.roots.flatMap((node) =>
-      typeof node === "string" ? [] : [[node.ref as string, node.name]]
-    )
-  );
+  const labels = new Map(look.elements.map(({ ref, label }) => [ref, label]));
   const shown = Object.entries(look.rootedInstances).flatMap(
     ([tool, instances]) =>
       instances.flatMap(({ ref }) =>

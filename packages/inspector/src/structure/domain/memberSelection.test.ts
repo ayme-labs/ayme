@@ -3,8 +3,7 @@ import { rootTargetPath } from "@ayme-dev/ayme/inspector";
 
 import { indexMembers } from "../../page-model/domain";
 import { collection, model, page } from "../../../testing/page-model/pageModel";
-import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree } from "./structure";
+import { pageElements } from "./pageElements";
 import { memberResolves as resolvesIn } from "./memberSelection";
 
 // Unit tests: when a member selection is stale. Fixtures are hand-written.
@@ -26,15 +25,12 @@ const index = indexMembers(
   },
   rootTargetPath
 );
-const structure = buildStructureTree(
-  forest(
-    node({ ref: "e1", role: "textbox", name: "New item" }),
-    node(
-      { ref: "e2", role: "list", name: "Items" },
-      node({ ref: "e3", role: "listitem" }, "Milk"),
-      node({ ref: "e4", role: "listitem" }, "Eggs")
-    )
-  ),
+const elements = pageElements(
+  [
+    { ref: "e1", label: "New item" },
+    { ref: "e3", label: "Milk" },
+    { ref: "e4", label: "Eggs" },
+  ],
   new Map([
     ["e1", ["ListPage.newItemInput"]],
     ["e3", ["ListPage.items[0].@root"]],
@@ -43,7 +39,7 @@ const structure = buildStructureTree(
   index
 );
 const memberResolves = (path: string) =>
-  resolvesIn(structure, index.within(path));
+  resolvesIn(elements, index.within(path));
 
 describe("a member selection", () => {
   it("resolves while the member is on the page", () => {
@@ -54,8 +50,8 @@ describe("a member selection", () => {
   it("resolves a model's member while it is on one of the instances", () => {
     expect(
       resolvesIn(
-        buildStructureTree(
-          forest(node({ ref: "e1", role: "button", name: "Milk" })),
+        pageElements(
+          [{ ref: "e1", label: "Milk" }],
           new Map([["e1", ["ListPage.items[1].nameButton"]]]),
           index
         ),

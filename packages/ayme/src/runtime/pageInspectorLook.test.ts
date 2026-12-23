@@ -87,7 +87,7 @@ it("names a rooted tool's item by its Page Object id, its root's ref when the lo
   });
 });
 
-it("hands over the refs of the elements the page shows, each once, with its label", async () => {
+it("hands over the elements the page shows, each once, with its label", async () => {
   const look = await lookAtInspectorStateOf(
     sources({
       targets: [
@@ -98,8 +98,7 @@ it("hands over the refs of the elements the page shows, each once, with its labe
     })
   );
 
-  expect(look.refs).toEqual(["e2"]);
-  expect(look.projected.roots).toMatchObject([{ ref: "e2", name: "Name" }]);
+  expect(look.elements).toEqual([{ ref: "e2", label: "Name" }]);
 });
 
 it("hands over each registered Page Object's sets as lists", () => {

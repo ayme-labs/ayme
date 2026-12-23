@@ -59,6 +59,7 @@ export type {
   InspectorEvent,
   InspectorHighlightLayer,
   InspectorInteraction,
+  InspectorElement,
   InspectorLook,
   InspectorObserver,
   InspectorPageObject,

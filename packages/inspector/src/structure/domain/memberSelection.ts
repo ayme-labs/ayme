@@ -1,22 +1,18 @@
-import type { StructureTree } from "./structure";
+import type { PageElement } from "./pageElements";
 
 /**
- * Whether a member still resolves on the page: some node of the structure is
- * that member, one of its items, or inside it.
+ * Whether a member still resolves on the page: one of its elements is that
+ * member, one of its items, or inside it.
  *
  * @param within the paths of the member and of everything inside it.
  */
 export function memberResolves(
-  structure: StructureTree,
+  elements: readonly PageElement[],
   within: ReadonlySet<string>
 ) {
-  const visit = (nodes: StructureTree["roots"]): boolean =>
-    nodes.some(
-      (node) =>
-        node.members.some((member) => within.has(member)) ||
-        visit(node.children)
-    );
-  return visit(structure.roots);
+  return elements.some(({ members }) =>
+    members.some((member) => within.has(member))
+  );
 }
 
 /** What a run says about where it acted, for scoping it to a member. */
