@@ -59,11 +59,10 @@ import type { TestSession } from "../../../testing/session.testSupport";
 import "../../../testing/session.testSupport";
 
 /**
- * The Page State Session a Run hands these tools: a capture reads nothing,
- * and an action performs at once on a page that never changes.
+ * The Page State Session a Run hands these tools: an action performs at once
+ * on a page that never changes.
  */
 const pageStateSession = {
-  look: async () => ({}),
   runAction: async (perform: () => unknown) => {
     const rawResult: unknown = await perform();
     const out: Record<string, unknown> = { settled: true };
