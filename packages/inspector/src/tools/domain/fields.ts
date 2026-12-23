@@ -20,8 +20,13 @@ export type TextInputType = "text" | "date" | "email" | "url";
 export type Field = {
   name: string;
   optional: boolean;
-  /** What it takes, shown beside its name, e.g. "date", "integer" or "low | high". */
+  /**
+   * What it takes, shown beside its name, e.g. "date" or "integer". Empty
+   * when its control shows that itself, as a choice's dropdown does.
+   */
   typeLabel: string;
+  /** The default its schema states, for a single value the form has a control for. */
+  default?: JsonPrimitive;
 } & FieldKind;
 
 export type FieldKind =
@@ -132,13 +137,16 @@ function fieldOf(
   typeOf: SchemaText["type"] | undefined
 ): Field {
   const base = { name, optional };
-  if (schema.enum?.length)
+  if (schema.enum?.length) {
+    const options: readonly (JsonPrimitive | undefined)[] = schema.enum;
     return {
       ...base,
       kind: "choice",
       options: schema.enum,
-      typeLabel: schema.enum.map(String).join(" | "),
+      typeLabel: "",
+      ...statedDefault(schema, (value) => options.includes(value)),
     };
+  }
   switch (schema.type) {
     case "string":
       return {
@@ -146,6 +154,7 @@ function fieldOf(
         kind: "text",
         inputType: inputTypes[schema.format ?? ""] ?? "text",
         typeLabel: schema.format ?? "string",
+        ...statedDefault(schema, (value) => typeof value === "string"),
       };
     case "integer":
     case "number":
@@ -154,9 +163,15 @@ function fieldOf(
         kind: "number",
         integer: schema.type === "integer",
         typeLabel: schema.type,
+        ...statedDefault(schema, (value) => typeof value === "number"),
       };
     case "boolean":
-      return { ...base, kind: "boolean", typeLabel: "boolean" };
+      return {
+        ...base,
+        kind: "boolean",
+        typeLabel: "boolean",
+        ...statedDefault(schema, (value) => typeof value === "boolean"),
+      };
     case "array": {
       // A tuple's fixed elements have their own types, so it is edited as JSON.
       const item =
@@ -168,7 +183,7 @@ function fieldOf(
           ...base,
           kind: "list",
           item,
-          typeLabel: `${item.typeLabel}[]`,
+          typeLabel: listLabel(item),
         };
       break;
     }
@@ -202,34 +217,61 @@ function fieldOf(
   };
 }
 
-/**
- * The arguments a form starts from: the first choice of a required choice,
- * false for a required boolean, an empty list, and required objects filled
- * the same way. Everything else starts empty.
- */
-export function initialArguments(schema: JsonSchema): ToolArguments {
-  return initialValues(fieldsOf(schema));
+/** A list's type, e.g. "string[]", or "(low | high)[]" for a list of choices. */
+function listLabel(item: Field) {
+  return item.kind === "choice"
+    ? `(${item.options.map(String).join(" | ")})[]`
+    : `${item.typeLabel}[]`;
 }
 
-/** The values fields start from, as {@link initialArguments} describes. */
-export function initialValues(fields: readonly Field[]): ToolArguments {
+/** The default a schema states, when the field's control can show it. */
+function statedDefault(
+  { default: stated }: Schema,
+  shows: (value: JsonPrimitive | undefined) => boolean
+): Pick<Field, "default"> {
+  return shows(stated) ? { default: stated } : {};
+}
+
+/**
+ * The arguments a form starts from, each field's {@link startValue}. A
+ * defaulted pattern starts empty, its fields' defaults included: giving any
+ * of them would replace the whole object the action falls back to.
+ */
+export function initialValues(
+  fields: readonly (Field | FieldGroup)[]
+): ToolArguments {
   return Object.fromEntries(
-    fields.flatMap((field): [string, JsonValue][] => {
-      if (field.optional) return [];
-      switch (field.kind) {
-        case "choice":
-          return field.options.length ? [[field.name, field.options[0]!]] : [];
-        case "boolean":
-          return [[field.name, false]];
-        case "list":
-          return [[field.name, []]];
-        case "object":
-          return [[field.name, initialValues(field.fields)]];
-        default:
-          return [];
-      }
+    fields.flatMap((entry): [string, JsonValue][] => {
+      if (entry.kind === "group")
+        return entry.optional
+          ? []
+          : Object.entries(initialValues(entry.fields));
+      const value = startValue(entry);
+      return value === undefined ? [] : [[entry.name, value]];
     })
   );
+}
+
+/**
+ * The value a field starts from: the default its schema states, or else, for
+ * a required field, the first choice, false, an empty list, or an object
+ * filled the same way. Any other field starts empty.
+ */
+export function startValue(field: Field): JsonValue | undefined {
+  if (field.default !== undefined) return field.default;
+  if (field.optional) return undefined;
+  switch (field.kind) {
+    case "choice":
+      return field.options[0];
+    case "boolean":
+      return false;
+    case "list":
+      return [];
+    case "object":
+      return initialValues(field.fields);
+    default:
+      return undefined;
+  }
 }
 
 /** The arguments with the value at a path set, or removed when undefined. */

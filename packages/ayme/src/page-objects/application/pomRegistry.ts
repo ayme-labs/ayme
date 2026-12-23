@@ -103,12 +103,6 @@ export type RegisteredPom = {
   tools: readonly RegisteredPomTool[];
 };
 
-export type RegisteredPomRoot = {
-  mark: string;
-  /** The Structural Ref the root's element has now. */
-  ref: string;
-};
-
 type ObservedRegisteredPom = Omit<RegisteredPom, "tools"> & {
   pomClass: object;
   /**
@@ -409,26 +403,6 @@ export function createPomRegistry(
   }
 
   /**
-   * Each present Page Object Root the registered Page Objects found, with
-   * the mark its Page Object gives it and the Structural Ref its element has
-   * now. A root that is not on the page has none.
-   */
-  async function listRegisteredPomRoots(): Promise<RegisteredPomRoot[]> {
-    await probeRegisteredPomMembers();
-    const found = [...registeredPoms].flatMap((registration) =>
-      (registration.instances ?? []).flatMap(({ className, root, present }) =>
-        present && root?.present && root.ref
-          ? [{ mark: className, ref: root.ref }]
-          : []
-      )
-    );
-    const current = await driver.currentRefs(found.map(({ ref }) => ref));
-    return found.flatMap(({ mark }, index) =>
-      current[index] ? [{ mark, ref: current[index]! }] : []
-    );
-  }
-
-  /**
    * Package-internal: the Page Object id of each Page Object `roots` name
    * by its class and the Structural Ref of its root, in the order given. A
    * Page Object read for the first time gets the next id; one whose
@@ -445,10 +419,12 @@ export function createPomRegistry(
    * run that began after this call: each present Page Object, nested as
    * the models nest, with the Page Object id of each one with a root, and
    * its element children read from the capture `capture` takes after it,
-   * which keeps the elements `keep` names as nodes of their own.
+   * which keeps the elements `keep` names as nodes of their own. Each ref
+   * of `follow`, an element of an earlier read, is followed to its ref now.
    */
   async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>
+    capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+    follow?: readonly string[]
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
     // Read before the capture, which may commit a newer observation, as the
@@ -458,7 +434,8 @@ export function createPomRegistry(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture
+      capture,
+      follow
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }
@@ -665,7 +642,6 @@ export function createPomRegistry(
     inOneChange,
     listAvailablePomTools,
     listRootedToolInstances,
-    listRegisteredPomRoots,
     listRegisteredPomTargets,
     listRegisteredPomTools,
     listRegisteredPoms,
@@ -741,7 +717,7 @@ function createTool(
 ): CallerAwarePomTool {
   /** What the call acts on, or why it is refused: nothing of its action has
    * run yet. */
-  async function judge(input: unknown, context: RunContext) {
+  async function judge(input: unknown) {
     let args = input;
     let targetName = tool.name;
     // Checks the input again as a whole. The Session refused what breaks the
@@ -767,9 +743,9 @@ function createTool(
       args = actionArgs;
       const label = `call ${tool.name} on`;
       const id = givenPageObjectId(given);
-      // A capture of the page as it is now, which the call is judged
-      // against.
-      await context.pageStateSession.look();
+      // The Page Objects as they are now, which the call is judged against.
+      driver.refresh();
+      await driver.probed();
       const resolved = await pageObjectIds.rootOf(id);
       if (resolved === undefined)
         throw new RefResolutionError(
@@ -793,7 +769,7 @@ function createTool(
         ofItsClass(instancesOf(tool)),
         resolved.ref
       );
-      // That capture may observe a replacement model. Keep the pre-call
+      // That probe may observe a replacement model. Keep the pre-call
       // verdict only for the same live instance.
       if (previous && (!observed || previous.instance === observed.instance))
         observed = previous;
@@ -825,7 +801,7 @@ function createTool(
         instancesOf(tool)
       ),
     execute: async (input, context) => {
-      const { target, args, targetName } = await judge(input, context).catch(
+      const { target, args, targetName } = await judge(input).catch(
         (error: unknown) => {
           throw markRefused(error);
         }
