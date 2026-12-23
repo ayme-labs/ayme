@@ -265,15 +265,17 @@ For a Page Object Tool, `run` resolves once its action has returned and the page
 
 ```ts
 {
-  settled: boolean;         // whether the page settled after the action; false while a new document loads
-  result?: unknown;         // what the action returned, as JSON
-  resultNotShown?: string;  // why there is no result, when what the action returned is not JSON
-  url?: string;             // the page's URL, when the action changed it
-  changes?: string;         // how the Page Objects on the page changed
+  settled: boolean;     // whether the page settled after the action; false while a new document loads
+  result?: unknown;     // what the action returned, as JSON
+  resultText?: string;  // what the action returned as text, in place of result, when it is not JSON
+  url?: string;         // the page's URL, when the action changed it
+  changes?: string;     // how the Page Objects on the page changed
 }
 ```
 
-`result` leaves out a field that is `undefined`, and has `null` for an `undefined` item of an array, as JSON does. An action that returns nothing has no `result`. A value that holds something JSON has no form for, such as a Locator, a `Date`, a `Map` or `NaN`, is not shown at all, and `resultNotShown` names what is in the way: `The action returned a value whose items[0].paidAt is an instance of Date, which is not a JSON value.` Return text or numbers instead, such as `paidAt.toISOString()`. A Page Object the action is declared to return has neither: `changes` and `page_objects` show it.
+`result` leaves out a field that is `undefined`, and has `null` for an `undefined` item of an array, as JSON does. An action that returns nothing has neither `result` nor `resultText`.
+
+A value that holds something JSON has no form for, such as a `Date`, a `Map`, a Locator or `NaN`, is in `resultText` instead, as Node prints it: `{ paidAt: 1970-01-01T00:00:00.000Z }`. An instance whose text is over 1,000 characters, such as a Playwright `Page` or a Page Object that holds one, shows as its class alone: `{ name: 'Ada', dialog: [InvoiceDialog] }`. A text over 4,000 characters is cut, and ends by saying so. A Page Object the action is declared to return has neither field: `changes` and `page_objects` show it.
 
 `changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a collection whose items only changed order reads `(reordered)` after its name, with its items below in their new order. It is absent when the Page Objects did not change.
 

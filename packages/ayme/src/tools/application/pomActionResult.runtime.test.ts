@@ -77,7 +77,7 @@ describe("Page Object Action results", () => {
     ).toEqual({ settled: true, result: [1, null, 3] });
   });
 
-  it("says why a returned value that holds a page element is not shown", async () => {
+  it("prints a returned value that holds a page element as Node does", async () => {
     expect(
       await answerOf(
         returning("LocatorPage", (page) => ({
@@ -87,28 +87,36 @@ describe("Page Object Action results", () => {
       )
     ).toEqual({
       settled: true,
-      resultNotShown:
-        "The action returned a value whose rows[0].nested is an instance of Locator, which is not a JSON value.",
+      resultText: "{ name: 'Ada', rows: [ { nested: locator('div') } ] }",
     });
   });
 
-  it("says why a returned value that is not JSON itself is not shown", async () => {
-    expect(await answerOf(returning("MapPage", () => new Map()))).toEqual({
-      settled: true,
-      resultNotShown:
-        "The action returned an instance of Map, which is not a JSON value.",
-    });
-  });
-
-  it("says what is not JSON in a value an action that may return a Page Object returned instead", async () => {
+  it("names a returned Page, and a Page Object that holds one, instead of printing their insides", async () => {
+    class SavedDialog {
+      constructor(readonly page: Page) {}
+    }
     expect(
       await answerOf(
-        returning("SignInPage", () => ({ at: new Date() }), ["AccountPage"])
+        returning("OpeningPage", (page) => ({
+          name: "Ada",
+          page,
+          dialog: new SavedDialog(page),
+        }))
       )
     ).toEqual({
       settled: true,
-      resultNotShown:
-        "The action returned a value whose at is an instance of Date, which is not a JSON value.",
+      resultText: "{ name: 'Ada', page: [Page], dialog: [SavedDialog] }",
+    });
+  });
+
+  it("prints what is not JSON in a value an action that may return a Page Object returned instead", async () => {
+    expect(
+      await answerOf(
+        returning("SignInPage", () => ({ at: new Date(0) }), ["AccountPage"])
+      )
+    ).toEqual({
+      settled: true,
+      resultText: "{ at: 1970-01-01T00:00:00.000Z }",
     });
   });
 

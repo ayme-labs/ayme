@@ -175,57 +175,6 @@ export function isJsonValue(
   return valid;
 }
 
-/**
- * What keeps `value` from being written as JSON, and the path it is at, `""`
- * for `value` itself. An undefined field or item keeps nothing from it, since
- * JSON leaves such a field out and writes such an item as null. A page
- * element or class instance does, since what JSON would write of its insides
- * means nothing to a reader. Apart from {@link isJsonValue}, which refuses
- * undefined: its type, {@link JsonValue}, has none.
- */
-export function notJson(
-  value: unknown,
-  path = "",
-  ancestors: ReadonlySet<object> = new Set()
-): { path: string; what: string } | undefined {
-  const at = (what: string) => ({ path, what });
-  if (value === undefined || isJsonPrimitive(value)) return undefined;
-  if (typeof value === "number") return at(String(value));
-  if (typeof value !== "object" || value === null)
-    return at(`a ${typeof value}`);
-  if (ancestors.has(value)) return at("an object that contains itself");
-  const proto = Object.getPrototypeOf(value) as object | null;
-  const isArray = Array.isArray(value);
-  if (!isArray && proto !== Object.prototype && proto !== null)
-    return at(instanceText(proto));
-  const inside: [string, unknown][] = isArray
-    ? Array.from(value, (item, index) => [`${path}[${index}]`, item])
-    : Object.entries(value).map(([key, field]) => [
-        fieldPath(path, key),
-        field,
-      ]);
-  const within = new Set([...ancestors, value]);
-  for (const [where, item] of inside) {
-    const found = notJson(item, where, within);
-    if (found) return found;
-  }
-  return undefined;
-}
-
-// A key can be text of the page, so one that is no plain name is quoted.
-function fieldPath(path: string, key: string): string {
-  if (!/^[\w$]+$/.test(key)) return `${path}[${JSON.stringify(key)}]`;
-  return path ? `${path}.${key}` : key;
-}
-
-function instanceText(proto: object): string {
-  const name: unknown = (proto as { constructor?: { name?: unknown } })
-    .constructor?.name;
-  if (typeof name !== "string" || !name) return "a class instance";
-  // esbuild, which bundles Playwright, renames its Locator to _Locator.
-  return `an instance of ${name.replace(/^_/, "")}`;
-}
-
 /** A tool as an agent reads it, apart from its input schema. */
 export type ToolDescriptor = {
   name: string;

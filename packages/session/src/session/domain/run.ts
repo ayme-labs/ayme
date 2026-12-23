@@ -5,10 +5,10 @@ export type RunAnswer = {
   /** Whether the page settled after the action; not while a new document
    * the action started still loads. */
   readonly settled: boolean;
-  /** What the action returned, when it returned something. */
+  /** What the action returned, when it returned something JSON can hold. */
   readonly result?: unknown;
-  /** Why there is no `result`, when what the action returned cannot be shown. */
-  readonly resultNotShown?: string;
+  /** What the action returned as text, in place of `result`, when it is not JSON. */
+  readonly resultText?: string;
   /** The URL, when the action changed it. */
   readonly url?: string;
   /** How the Page Object Tree changed, as a tree. */

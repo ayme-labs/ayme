@@ -18,8 +18,6 @@ import {
 import { assertReachable } from "../../page-state/application";
 import {
   asSentence,
-  notJson,
-  type JsonValue,
   RefResolutionError,
   refuseViolations,
   RuntimeStateError,
@@ -63,6 +61,7 @@ import { readPageObjectTree as readTree } from "./pageObjectTree";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
+import { shownResult } from "./shownResult";
 import {
   markFailedAfterFullLoad,
   markRefused,
@@ -986,24 +985,6 @@ async function performPageObjectAction(
     throw loaded ? markFailedAfterFullLoad(error) : error;
   });
   return { ...result, ...shownResult(value, tool) };
-}
-
-/** What `value`, which `tool`'s action returned, puts in its answer: the
- * value as JSON, or why it is not there. */
-function shownResult(
-  value: unknown,
-  { returnPoms }: ToolManifest
-): Pick<ActionResult, "result" | "resultNotShown"> {
-  if (value === undefined) return {};
-  const found = notJson(value);
-  if (!found) return { result: JSON.parse(JSON.stringify(value)) as JsonValue };
-  // The tool's description names the Page Objects the action may return, and
-  // the Page Object Tree shows them, so a reason would tell the agent nothing.
-  if (returnPoms?.length && found.path === "") return {};
-  const where = found.path && `a value whose ${found.path} is `;
-  return {
-    resultNotShown: `The action returned ${where}${found.what}, which is not a JSON value.`,
-  };
 }
 
 function isCallable(value: unknown): value is (...args: unknown[]) => unknown {

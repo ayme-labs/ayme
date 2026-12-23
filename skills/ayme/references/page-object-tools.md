@@ -80,11 +80,11 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
   an action that started loading a new document.
 - `result`: what the action returned, as JSON, without its `undefined`
   fields.
-- `result not shown`: why there is no result, when the action returned
-  something JSON cannot hold, such as a `Date`. The action itself ran, so do
-  not call it again for the result: change what it returns, as with
-  `toISOString()`. A Page Object the action is declared to return gets no
-  such line; `changes` or `ayme page-objects` shows it.
+- `result as text`: what the action returned, as Node prints it, when it
+  holds something JSON cannot, such as a `Date` or a `Map`. It is not JSON,
+  so do not parse it. `[Name]` stands for a value of that class that is too
+  long to print, such as a Page Object. A Page Object the action is declared
+  to return gets no such line; `changes` or `ayme page-objects` shows it.
 - `url`: the new URL, when the action changed it.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared
   is shown in full, with its children and its id; one that went away is

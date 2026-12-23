@@ -15,7 +15,7 @@ export type {
 } from "./filter";
 export type { BuiltInCaller, Caller } from "./callers";
 export { containsThroughShadow, parentElement } from "./composedTree";
-export { isJsonPrimitive, isJsonValue, notJson } from "./contracts";
+export { isJsonPrimitive, isJsonValue } from "./contracts";
 export type {
   DestructuredToolParameter,
   JsonPrimitive,

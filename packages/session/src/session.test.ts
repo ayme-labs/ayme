@@ -428,12 +428,11 @@ it("a Run that returned nothing and changed nothing answers only whether the pag
   ).toEqual({ ok: true, text: "settled: true", data: { settled: true } });
 });
 
-it("a Run whose returned value cannot be shown answers why, in place of the result", async () => {
+it("a Run whose returned value is not JSON answers it as text, under a name of its own", async () => {
   const { session, browser } = await startScriptedSession(opening);
   const answer = {
     settled: true,
-    resultNotShown:
-      "The action returned an instance of Map, which is not a JSON value.",
+    resultText: "{\n  paidAt: 1970-01-01T00:00:00.000Z\n}",
     changes: 'Basket po1\n  items: [] → ["Milk"]',
   };
   browser.answerRuns(async () => answer);
@@ -444,7 +443,9 @@ it("a Run whose returned value cannot be shown answers why, in place of the resu
     ok: true,
     text: [
       "settled: true",
-      "result not shown: The action returned an instance of Map, which is not a JSON value.",
+      "result as text: {",
+      "    paidAt: 1970-01-01T00:00:00.000Z",
+      "  }",
       "changes:",
       "Basket po1",
       '  items: [] → ["Milk"]',
