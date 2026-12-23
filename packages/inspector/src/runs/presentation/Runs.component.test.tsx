@@ -554,6 +554,31 @@ describe("Runs", () => {
     );
   });
 
+  it("shows ayme's note under a failed run's error, as a note of its own, and none under a run without one", async () => {
+    const note =
+      "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
+    renderRuns({
+      runs: [
+        archiveGone,
+        aRun({
+          id: "2",
+          toolName: "ListPage.openShop",
+          status: "failed",
+          error: "page.goto: Cannot navigate to invalid URL",
+          note,
+        }),
+      ],
+    });
+    const run = runsView.latest("ListPage.openShop");
+    await expect.poll(() => run.status()).toBe("Failed");
+
+    expect(await run.note.textContent()).toBe(note);
+    expect(await run.error.textContent()).toBe(
+      "page.goto: Cannot navigate to invalid URL"
+    );
+    expect(await runsView.latest("ListItem.archive").note.count()).toBe(0);
+  });
+
   it("highlights an Interaction's element while it's hovered", async () => {
     const { onHover } = renderRuns();
 
