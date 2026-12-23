@@ -202,6 +202,11 @@ it("reads an item taken within a container inside each container, not in the who
     rowByRow: ["A0", "A1", "B0", "B1", "C0", "C1"],
     rootInRowB: 1,
   });
+  // The row is the collection's item, so a read pins the rows, not the cells.
+  const [taken, ...others] = itemsOf(cells.nth(1).within(rowB));
+  expect(others).toEqual([]);
+  expect(taken?.collection).toBe(rows);
+  expect(taken?.index).toBe(1);
 });
 
 it("keeps apart two collections whose calls were handed one options object, changed between them", async () => {

@@ -280,10 +280,11 @@ const removesListener = new Set<string | symbol>([
 
 /** `argument` as the call was handed it: Playwright reads an options object at
  * the call, and the caller may change it afterwards. */
-const asHanded = (argument: unknown): unknown =>
-  (argument as object | null | undefined)?.constructor === Object
+function asHanded(argument: unknown): unknown {
+  return (argument as object | null | undefined)?.constructor === Object
     ? { ...(argument as object) }
     : argument;
+}
 
 const isAsync = (method: unknown) =>
   Object.prototype.toString.call(method) === "[object AsyncFunction]";
