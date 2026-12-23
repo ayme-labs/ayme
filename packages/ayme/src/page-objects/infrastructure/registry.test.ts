@@ -1369,9 +1369,7 @@ describe("live Page Object registry", () => {
     session.register(Unseen);
 
     await expect(
-      registry
-        .listRegisteredPomTools()[0]!
-        .tool.execute({ args: {} }, pomRunContext())
+      registry.listRegisteredPomTools()[0]!.tool.execute({}, pomRunContext())
     ).rejects.toThrow(
       "Unseen.save is unavailable: its Page Object is not on the page."
     );
@@ -2060,7 +2058,8 @@ describe("live Page Object registry", () => {
         tool.execute({ ref: "e2", args: {} }, pomRunContext())
       ).rejects.toMatchObject({
         name: "ToolInputError",
-        message: "Input property id is required.",
+        message:
+          "Input property ref is not supported. Input property id is required.",
       });
       expect(archives[1]).not.toHaveBeenCalled();
     });

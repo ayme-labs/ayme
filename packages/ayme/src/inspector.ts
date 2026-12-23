@@ -49,13 +49,13 @@ export type { Interaction } from "./runs/domain";
 export type { CallSubject } from "./runs/domain";
 export type { Run } from "./runs/application";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
-export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
+  actionInputViolations,
   inputSchemaFor,
-  patternViolations,
   renderActionParameters,
   renderPomDefinitions,
   renderSchema,
   rootTargetPath,
   rootlessClassRefusals,
+  typeRequires,
 } from "./page-objects/domain";
