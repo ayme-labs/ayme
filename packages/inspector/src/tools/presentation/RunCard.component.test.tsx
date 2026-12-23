@@ -1228,6 +1228,24 @@ describe("the last result", () => {
     );
   });
 
+  it("shows a failure's error as Playwright wrote it, a line each", async () => {
+    const error =
+      'page.goto: Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"';
+    const { card } = renderCard({
+      tool: addItem,
+      runs: [aRun({ status: "failed", durationMs: 12, error })],
+    });
+
+    await expect.poll(() => card.lastResult.textContent()).toContain("Failed");
+    // What shows, not what the element holds: innerText follows the CSS
+    // that would otherwise join the lines into one.
+    expect(
+      await card.lastResult.evaluate(
+        (status) => (status as HTMLElement).innerText
+      )
+    ).toContain(error);
+  });
+
   it("shows no duration for a run a reload cut short", async () => {
     const reloaded = aRun({
       status: "failed",

@@ -196,7 +196,7 @@ test.describe("reviewing the recording in the recorder window", () => {
     const outcome = await finished();
 
     expect(outcome.kind).toBe("saved");
-    await expect(window.controls.status).toHaveText(/^Saved /);
+    await expect(window.controls.status).toContainText("Recording saved");
     // Review is over: the entries stay as they were, and nothing is offered.
     expect(await first!.looksDiscarded()).toBe(true);
     await expect(first!.restoreButton).toHaveCount(0);

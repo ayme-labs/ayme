@@ -38,7 +38,8 @@ type PendingRun = {
 /**
  * Runs as the panel shows them, newest first: the page's Run log, every
  * Caller's Runs with the Runs they started nested under them, each on the
- * collection item its ref named when it started, and each Run's
+ * collection item its id names in the look at the page when it started, or in
+ * the first later look that has it, and each Run's
  * Interactions. The rows shown are kept for the tab, so a reload still shows
  * them, as earlier page rows. `invoke` runs a
  * tool as the Inspector; until the log lists that Run it is in `waiting`. A
@@ -50,7 +51,7 @@ export function useRuns({
   itemOf,
 }: {
   onSettled: () => void;
-  /** The item of the rooted tool `toolName` that the Page Object id `id` names now. */
+  /** The item of the rooted tool `toolName` that the Page Object id `id` names in the latest look. */
   itemOf: (toolName: string, id: string) => CollectionItem | undefined;
 }) {
   const [stored, setStored] = useTabState(runsKey, decodeRuns, encodeRuns);
@@ -68,13 +69,20 @@ export function useRuns({
     () => setWaiting(pending.current.filter((run) => !run.rowId)),
     []
   );
+  const itemNamedBy = useCallback(
+    ({ tool, input }: LogRun) => {
+      const id = (input as { id?: unknown } | undefined)?.id;
+      return typeof id === "string" ? itemOf(tool, id) : undefined;
+    },
+    [itemOf]
+  );
   // The panel's Runs refused before they started, newest first.
   const [refused, setRefused] = useState<readonly Run[]>([]);
 
   useEffect(() => {
     /**
      * The item a new Run is on: a run of the panel's has the item it was
-     * started on; any other, the item its `id` names on the page now.
+     * started on; any other, the item its `id` names in the latest look.
      */
     const itemOfNewRun = (run: LogRun, rowId: string): RunNotes => {
       const panelRun =
@@ -87,10 +95,7 @@ export function useRuns({
             )
           : undefined;
       if (panelRun) panelRun.rowId = rowId;
-      const id = (run.input as { id?: unknown } | undefined)?.id;
-      const item =
-        panelRun?.item ??
-        (typeof id === "string" ? itemOf(run.tool, id) : undefined);
+      const item = panelRun?.item ?? itemNamedBy(run);
       return item ? { item } : {};
     };
 
@@ -134,7 +139,24 @@ export function useRuns({
     const unsubscribeFromLog = client.subscribe(follow);
     follow();
     return unsubscribeFromLog;
-  }, [itemOf, showWaiting]);
+  }, [itemNamedBy, showWaiting]);
+
+  const nameItems = useCallback(
+    () =>
+      setLog((current) => {
+        const named = new Map<string, RunNotes>();
+        for (const run of current.runs) {
+          const rowId = rowIdOf(run);
+          const notes = current.notes.get(rowId);
+          const item = notes?.item ? undefined : itemNamedBy(run);
+          if (item) named.set(rowId, { ...notes, item });
+        }
+        return named.size === 0
+          ? current
+          : { ...current, notes: new Map([...current.notes, ...named]) };
+      }),
+    [itemNamedBy]
+  );
 
   const runs = useMemo(
     () =>
@@ -201,7 +223,17 @@ export function useRuns({
     setRefused([]);
   }, [setClearedAt]);
 
-  return { runs, waiting, invoke, clear };
+  return {
+    runs,
+    waiting,
+    invoke,
+    clear,
+    /**
+     * To call after each look: names the item of the Runs that started before
+     * a look had it, as when an agent runs a tool on an item it just added.
+     */
+    nameItems,
+  };
 }
 
 /** When Runs was last cleared, from its stored value; never by default. */

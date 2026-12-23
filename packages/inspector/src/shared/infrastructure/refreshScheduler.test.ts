@@ -75,3 +75,64 @@ it("stops refreshing once disposed", async () => {
 
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it("starts no refresh while held, and one after for the requests made before and meanwhile", async () => {
+  const refresh = vi.fn(async () => {});
+  const scheduler = createRefreshScheduler(refresh);
+
+  scheduler.request();
+  await vi.advanceTimersByTimeAsync(100);
+  scheduler.hold(true);
+  scheduler.request();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(refresh).not.toHaveBeenCalled();
+
+  scheduler.hold(false);
+  await vi.advanceTimersByTimeAsync(199);
+  expect(refresh).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("refreshes after a hold for a request made before it alone", async () => {
+  const refresh = vi.fn(async () => {});
+  const scheduler = createRefreshScheduler(refresh);
+
+  scheduler.request();
+  scheduler.hold(true);
+  scheduler.hold(false);
+  await vi.advanceTimersByTimeAsync(200);
+
+  expect(refresh).toHaveBeenCalledOnce();
+});
+
+it("refreshes for no request after a hold nobody asked during", async () => {
+  const refresh = vi.fn(async () => {});
+  const scheduler = createRefreshScheduler(refresh);
+
+  scheduler.hold(true);
+  scheduler.hold(false);
+  await vi.advanceTimersByTimeAsync(5000);
+
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it("keeps the follow-up of a refresh that ends inside a hold for after it", async () => {
+  let finish = () => {};
+  const refresh = vi.fn(
+    () => new Promise<void>((resolve) => (finish = resolve))
+  );
+  const scheduler = createRefreshScheduler(refresh);
+  scheduler.request();
+  await vi.advanceTimersByTimeAsync(200);
+  scheduler.request();
+
+  scheduler.hold(true);
+  finish();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(refresh).toHaveBeenCalledOnce();
+
+  scheduler.hold(false);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(refresh).toHaveBeenCalledTimes(2);
+});

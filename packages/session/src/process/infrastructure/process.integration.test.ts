@@ -6,14 +6,16 @@ import {
   readdirSync,
   writeFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
 } from "node:fs";
-import { createServer } from "node:net";
+import { createConnection, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Effect, Exit, Scope } from "effect";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { WebSocket } from "ws";
 
 // ps, which a test can make fail, as it does on a system that will not say
 // whether a process runs; and the processes the test spawned, which it ends.
@@ -37,7 +39,25 @@ vi.mock("node:child_process", async (actual) => {
   };
 });
 
+// A hook a test runs once a start's claim is written, before the claim is
+// sent to the process: to choose what the process does in between.
+const afterClaim = vi.hoisted(() => ({
+  run: undefined as ((pid: number) => void) | undefined,
+}));
+vi.mock("./record", async (actual) => {
+  const real = await actual<typeof import("./record")>();
+  return {
+    ...real,
+    claimRecord: ((...args: Parameters<typeof real.claimRecord>) => {
+      const claim = real.claimRecord(...args);
+      afterClaim.run?.(args[1].pid);
+      return claim;
+    }) as typeof real.claimRecord,
+  };
+});
+
 import { scriptedBrowser } from "../../../testing";
+import type { SessionBrowserRequest } from "../../session/application";
 import { serveProcess, serveSession, type Opener } from "./background";
 import {
   askCall,
@@ -238,6 +258,68 @@ it("a command reaches the Session of its folder, and once the Session ends its f
     ok: false,
     text: expect.stringContaining("No Session is open"),
   });
+});
+
+/** A Session whose Runs wait until the test ends them, and the Runs that
+ * started. */
+async function servingHeldRuns() {
+  const { socket } = sessionFolder();
+  const { served, browser } = await serve({ socket });
+  if (served._tag !== "Success") throw served.failure;
+  await Effect.runPromise(served.success.started);
+  let endRuns = () => {};
+  const ended = new Promise<void>((resolve) => (endRuns = resolve));
+  browser.answerRuns(() => ended.then(() => ({ settled: true })));
+  return {
+    call: (tool: string) => send(socket, { call: { tool, input: {} } }),
+    /** The command `ayme call` of `tool`, whose process can be killed. */
+    killableCall: async (tool: string) => {
+      const connection = createConnection(socket);
+      await once(connection, "connect");
+      connection.write(`${JSON.stringify({ call: { tool, input: {} } })}\n`);
+      return {
+        kill: async () => {
+          // Its request, then its connection's end, reach the Session before
+          // the answer to a command sent later does.
+          await send(socket, { inspector: { window: {} } });
+          connection.destroy();
+          await send(socket, { inspector: { window: {} } });
+        },
+      };
+    },
+    /** Ends the Run under way, and each later one as it starts. */
+    endRuns: () => endRuns(),
+    started: () => browser.runs.map(({ tool }) => tool),
+  };
+}
+
+it("a command killed while it waits behind another Run never starts its action", async () => {
+  const { call, killableCall, endRuns, started } = await servingHeldRuns();
+  const busy = call("Shop.slow");
+  await vi.waitFor(() => expect(started()).toEqual(["Shop.slow"]));
+  const waiting = await killableCall("Shop.order");
+
+  await waiting.kill();
+  endRuns();
+  expect(await busy).toMatchObject({ ok: true });
+  expect(await call("Shop.readHeading")).toMatchObject({ ok: true });
+
+  expect(started()).toEqual(["Shop.slow", "Shop.readHeading"]);
+});
+
+it("a command killed once its action started leaves the action to end, and the next Run waits for it", async () => {
+  const { call, killableCall, endRuns, started } = await servingHeldRuns();
+  const ordering = await killableCall("Shop.order");
+  await vi.waitFor(() => expect(started()).toEqual(["Shop.order"]));
+
+  await ordering.kill();
+  const next = call("Shop.readHeading");
+  expect(await pendingAfter(next, 50)).toBe(true);
+  expect(started()).toEqual(["Shop.order"]);
+  endRuns();
+
+  expect(await next).toMatchObject({ ok: true });
+  expect(started()).toEqual(["Shop.order", "Shop.readHeading"]);
 });
 
 it("a start in a folder whose Session runs is refused, also when another process holds it", async () => {
@@ -520,6 +602,88 @@ it("a process that ends before it answers is answered with what it printed", asy
   });
 
   expect(answer).toEqual({ ok: false, text: "Cannot find module ayme" });
+});
+
+/** Holds each start, once its claim is written and before the claim is sent
+ * to its process, until its process is gone or `released` says so, as a
+ * parent that stalls there does. The hold blocks the thread, so ending with
+ * the process keeps a broken one from hanging the test past its timeout. */
+function holdOnceClaimed(released: () => boolean = () => false) {
+  afterClaim.run = (pid) => {
+    while (processStart(pid) !== undefined && !released())
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+  };
+  onTestFinished(() => void (afterClaim.run = undefined));
+}
+
+it("a process that ends after its claim is written, before it is sent the claim, is answered by its end", async () => {
+  holdOnceClaimed();
+  // Waits so that the process still runs when its start is read.
+  const ends = "setTimeout(() => process.exit(1), 300)";
+
+  const answers = [
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: ["-e", ends],
+    }),
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: [
+        "-e",
+        `console.error('Cannot find module ayme'); ${ends}`,
+      ],
+    }),
+  ];
+
+  expect(answers).toEqual([
+    {
+      ok: false,
+      text: "The Session's process ended before the Session started.",
+    },
+    { ok: false, text: "Cannot find module ayme" },
+  ]);
+});
+
+it("a process that closes its IPC channel after its claim is written, and goes on, is ended and answered so", async () => {
+  const closed = join(folder("closed"), "closed");
+  holdOnceClaimed(() => existsSync(closed));
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: [
+      "-e",
+      // Written on the event, which Node emits once the channel is closed:
+      // disconnect() returns before that, while the claim can still be sent.
+      `process.once("disconnect", () => require("node:fs").writeFileSync(${JSON.stringify(closed)}, "")); process.disconnect(); ${WAITS}`,
+    ],
+  });
+
+  expect(answer).toEqual({
+    ok: false,
+    text: "The Session's process ended before the Session started.",
+  });
+  expect(await endOf(sessionProcesses()[0]!)).toBe("SIGTERM");
+});
+
+it("a process that cannot spawn is answered with why", async () => {
+  const node = process.execPath;
+  const missing = join(projectDir, "node");
+  process.execPath = missing;
+  onTestFinished(() => void (process.execPath = node));
+
+  const answer = await openSession({
+    projectDir,
+    request: { open: { headed: false } },
+    processCommand: ["-e", WAITS],
+  });
+
+  expect(answer).toEqual({
+    ok: false,
+    text: `The Session's process could not start: spawn ${missing} ENOENT`,
+  });
 });
 
 it("a socket path of the most bytes a local socket's path has is listened on", async () => {
@@ -1068,6 +1232,126 @@ it("a Session's process marks its claim started before it answers the start, let
   expect(await exitCode).toBe(0);
   expect(liveRecord(place)).toBeUndefined();
 });
+
+/** Runs a started Session's process on a scripted browser, on the browser
+ * `request` asks for, with an Inspector window whose client stopped
+ * reading, as on a laptop that went to sleep: the end of the process waits
+ * up to a second for that window to let go. */
+async function slowToEndProcess(request: SessionBrowserRequest) {
+  const { opener, claim, told } = scriptedOpener();
+  const { socket } = sessionFolder();
+  const claimed = claimRecord(place, { ...thisProcess(), socket });
+  if (!("generation" in claimed)) throw new Error("the folder has a Session");
+  const script = join(folder("script"), "inspector.mjs");
+  writeFileSync(script, "/* the Inspector */");
+  const exitCode = serveProcess(
+    { projectDir, socket, request, inspectorScript: script },
+    opener,
+    scriptedBrowser().layer
+  );
+  claim(claimed.generation);
+  expect(await told).toMatchObject({ ok: true });
+  const app = await askSession(place, { inspector: { agentApp: {} } });
+  const window = new WebSocket((app.data as { socket: string }).socket);
+  onTestFinished(() => window.terminate());
+  await once(window, "open");
+  (window as unknown as { _socket: Socket })._socket.pause();
+  return { generation: claimed.generation, exitCode, socket };
+}
+
+/** The files of the claims of `place`'s Session. */
+const claimFiles = () =>
+  readdirSync(join(cacheDir, "sessions")).flatMap((name) =>
+    readdirSync(join(cacheDir, "sessions", name))
+  );
+
+it("ayme open right after ayme close is answered starts, while the closed Session's process still ends, and that end leaves the new claim alone and removes the Session's own folder", async () => {
+  const { generation, exitCode, socket } = await slowToEndProcess({
+    open: { headed: false },
+  });
+
+  expect(await askSession(place, { stop: {} })).toMatchObject({ ok: true });
+  expect(listSessions(projectDir)).toMatchObject({ data: { sessions: [] } });
+  expect(await pendingAfter(exitCode, 0)).toBe(true);
+  expect(
+    await openSession({
+      projectDir,
+      request: { open: { headed: false } },
+      processCommand: [
+        "-e",
+        `process.once("message", () => process.send({ ok: true, text: "started" }, () => process.disconnect()));
+        setTimeout(() => {}, 10_000);`,
+      ],
+    })
+  ).toEqual({ ok: true, text: "started" });
+
+  expect(await exitCode).toBe(0);
+  const newer = liveRecord(place);
+  expect(newer).toMatchObject({ generation: generation + 1 });
+  expect(newer!.pid).not.toBe(process.pid);
+  expect(claimFiles()).not.toContain(`${generation}.ended`);
+  expect(existsSync(dirname(socket))).toBe(false);
+});
+
+it("a Session whose name cannot be freed at its end, as when its project folder moved away, still answers the stop and its process ends", async () => {
+  const { opener, claim, told } = scriptedOpener();
+  const socket = sessionFolder().socket;
+  const { generation, exitCode } = runProcess(opener, { socket });
+  claim(generation);
+  expect(await told).toMatchObject({ ok: true });
+  const moved = `${projectDir}-moved`;
+  renameSync(projectDir, moved);
+  onTestFinished(() => renameSync(moved, projectDir));
+
+  // Over the socket: a command finds no claim without the project folder.
+  expect(await send(socket, { stop: {} })).toEqual({
+    ok: true,
+    text: "The Session ended and its browser was closed.",
+  });
+  // It fails as before, when the end frees the name a second time.
+  await expect(exitCode).rejects.toThrow(/ENOENT/);
+});
+
+it("a Session whose own folder the system cleaned ends cleanly at SIGTERM, as ayme close sends it when it cannot reach the Session", async () => {
+  const { opener, claim, told } = scriptedOpener();
+  const socket = sessionFolder().socket;
+  const { generation, exitCode } = runProcess(opener, { socket });
+  claim(generation);
+  expect(await told).toMatchObject({ ok: true });
+  rmSync(dirname(socket), { recursive: true, force: true });
+
+  process.emit("SIGTERM");
+
+  expect(await exitCode).toBe(0);
+  expect(liveRecord(place)).toBeUndefined();
+});
+
+it("ayme detach frees the Session's name before it is answered, while its process still ends", async () => {
+  const { exitCode } = await slowToEndProcess({
+    join: { cdp: "http://127.0.0.1:9333" },
+  });
+
+  expect(await askSession(place, { detach: {} })).toMatchObject({ ok: true });
+
+  expect(liveRecord(place)).toBeUndefined();
+  expect(await pendingAfter(exitCode, 0)).toBe(true);
+  expect(await exitCode).toBe(0);
+});
+
+it.each(["SIGINT", "SIGTERM", "SIGHUP"] as const)(
+  "%s sent again while a Session's process ends, as by a second ayme close, is the same stop, not Node's default, which would cut the end short",
+  async (signal) => {
+    const handled = process.listenerCount(signal);
+    const { exitCode } = await slowToEndProcess({ open: { headed: false } });
+
+    process.emit(signal);
+
+    expect(process.listenerCount(signal)).toBe(handled + 1);
+    process.emit(signal);
+    expect(await exitCode).toBe(0);
+    expect(process.listenerCount(signal)).toBe(handled);
+  }
+);
 
 it("--tab names the Tab a call runs on; without it a call runs on the most recently active Tab", async () => {
   const { served, browser } = await claimAndServe();
