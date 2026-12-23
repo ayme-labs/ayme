@@ -40,20 +40,19 @@ export function shownResult(
 
 /** `value` as JSON writes it, or undefined when JSON cannot hold it. */
 function asJson(value: unknown): JsonValue | undefined {
-  // The action has run, so a value that throws when it is read, or is too deep
-  // to walk, must not fail its Run.
+  let json: JsonValue | undefined;
   try {
-    if (!fitsJson(value)) return undefined;
-    return JSON.parse(JSON.stringify(value)) as JsonValue;
+    if (fitsJson(value)) json = JSON.parse(JSON.stringify(value)) as JsonValue;
   } catch {
-    return undefined;
+    // The action has run, so a value that throws when it is read, or is too
+    // deep to walk, must not fail its Run.
   }
+  return json;
 }
 
 /** Whether `value` is an instance of a class with one of `names`, or of one
  * that extends it. */
 function isInstanceOf(names: readonly string[], value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false;
   for (
     let proto = Object.getPrototypeOf(value) as object | null;
     proto;
@@ -80,9 +79,8 @@ function fitsJson(
   return inside.every((item) => fitsJson(item, within));
 }
 
-/** Whether `value` is an array or an object of no class. */
+/** Whether `value`, which is not null, is an array or an object of no class. */
 function isPlain(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null) return false;
   const proto: unknown = Object.getPrototypeOf(value);
   return Array.isArray(value) || proto === Object.prototype || proto === null;
 }
@@ -103,13 +101,14 @@ function printed(value: unknown): string {
  * value throws.
  */
 function nodePrints(read: () => unknown): string | undefined {
-  // Asked for here, since the playground's build has no node:util to import.
-  if (typeof process === "undefined") return undefined;
+  let text: string | undefined;
   try {
-    return process.getBuiltinModule?.("node:util")?.inspect(read());
+    // Asked for here, since the playground's build has no node:util to import.
+    text = process.getBuiltinModule("node:util").inspect(read());
   } catch {
-    return undefined;
+    // The answer names the value's class instead.
   }
+  return text;
 }
 
 /**
@@ -150,7 +149,7 @@ function withShortInstances(
     for (const item of value) copy.add(short(item));
     return copy;
   }
-  const copy = {
+  return {
     [Symbol.for("nodejs.util.inspect.custom")]: () => {
       const text = nodePrints(() => value);
       return text !== undefined && text.length <= MAX_INSTANCE_TEXT
@@ -158,8 +157,6 @@ function withShortInstances(
         : classNameOf(value);
     },
   };
-  copies.set(value, copy);
-  return copy;
 }
 
 /** The class of `value` as `inspect` writes one it does not open: `[Page]`. */

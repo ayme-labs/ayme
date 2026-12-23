@@ -78,6 +78,10 @@ describe("a result JSON has no form for", () => {
 
   const cycle: Record<string, unknown> = { name: "a" };
   cycle.self = cycle;
+  const mapInItself = new Map<string, unknown>();
+  mapInItself.set("self", mapInItself);
+  const setInItself = new Set<unknown>();
+  setInItself.add(setInItself);
 
   it.each([
     [{ paidAt: new Date(0) }, "{ paidAt: 1970-01-01T00:00:00.000Z }"],
@@ -89,6 +93,9 @@ describe("a result JSON has no form for", () => {
     [() => {}, "[Function (anonymous)]"],
     [[new Money(5, "EUR")], "[ Money { amount: 5, currency: 'EUR' } ]"],
     [cycle, "<ref *1> { name: 'a', self: [Circular *1] }"],
+    [mapInItself, "<ref *1> Map(1) { 'self' => [Circular *1] }"],
+    [setInItself, "<ref *1> Set(1) { [Circular *1] }"],
+    [{ id: 1n, parent: null }, "{ id: 1n, parent: null }"],
   ])("is text, as Node prints the value: %o", (value, resultText) => {
     expect(shown(value)).toStrictEqual({ resultText });
   });
@@ -115,6 +122,18 @@ describe("a result JSON has no form for", () => {
       expect(shown(value)).toStrictEqual({ resultText });
     }
   );
+
+  it("prints an instance of 1,000 characters, and names the class of a longer one", () => {
+    class Due_Date {
+      constructor(readonly length: number) {}
+      [inspect.custom]() {
+        return "x".repeat(this.length);
+      }
+    }
+
+    expect(shown(new Due_Date(1_000)).resultText).toBe("x".repeat(1_000));
+    expect(shown(new Due_Date(1_001)).resultText).toBe("[Due_Date]");
+  });
 
   it("names the class of an instance whose own printing throws, beside the rest of the value", () => {
     class Broken {
@@ -203,6 +222,7 @@ describe("a result in a page, which has no Node to print it", () => {
   it.each([
     [new Date(0), "[Date]"],
     [{ at: new Date(0) }, "[Object]"],
+    [Object.assign(Object.create(null) as object, { id: 1n }), "[object]"],
     [() => {}, "[Function]"],
     [NaN, "NaN"],
     [1n, "1"],
@@ -246,6 +266,10 @@ describe("a Page Object the action is declared to return", () => {
   it.each([
     [new Date(0), "1970-01-01T00:00:00.000Z"],
     [NaN, "NaN"],
+    [
+      Object.create(Object.create(null) as object),
+      "Object <[Object: null prototype] {}> {}",
+    ],
   ])(
     "does not silence what is returned in its place: %o",
     (value, resultText) => {
