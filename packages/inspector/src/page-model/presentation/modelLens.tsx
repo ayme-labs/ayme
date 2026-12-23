@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { joinPath } from "@ayme-dev/ayme/inspector";
+
 import {
   walk,
   type ModelMember,
@@ -241,7 +243,7 @@ function modelSearchEntries(
     const childSelection = (
       member: ModelMember
     ): Pick<SearchEntry, "selection" | "lens"> => {
-      const onObject = only && `${only}.${member.name}`;
+      const onObject = only && joinPath(only, member.name);
       if (member.kind === "locator")
         return onObject
           ? { selection: { kind: "member", path: onObject }, lens: "page" }
@@ -274,9 +276,9 @@ function modelSearchEntries(
         selection,
       })),
       ...model.members.map((member): SearchEntry => ({
-        key: `member:${model.className}.${member.name}`,
+        key: `member:${member.path}`,
         kind: "Child",
-        label: `${model.className}.${member.name}`,
+        label: member.path,
         description: memberKind(member),
         ...childSelection(member),
         ...(onPage ? { highlightPath: member.path } : {}),
