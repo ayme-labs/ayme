@@ -73,28 +73,27 @@ describe("createPomCompiler", () => {
         .split("\n")
         .findIndex((line) => line.includes(THROW)) + 1;
 
-    it.each([
-      "throwingPresent/page",
-      "throwingPresent/base",
-      "throwingPresent/collapsedImport",
-    ])("in %s, whose own and imported lines the compiler shifts", (name) => {
-      const fileName = fixture(name);
-      const compiled = createPomCompiler({ tsconfigPath }).compile(
-        fileName,
-        source(fileName),
-        { emit: "js" }
-      );
+    it.each(["throwingPresent/page", "throwingPresent/base"])(
+      "in %s, whose own and imported lines the compiler shifts",
+      (name) => {
+        const fileName = fixture(name);
+        const compiled = createPomCompiler({ tsconfigPath }).compile(
+          fileName,
+          source(fileName),
+          { emit: "js" }
+        );
 
-      expect(mappedLine(compiled!.code, THROW)).toBe(lineOfThrow(fileName));
-    });
+        expect(mappedLine(compiled!.code, THROW)).toBe(lineOfThrow(fileName));
+      }
+    );
   });
 
   describe("the JavaScript it emits", () => {
-    const compile = (name: string, prefix = "", suffix = "") => {
+    const compile = (name: string, suffix = "") => {
       const fileName = fixture(name);
       return createPomCompiler({ tsconfigPath }).compile(
         fileName,
-        prefix + source(fileName) + suffix,
+        source(fileName) + suffix,
         { emit: "js" }
       )!.code;
     };
@@ -110,29 +109,9 @@ describe("createPomCompiler", () => {
       );
     });
 
-    it("maps an import it rewrote to the line the import starts on", () => {
-      const fileName = fixture("throwingPresent/collapsedImport");
-      const start =
-        source(fileName)
-          .split("\n")
-          .findIndex((line) => line === "import {") + 1;
-
-      expect(
-        mappedLine(compile("throwingPresent/collapsedImport"), "./safe")
-      ).toBe(start);
-    });
-
-    it("rewrites the imports of a source that starts with a byte order mark as it does without it", () => {
-      const code = compile("throwingPresent/collapsedImport", "\uFEFF");
-
-      expect(code).toContain('from "./safe"');
-      expect(code).not.toContain("./barrel");
-    });
-
     it("leaves a byte order mark inside the source alone", () => {
       const code = compile(
-        "throwingPresent/collapsedImport",
-        "",
+        "throwingPresent/page",
         '\nexport const mark = "\uFEFF";\n'
       );
 
@@ -149,18 +128,6 @@ describe("createPomCompiler", () => {
 
       expect(compiled!.code).toContain("\uFEFF");
     });
-  });
-
-  it("rewrites a multiline import of a barrel into one line of the module it names, which the lines after it must not follow", () => {
-    const fileName = fixture("throwingPresent/collapsedImport");
-    const compiled = createPomCompiler({ tsconfigPath }).compile(
-      fileName,
-      source(fileName),
-      { emit: "js" }
-    );
-
-    expect(compiled!.code).toContain('from "./safe"');
-    expect(compiled!.code).not.toContain("./barrel");
   });
 
   it("locates an unsupported parameter where it is declared in the source", () => {

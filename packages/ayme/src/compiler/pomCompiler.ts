@@ -83,21 +83,15 @@ export function createPomCompiler(
   const transform = createPomTransform({ tsconfigPath }, onSkipped, programs);
   return {
     compile(fileName, source, { emit, onDependencies }) {
-      // Without a byte order mark, which the transpile leaves out, so the
-      // positions of the import rewrites are those of the text it reads.
-      const text = emit === "js" ? source.replace(/^\uFEFF/, "") : source;
-      const transformed = transform(text, fileName, onDependencies);
+      const transformed = transform(source, fileName, onDependencies);
       if (!transformed) return null;
       return {
         code:
           emit === "js"
             ? transpilePomModule(
-                text,
+                source,
                 fileName.split("?")[0]!,
-                registerPomModule(
-                  transformed.manifests,
-                  transformed.replacements
-                )
+                registerPomModule(transformed.manifests)
               )
             : transformed.code,
         dependencies: transformed.dependencies,
