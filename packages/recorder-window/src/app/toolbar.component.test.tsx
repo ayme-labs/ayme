@@ -6,7 +6,7 @@ import type {
 } from "@ayme-dev/recorder/contract";
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 // The Playwright provider takes Playwright's own click options.
 import type {} from "@vitest/browser-playwright";
 
@@ -257,6 +257,79 @@ describe("the toolbar", () => {
     await expect.poll(dark).toBe(false);
     system.set(true);
     await expect.poll(dark).toBe(true);
+  });
+
+  it("shows a press, its states and that it is busy without the page, or what the recorder watches of it, telling", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
+    removals.push(
+      () =>
+        void cdp().send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        })
+    );
+    const { call, tell } = scriptedPage();
+    const host = mount(call);
+    tell({ phase: "recording", commands: ["stop", "assertVisibility"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Stop"]);
+    await fill(toolbar.stopButton);
+    const told: string[] = [];
+    // All the recorder's activity watch observes, and more.
+    const observer = new MutationObserver((records) =>
+      told.push(...records.map(({ type }) => type))
+    );
+    observer.observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    const note = ({ type }: Event) => told.push(type);
+    const types = ["run", "start", "end", "cancel"]
+      .map((each) => `transition${each}`)
+      .concat("animationstart", "animationiteration", "animationend", "input");
+    for (const type of types) addEventListener(type, note, true);
+    removals.push(() => {
+      observer.disconnect();
+      for (const type of types) removeEventListener(type, note, true);
+    });
+    // What moves inside the toolbar, from its own root.
+    const moved = new Set<string>();
+    const watch = (root: HTMLElement) =>
+      root.addEventListener("transitionrun", (event) =>
+        moved.add(event.propertyName)
+      );
+    await toolbar.root.evaluate(watch);
+    const page = document.documentElement.outerHTML;
+
+    const box = (await toolbar.stopButton.boundingBox())!;
+    await userEvent.click(host, {
+      position: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      force: true,
+      delay: 200,
+    });
+    tell({
+      phase: "recording",
+      picking: true,
+      commands: ["stop", "leaveAssertVisibility"],
+    } as Partial<RecorderState>);
+    await expect.poll(() => toolbar.picking()).toBe(true);
+    await fill(toolbar.assertVisibility);
+    tell({ phase: "wrappingUp", then: "pause" } as Partial<RecorderState>);
+    await expect.poll(() => toolbar.busy()).not.toBeNull();
+    expect(
+      await toolbar.busyIndicator.evaluate(
+        (busy) => busy.getAnimations({ subtree: true }).length
+      )
+    ).toBe(1);
+
+    expect([...moved].toSorted()).toEqual(
+      expect.arrayContaining(["background-color", "scale"])
+    );
+    expect(document.getAnimations()).toEqual([]);
+    expect(document.documentElement.outerHTML).toBe(page);
+    expect(told).toEqual([]);
   });
 
   it("comes back when the page takes it out of its document", async () => {
