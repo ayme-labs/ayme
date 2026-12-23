@@ -218,9 +218,7 @@ describe("a Page Object Tool's answer to an agent", () => {
     );
     const changes = [
       "ShoppingListPage",
-      "  title:",
-      '    - heading "Groceries" [level=1] (removed)',
-      '    + - heading "Errands" [level=1]',
+      '  title: heading "Groceries" [level=1] → heading "Errands" [level=1]',
     ].join("\n");
     expect(errorText(failure)).toBe("The list cannot be renamed.");
     expect({ ...(failure as object) }).toEqual({ changes });
@@ -461,5 +459,57 @@ describe("a Page Object Tool's answer to an agent", () => {
     list.onPage = true;
     await agentCall(ayme, "ListPage.open", {});
     expect(list.opened).toBe(2);
+  });
+});
+
+describe("a declared element the action renamed in place", () => {
+  it("reads old → new, beside an element that joined a collection after it", async () => {
+    const page = await pageShowing(
+      "<h1>Shop</h1><button>Cart (1)</button><ul><li>Tea</li></ul>"
+    );
+    class CartPage {
+      constructor(readonly page: Page) {}
+      get title() {
+        return this.page.getByRole("heading");
+      }
+      get cart() {
+        return this.page.getByRole("button");
+      }
+      get items() {
+        return this.page.getByRole("listitem");
+      }
+      async add() {
+        await this.page.evaluate(() => {
+          document.querySelector("button")!.textContent = "Cart (2)";
+          document
+            .querySelector("ul")!
+            .insertAdjacentHTML("beforeend", "<li>Milk</li>");
+        });
+      }
+    }
+    const locator = (memberName: string, collection: boolean) =>
+      ({ memberName, kind: "locator", access: "getter", collection }) as const;
+    compiled(CartPage, {
+      className: "CartPage",
+      tools: [action("CartPage.add")],
+      members: [
+        locator("title", false),
+        locator("cart", false),
+        locator("items", true),
+      ],
+      components: [],
+    });
+    const ayme = await hostOn(page, [CartPage]);
+    await observePageObjects(ayme);
+
+    expect(await agentCall(ayme, "CartPage.add", {})).toEqual({
+      settled: true,
+      changes: [
+        "CartPage",
+        '  cart: button "Cart (1)" → button "Cart (2)"',
+        "  items:",
+        "    + - listitem: Milk",
+      ].join("\n"),
+    });
   });
 });

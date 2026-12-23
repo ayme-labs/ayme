@@ -42,13 +42,17 @@ export type TreeRegistration = {
  * child as its elements' subtrees in a capture of the page that `capture`
  * takes after that observation, keeping each of those elements as a node;
  * its elements are the ones the child's Locator resolves to now. Ids are
- * given in the order the tree shows the roots.
+ * given in the order the tree shows the roots. Each ref of `follow`, an
+ * element of an earlier read, is `followed` to the ref its element has in
+ * this one.
  */
 export async function readPageObjectTree(
   driver: Pick<PageDriver, "refs" | "currentRefs">,
   registrations: readonly TreeRegistration[],
   ids: PageObjectIds,
-  capture: (keep: readonly string[]) => Promise<PageStateCapture>
+  capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+  // Stryker disable next-line ArrayDeclaration: equivalent, a ref no element was given follows to nothing
+  follow: readonly string[] = []
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
   // Read before the capture, which may commit a newer observation.
@@ -88,10 +92,21 @@ export async function readPageObjectTree(
   const refs = await Promise.all(
     pending.map(({ locator }) => driver.refs(locator).catch(() => []))
   );
-  const captured = await capture(refs.flat());
+  const own = refs.flat();
+  const captured = await capture(own);
   // A ref minted before the capture gives way to the one it marked the
   // element with, such as after the element's name changed.
-  const current = await driver.currentRefs(refs.flat());
+  // The refs `follow` names give their elements' refs now in the same call.
+  const current = await driver.currentRefs([...own, ...follow]);
+  const followed = new Map(
+    follow.flatMap((ref, index) => {
+      const now = current[own.length + index];
+      // Stryker disable next-line ConditionalExpression: equivalent, `capturedRef` finds no node for a ref that is not one
+      const named = now === undefined ? undefined : capturedRef(captured, now);
+      // Stryker disable next-line ConditionalExpression: equivalent, no element of the read has an undefined ref to pair with
+      return named === undefined ? [] : [[ref, named as string] as const];
+    })
+  );
   let at = 0;
   pending.forEach(({ child, siblings }, index) => {
     const named = refs[index]!.map((ref) => current[at++] ?? ref);
@@ -108,7 +123,12 @@ export async function readPageObjectTree(
     const id = given[index]?.id;
     if (id) node.id = id;
   });
-  return { objects: tree, tree: captured.tree, threw };
+  return {
+    objects: tree,
+    tree: captured.tree,
+    threw,
+    followed,
+  };
 }
 
 type MutableNode = {
