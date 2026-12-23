@@ -9,8 +9,6 @@ export type LocatorOrigin = {
   from: object;
   method: string;
   args: readonly unknown[];
-  /** Playwright's own Locator, which the wrapper's stands in for. */
-  locator: object;
 };
 
 const origins = new WeakMap<object, LocatorOrigin>();

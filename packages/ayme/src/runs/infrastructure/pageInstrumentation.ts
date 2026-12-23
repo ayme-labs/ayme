@@ -150,14 +150,12 @@ export function instrumentedPage(
           from: args[0] as object,
           method: "locator",
           args: [proxy],
-          locator,
         });
       else if (typeof method === "string")
         noteLocatorOrigin(bound, {
           from: proxy,
           method,
           args: args.map(asHanded),
-          locator,
         });
       return bound;
     };

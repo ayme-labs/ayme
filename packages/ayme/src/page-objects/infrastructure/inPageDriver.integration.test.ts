@@ -13,7 +13,7 @@ function reading(pin: () => Promise<string[]>) {
   const pins: string[] = [];
   const counted: string[] = [];
   // A Locator as a wrapped Page hands it out: noted with the call that made it.
-  const made = (selector: string, origin: Omit<LocatorOrigin, "locator">) => {
+  const made = (selector: string, origin: LocatorOrigin) => {
     const locator = {
       selector,
       page: () => page,
@@ -31,7 +31,7 @@ function reading(pin: () => Promise<string[]>) {
           args: [index],
         }),
     };
-    noteLocatorOrigin(locator, { ...origin, locator });
+    noteLocatorOrigin(locator, origin);
     return locator;
   };
   const page = {
