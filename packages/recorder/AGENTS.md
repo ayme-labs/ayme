@@ -29,7 +29,7 @@ The checks:
 - [`src/publicTypes.check.test.ts`](src/publicTypes.check.test.ts): no type of another package is reachable from the built entry's declarations, and the built engine imports only the packages it lists.
 - [`src/outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts): an end from outside finishes from every state it lists, on a browser gone silent.
 
-Nothing checks the rules below, nor those under "Changing the lifecycle":
+Nothing checks the rules below:
 
 - Write a path with no spare `./`, trailing slash or detour, since the slice checks read the string, not where it leads.
 - Hand an application module what it needs done on the disk or in the browser from the composition root, as the session is handed the function that saves a package and the recorded browser as a layer, since lint keeps it from importing another slice's infrastructure.
@@ -39,32 +39,23 @@ Nothing checks the rules below, nor those under "Changing the lifecycle":
 
 ## Changing the lifecycle
 
+[`lifecycleProperty.test.ts`](src/session/domain/lifecycleProperty.test.ts) holds the lifecycle's rules on random runs, and fails until it plays each new command, request, to-do or happening. Nothing checks these:
+
 - Add behaviour as a state, a thing that happened or a thing to do in [`lifecycle.ts`](src/session/domain/lifecycle.ts), with a row in its table test, and change the worker only for a new kind of thing to do, since the lifecycle decides and the adapter only carries out.
-- Give the window no second rule for which commands apply: `offered` reads them from the lifecycle's own answer to each.
-- Keep `BrowserRequest` and `BrowserSignal` plain data, so the lifecycle stays a pure function of what it is told.
-- Add a new thing the browser can do as a member of `BrowserRequest`, carried out in the one `switch` of the stock adapter and of the scripted browser, which do nothing else there: no request leads to another, and no order is decided.
-- Tell what comes of a request as a `BrowserSignal`, never as a return value, so the lifecycle sees an answer in order with what the browser noticed by itself; a new thing the browser can tell is a member of `BrowserSignal` too.
+- Do nothing in an adapter's `switch` over `BrowserRequest` but carry the request out: no request leads to another, and no order is decided, since the lifecycle decides.
 - Return from `ask` at once, for every request and in both adapters, with the answer later as a signal, so a page that is slow or stuck cannot keep a command or a time limit from being handled.
-- Answer a request that broke while the browser carried it out with "requestFailed", as [the seam](src/session/application/recordedBrowser.ts) says which requests may go unanswered, and give a new `BrowserRequest` its case in `failed` with a row, so no state waits for an answer that cannot come.
+- Answer a request that broke while the browser carried it out with "requestFailed", as [the seam](src/session/application/recordedBrowser.ts) says which requests may go unanswered, since the lifecycle's tests take every other request to be answered or to break.
 - When one request must follow another, have the lifecycle ask for the second once the first is answered, as Record does, since requests are carried out side by side.
-- Answer a command in the step that handles it. When its answer depends on the browser, keep it with `deferReply` and give it with `replyDeferred` on every path out of that state; when one such command can follow another, as highlights do, keep each under a key of its own (`keepReply`, `replyKept`). So no caller waits for an answer that never comes.
-- End a stretch of recording through the one wrap-up, which carries what it leads to (`then`): a new way to end is a new value there, not a second wrap-up, so every end treats inputs still under way alike.
-- Keep a wrap-up's time limit that wrap-up's: [the worker](src/session/application/recorderSession.ts) ends it once the lifecycle has left the wrap-up, so it cannot pass for a later one.
-- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts; and give a new wait that an end from outside must pass through a state in [`outsideEnd.integration.test.ts`](src/outsideEnd.integration.test.ts), so that an end from outside finishes (X4 and L2 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
-- Add a new thing the timeline keeps as a member of `TimelineAddition`, which the lifecycle lists like any other thing to do, so the worker tells subscribers after it, when the timeline's list changed, as after any other.
-- Keep entries out of the lifecycle: it asks the timeline to keep a decision (`discard`, `restore`) and knows no entry, and the timeline leaves an id it does not have alone.
-- Leave whether a recording is empty to the timeline's `package`, since the released recorder writes no package then; rule 9 in [`Recorder.tla`](lifecycle-model/Recorder.tla) says what an end leaves.
-- Write the package text and an entry's change rows from the one Change Tree the timeline keeps for it, so the package is written from the very entries a subscriber was told (rule F6 in [`Recorder.tla`](lifecycle-model/Recorder.tla)).
-- Send what an entry changed across the contract as change rows, plain data made for whoever shows a recorder, never as a tree or as the package's text.
+- Give every wait on the browser a time over it, as the wrap-up's limit, `within` and `limitAnswer` do, so no command waits for ever on a browser gone silent; except a held input's pass-on while recording, since giving it up would drop an input its page may still act on, and the wrap-up's limit covers it once one starts.
+- Add a new thing the timeline keeps as a member of `TimelineAddition`, never as another method the worker calls, so the worker tells subscribers after it as after any other.
+- Send what an entry changed across the contract as change rows, plain data made for whoever shows a recorder, never as the package's text or a tree, since the public type test refuses only core's own tree.
 - Put no quiet window, deadline or retry in the adapter or in a page, since core decides what a Settled Page is ([`waitForSettled`](../core/src/observation/waitForSettled.ts) says why): the adapter hands core's `waitForSettled` the page's activity, a clock and core's timings.
 - Keep launching and attaching different only in how the adapter gets its browser and lets go of it, so the compatibility suite's `launch` and `attach` projects test one adapter.
 - Put how each supported Playwright version starts Playwright's own recorder and shapes its reports in [`playwrightRecorder.ts`](src/playwright/infrastructure/playwrightRecorder.ts) alone, so a version's change to Playwright's recorder touches one file.
-- Take the package's trace call ids from the trace file's own events for the adapter's snapshot marks, never from the stock trace tool's list, since the tool opens a snapshot by its call id too, and running it would put a second program in the save ([`traceCallIds.ts`](src/playwright/infrastructure/traceCallIds.ts)).
-- Reach the recorder from `server` only through the handle every caller gets, attached by the composition root, so `server` needs no Effect.
 
 ## Effect
 
-The flows and adapters are written with Effect 4; lint keeps it out of the rest.
+The flows and the browser's adapter are written with Effect 4; lint keeps it out of the rest.
 
 - The documentation to use is the one shipped inside the installed package: `node_modules/effect/AGENTS.md` in this package's folder, which links to runnable examples in `node_modules/effect/ai-docs/` beside it.
 - Most knowledge of Effect is from version 3, and many names changed in version 4. The rename guide: <https://github.com/Effect-TS/effect/blob/effect@4.1.4/MIGRATION.md>.

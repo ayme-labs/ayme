@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TimelineAddition } from "./recorded";
 import { pictureRef } from "./refs";
 import {
+  changesOf,
   changeTreesOf,
   header,
   refsTwiceInOneTree,
@@ -333,12 +334,13 @@ function additionsOf(flow: Flow, reads: string[]): TimelineAddition[] {
 async function record(flow: Flow) {
   const reads = readsOf(flow);
   const timeline = await timelineOf(additionsOf(flow, reads));
+  const text = (await timeline.package(header))!;
+  const entries = timeline.visits().flatMap((one) => one.entries);
   return {
     reads,
-    text: (await timeline.package(header))!,
-    unlisted: timeline
-      .visits()
-      .flatMap(({ entries }) => entries)
+    text,
+    told: entries.map((entry) => changesOf(entry) ?? null),
+    unlisted: entries
       .filter((entry) => entry.changesNotListed)
       .map(({ id }) => id),
   };
@@ -374,6 +376,40 @@ const removedUnderAdded = (changeTree: string) =>
       .findLast((above) => above.search(/\S/) < depth);
     return parent?.includes("<added>") ?? false;
   });
+
+/** Each element a Change Tree marks, in its order: how, and its role and
+ * name, such as `button "Save"`; none for one with neither. */
+const marksIn = (changeTree: string) =>
+  [
+    ...changeTree.matchAll(
+      /<(added|removed|changed)> \[ref=[^\]]+\](?: (\w+(?: "[^"]*")?))?/g
+    ),
+  ].map(([, kind, element]) => ({ kind: kind!, element }));
+
+/** The marked elements with a name that are inside no other marked one: each
+ * has a row of its own. */
+const topmostNamed = (changeTree: string) =>
+  changeTree.split("\n").flatMap((line, index, lines) => {
+    const [mark] = marksIn(line);
+    if (!mark?.element?.includes('"')) return [];
+    let depth = line.search(/\S/);
+    for (const above of lines.slice(0, index).reverse()) {
+      const at = above.search(/\S/);
+      if (at < 0 || at >= depth) continue;
+      if (marksIn(above).length > 0) return [];
+      depth = at;
+    }
+    return [`${mark.kind} ${mark.element}`];
+  });
+
+/** The element a row names, without what tells it from its look-alikes: a
+ * named element around it (`region "Cart" › …`) or a count
+ * (`… (1st of 2)`). */
+const elementIn = (row: string) =>
+  row
+    .split(" › ")
+    .at(-1)!
+    .replace(/ \(\d+\w+ of \d+\)$/, "");
 
 // Fixed, so CI and every local run try the same pages and a failure is the
 // same failure everywhere. On the code before #1513, this seed finds the ref
@@ -420,6 +456,42 @@ describe("the timeline on random pages", slow, () => {
           changeTree ? removedUnderAdded(changeTree) : []
         )
       ).toEqual([]);
+    }));
+
+  // Rule F6 in lifecycle-model/Recorder.tla is the same of which entries the
+  // two list; this is of what each entry changed.
+  it("tells subscribers the changes the package writes: each row is an element its entry's Change Tree marks so, in its order, and none of the topmost named ones is left out", () =>
+    holds(async (flow) => {
+      const { text, told } = await recorded(flow);
+      const trees = changeTreesOf(text);
+      expect(told).toHaveLength(trees.length);
+      trees.forEach(({ changeTree }, nth) => {
+        const rows = told[nth]!;
+        if (changeTree === null) return expect(rows).toBeNull();
+        const named = rows!.map(
+          ({ kind, element }) => `${kind} ${elementIn(element)}`
+        );
+        for (const topmost of topmostNamed(changeTree)) {
+          const at = named.indexOf(topmost);
+          expect(at, `no row for ${topmost} in\n${changeTree}`).not.toBe(-1);
+          named.splice(at, 1);
+        }
+        const marks = marksIn(changeTree);
+        expect(new Set(rows!.map(({ kind }) => kind))).toContain(
+          marks[0]!.kind
+        );
+        for (const { kind, element } of rows!) {
+          const named = elementIn(element);
+          const at = marks.findIndex(
+            (mark) =>
+              mark.kind === kind &&
+              // One with no role and no name is named by what is near it.
+              (mark.element === named || mark.element === undefined)
+          );
+          expect(at, `${kind} ${element} in\n${changeTree}`).not.toBe(-1);
+          marks.splice(0, at + 1);
+        }
+      });
     }));
 
   it("works out every step without a fallback", () =>

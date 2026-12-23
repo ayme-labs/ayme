@@ -86,12 +86,26 @@ const playwright = {
 const anyEffect = {
   regex: "^(@effect/|effect(/|$))",
   message:
-    "No Effect here: it stays in the flows and adapters, out of the pure rules, the contract and the front door.",
+    "No Effect here: it stays in the flows and the browser's adapter, out of the pure rules, the contract, the server and the front door.",
 };
 const otherEffectPackages = {
   regex: "^(@effect/|effect/unstable(/|$))",
   message:
     "Production code uses only the stable effect package: no @effect/* package and no effect/unstable module.",
+};
+
+const sessionApplication = {
+  regex: String.raw`^\.\.?/(.*/)?session/application(/|$)`,
+  message:
+    "The server reaches the recorder only through the handle the composition root attaches (WindowTarget), so it needs no Effect.",
+};
+// The stock trace tool lists a trace's calls too, but only as a program of
+// its own, and it opens a snapshot by its call id as well: the ids come from
+// the trace file's events (traceCallIds.ts).
+const secondProgram = {
+  regex: "^(node:)?child_process$",
+  message:
+    "The engine starts no second program, such as the stock trace tool in a save: read the trace file's own events, as traceCallIds.ts does.",
 };
 
 // How the playwright slice's infrastructure is measured decides where its
@@ -180,9 +194,17 @@ function sliceRestrictions(slice) {
     ...(slice === "playwright" ? [] : [playwright]),
   ];
   // Effect-free: the contract, the timeline's pure rules and the package's
-  // front door (src/index.ts); and every slice's domain layer.
-  const effectFree = [undefined, "contract", "timeline"].includes(slice);
-  const production = [...always, effectFree ? anyEffect : otherEffectPackages];
+  // front door (src/index.ts); the server, which has promises and callbacks
+  // from the handle it is attached to; and every slice's domain layer.
+  const effectFree = [undefined, "contract", "timeline", "server"].includes(
+    slice
+  );
+  const production = [
+    ...always,
+    secondProgram,
+    effectFree ? anyEffect : otherEffectPackages,
+    ...(slice === "server" ? [sessionApplication] : []),
+  ];
   return [
     restrictedImports([`${folder}/${depth}*.ts`], production, {
       ignores: testFiles,
@@ -214,7 +236,7 @@ function sliceRestrictions(slice) {
       ? [
           restrictedImports(
             [`${folder}/domain/**/*.ts`],
-            [...always, anyEffect],
+            [...always, secondProgram, anyEffect],
             { ignores: testFiles }
           ),
         ]
