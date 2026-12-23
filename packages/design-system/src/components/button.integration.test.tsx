@@ -39,6 +39,8 @@ describe("a Button that is loading", () => {
     act(() => button.click());
 
     expect(button.getAttribute("aria-disabled")).toBe("true");
+    // A browser takes the focus from a disabled button; jsdom leaves it there.
+    expect(button.disabled).toBe(false);
     expect(document.activeElement).toBe(button);
     expect(onClick).not.toHaveBeenCalled();
     expect(onSubmit).not.toHaveBeenCalled();

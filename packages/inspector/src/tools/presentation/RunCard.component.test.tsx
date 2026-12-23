@@ -1457,6 +1457,28 @@ describe("a rooted action, once the items on the page change", () => {
 });
 
 describe("the last result", () => {
+  it("takes no room in the card before the first one", async () => {
+    const { card } = renderCard({
+      tool: { ...clearList, description: undefined },
+    });
+
+    const outer = (await card.root.boundingBox())!;
+    const run = (await card.runButton.boundingBox())!;
+
+    // The card is as deep under Run as above it.
+    expect(outer.height - run.height).toBeCloseTo(2 * (run.y - outer.y));
+  });
+
+  it("shows across the card, under Run", async () => {
+    const { card } = renderCard({ tool: clearList, runs: [aRun()] });
+
+    const run = (await card.runButton.boundingBox())!;
+    const result = (await card.lastResult.boundingBox())!;
+
+    expect(result.y).toBeGreaterThan(run.y + run.height);
+    expect(result.width).toBeGreaterThan(run.width);
+  });
+
   it("shows a success's duration and Interactions, its child runs' too, leaving its result to Runs", async () => {
     const { card } = renderCard({
       tool: addItem,
