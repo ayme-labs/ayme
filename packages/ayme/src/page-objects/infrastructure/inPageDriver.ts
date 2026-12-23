@@ -63,10 +63,10 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
     }
     return refs;
   }
-  /** The Locator to read `target` through, and the collection it pinned. */
+  /** The Locator to read `target` through, and the pinned item it starts at. */
   async function through(
     target: Locator
-  ): Promise<{ locator: Locator; pinned?: string }> {
+  ): Promise<{ locator: Locator; item?: Locator }> {
     const items = itemsOf(target);
     // Every collection, as a read may reach rows only through their cells.
     // A lone `first()`, or one item read again, is not worth pinning.
@@ -84,23 +84,27 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
       const key = keyOf(collection);
       const ref = (await pinned.get(key))?.[index];
       // An item its collection's pin has no ref for reads through an outer pin.
-      if (ref !== undefined)
+      if (ref !== undefined) {
+        const item = pinnedBy(collection, ref);
         return {
           locator: rest.reduce(
             (made, { method, args }) => callOn(made, method, args),
-            pinnedBy(collection, ref)
+            item
           ),
-          pinned: key,
+          item,
         };
+      }
     }
     return { locator: target };
   }
   return {
     ...driver,
     async probe(root, label) {
-      const read = await through(root);
-      const state = await driver.probe(read.locator, label);
-      if (read.pinned === undefined || state.count !== 0) return state;
+      const { locator, item } = await through(root);
+      const state = await driver.probe(locator, label);
+      // An item still on the page has no such element: nothing to pin afresh.
+      if (state.count !== 0 || !item || (await item.count()) !== 0)
+        return state;
       // A re-render may have replaced the pinned elements, an outer
       // collection's too: pin afresh. Not for `refs`, where an item without
       // the member is common.
@@ -109,18 +113,14 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
       return driver.probe((await through(root)).locator, label);
     },
     refs: async (locator) => driver.refs((await through(locator)).locator),
+    names: async (locator, ref) =>
+      driver.names((await through(locator)).locator, ref),
   };
 }
 
-/**
- * The element `ref` pins, on `collection`'s page. Through Playwright's own
- * Locator, as the read is no call of a Page Object Action for the Page's
- * wrapper to ask the Host about.
- */
+/** The element `ref` pins, on `collection`'s page. */
 const pinnedBy = (collection: Locator, ref: string) =>
-  ((locatorOriginOf(collection)?.locator ?? collection) as Locator)
-    .page()
-    .locator(selectorForRef(ref));
+  collection.page().locator(selectorForRef(ref));
 
 /** A call that made a Locator, made again on `locator`. */
 const callOn = (locator: Locator, method: string, args: readonly unknown[]) =>
@@ -192,7 +192,6 @@ function callKeys(): (value: object) => string {
     if (typeof value !== "object" || value === null)
       return JSON.stringify(value) ?? "undefined";
     if (value instanceof RegExp) return String(value);
-    if (Array.isArray(value)) return `[${value.map(argumentKey).join(",")}]`;
     if (Object.getPrototypeOf(value) !== Object.prototype) return keyOf(value);
     return `{${Object.entries(value)
       .map(([name, each]) => `${JSON.stringify(name)}:${argumentKey(each)}`)

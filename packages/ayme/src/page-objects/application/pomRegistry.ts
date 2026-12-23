@@ -781,13 +781,14 @@ function createTool(
       // class rooted at the same element is not it.
       const ofItsClass = (list: readonly PomInstanceObservation[]) =>
         list.filter(({ className }) => className === resolved.className);
+      const reading = driver.reading();
       const previous = await rootedAt(
-        driver,
+        reading,
         ofItsClass(instances),
         resolved.ref
       );
       observed = await rootedAt(
-        driver,
+        reading,
         ofItsClass(instancesOf(tool)),
         resolved.ref
       );

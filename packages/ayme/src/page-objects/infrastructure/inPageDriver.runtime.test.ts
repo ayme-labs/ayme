@@ -114,6 +114,34 @@ it("reads an item afresh once a re-render replaced the elements its read pinned"
   expect((await reading.probe(rows.nth(2), "row")).count).toBe(1);
 });
 
+it("reads the rest of a collection as it stood when the read pinned it, though rows are inserted and moved meanwhile", async () => {
+  await registerAymeRef(selectors);
+  const shown = await pageShowing(
+    "<ul><li>A</li><li>B</li><li>C</li><li>D</li></ul>"
+  );
+  const reading = inPageDriver(() => inPage(shown)).reading();
+  const rows = instrumentedPage(shown, undefined).locator("li");
+  const textOf = async (index: number) => {
+    const [ref] = await reading.refs(rows.nth(index));
+    return shown.locator(`ayme-ref=${ref}`).textContent();
+  };
+  const before = [await textOf(0), await textOf(1)];
+
+  await shown.locator("ul").evaluate((list) => {
+    list.insertAdjacentHTML("afterbegin", "<li>New</li>");
+    list.append(list.children[3]!);
+  });
+
+  expect(await rows.allTextContents()).toEqual(["New", "A", "B", "D", "C"]);
+  // Each row once: by place, the read would find B again.
+  expect([...before, await textOf(2), await textOf(3)]).toEqual([
+    "A",
+    "B",
+    "C",
+    "D",
+  ]);
+});
+
 it("reads the first item of a nested collection afresh once a re-render replaced both collections", async () => {
   await registerAymeRef(selectors);
   const shown = await pageShowing(

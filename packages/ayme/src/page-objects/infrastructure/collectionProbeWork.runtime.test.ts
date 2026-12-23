@@ -5,11 +5,15 @@ import { expect, it, onTestFinished } from "vitest";
 import { observePageObjects } from "../../internal";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
+  action,
   compiled,
   hostOn,
+  idInTree,
+  lookAtPage,
   pageObjectTree,
   pageShowing,
   useChromium,
+  type NodeHost,
 } from "../../../testing/nodeHost.testSupport";
 
 // Reading a Locator collection's items resolves the collection once, not
@@ -31,6 +35,7 @@ class ProjectsPage {
     return rows.map((root: Locator) =>
       rooted(root, {
         moveUp: root.getByRole("button"),
+        open: async () => {},
         get name() {
           const read = onFirstNameRead;
           onFirstNameRead = undefined;
@@ -62,7 +67,7 @@ compiled(ProjectsPage, {
         { memberName: "moveUp", kind: "locator", access: "field" },
         { memberName: "name", kind: "locator", access: "getter" },
       ],
-      tools: [],
+      tools: [action("ProjectRow.open")],
     },
   ],
 });
@@ -191,14 +196,66 @@ async function table(count: number) {
   return { page, ayme };
 }
 
+/** Rows whose optional child Page Object is on none of them. */
+class BadgePage {
+  constructor(readonly page: Page) {}
+  async rows() {
+    return (await this.page.getByRole("listitem").all()).map((root) =>
+      rooted(root, { badge: rooted(root.locator(".badge"), {}) })
+    );
+  }
+}
+compiled(BadgePage, {
+  className: "BadgePage",
+  tools: [],
+  members: [
+    {
+      memberName: "rows",
+      kind: "component",
+      access: "method",
+      componentClassName: "BadgeRow",
+      collection: true,
+    },
+  ],
+  components: [
+    {
+      className: "BadgeRow",
+      members: [
+        { memberName: "root", kind: "locator", access: "field" },
+        {
+          memberName: "badge",
+          kind: "component",
+          access: "field",
+          componentClassName: "Badge",
+          collection: false,
+        },
+      ],
+      tools: [],
+    },
+    {
+      className: "Badge",
+      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      tools: [],
+    },
+  ],
+});
+
+async function badges(count: number) {
+  const page = await pageShowing(projectList(count));
+  const ayme = await hostOn(page, [BadgePage]);
+  await observePageObjects(ayme);
+  return { page, ayme };
+}
+
 /**
- * How many elements the page's `querySelectorAll` calls return while the
- * Page Objects are read again: the selector work, which grows with it.
+ * How many elements the page's `querySelectorAll` calls return during
+ * `work`, such as reading the Page Objects again: the selector work, which
+ * grows with it.
  */
-async function selectorWork({
-  page,
-  ayme,
-}: Awaited<ReturnType<typeof projects>>): Promise<number> {
+async function selectorWork(
+  { page, ayme }: Awaited<ReturnType<typeof projects>>,
+  work: (ayme: NodeHost) => Promise<unknown> = observePageObjects
+): Promise<number> {
   await page.evaluate(() => {
     const found = { elements: 0 };
     for (const prototype of [
@@ -218,7 +275,7 @@ async function selectorWork({
     }
     (window as { found?: typeof found }).found = found;
   });
-  await observePageObjects(ayme);
+  await work(ayme);
   return page.evaluate(
     () => (window as { found?: { elements: number } }).found!.elements
   );
@@ -244,6 +301,7 @@ it.each([
   ["rows", projects],
   ["cards in each column of a board", board],
   ["table rows that read two cells by place", table],
+  ["rows without their optional child", badges],
 ])("reads twice the %s with about twice the selector work", async (_, show) => {
   const twelve = await selectorWork(await show(12));
   const twentyFour = await selectorWork(await show(24));
@@ -252,7 +310,35 @@ it.each([
   expect(twentyFour / twelve).toBeLessThan(2.5);
 });
 
-it("reads every row of a collection that changes while a row is read", async () => {
+it.each([
+  ["Page Object Tree", pageObjectTree],
+  ["Inspector's targets", lookAtPage],
+])(
+  "reads the %s of twice the rows with about twice the selector work",
+  async (_, read) => {
+    const twelve = await selectorWork(await projects(12), read);
+    const twentyFour = await selectorWork(await projects(24), read);
+
+    expect(twentyFour / twelve).toBeLessThan(2.5);
+  }
+);
+
+it("calls a tool on the last of many rows with about the selector work of the first", async () => {
+  const shown = await projects(24);
+  const callOn = async (index: number) => {
+    const id = await idInTree(shown.ayme, "ProjectRow", index);
+    return selectorWork(shown, (ayme) =>
+      ayme.tools.run("ProjectRow.open", { id, args: {} })
+    );
+  };
+  const first = await callOn(0);
+  const last = await callOn(23);
+
+  // Resolving the collection for each row asked made it 2×.
+  expect(last / first).toBeLessThan(1.5);
+});
+
+it("reads every row again after the collection changed, as no pin outlives its read", async () => {
   const { page, ayme } = await projects(3);
   onFirstNameRead = (page) =>
     page
