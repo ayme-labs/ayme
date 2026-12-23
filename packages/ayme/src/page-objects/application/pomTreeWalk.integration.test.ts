@@ -284,6 +284,78 @@ describe("one observation of a Page Object", () => {
       ]);
     });
 
+    it("reads every one whose root matches several elements, however many match the same number", async () => {
+      document.body.innerHTML = `
+        <p class="a"></p><p class="a"></p>
+        <p class="b"></p><p class="b"></p>
+        <p class="c"></p>
+      `;
+      const chain = ["a", "b", "c", "none"];
+      class Item {
+        constructor(readonly level = 0) {}
+        get root() {
+          return page.locator(`.${chain[this.level]}`);
+        }
+        get next() {
+          return new Item(Math.min(this.level + 1, chain.length - 1));
+        }
+      }
+      ayme({ root: (self: Item) => self.root })(Item);
+
+      const paths = await pathsOf(
+        { item: new Item() },
+        {
+          ...model("Page", child("item", "Item")),
+          components: [model("Item", child("next", "Item"))],
+        }
+      );
+
+      expect(paths.at(-1)).toBe("item.next.next.next.next");
+    });
+
+    it("ends when a root that matches several elements narrows itself and still matches them", async () => {
+      document.body.innerHTML = "<p>One</p><p>Two</p>";
+      class Rows {
+        constructor(
+          readonly root = page.locator("p"),
+          readonly depth = 1
+        ) {
+          if (depth > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get worded() {
+          return new Rows(this.root.filter({ hasText: /\w/ }), this.depth + 1);
+        }
+      }
+      ayme({ root: (self: Rows) => self.root })(Rows);
+
+      const paths = await pathsOf(
+        { rows: new Rows() },
+        {
+          ...model("Page", child("rows", "Rows")),
+          components: [model("Rows", child("worded", "Rows"))],
+        }
+      );
+
+      expect(paths).toEqual(["", "rows", "rows.worded"]);
+    });
+
+    it("ends when the getter keeps its answer in a field of its own name", async () => {
+      class Lazy extends Menu {
+        override get submenu() {
+          const value = new Lazy(this.root.locator("ul"), this.depth + 1);
+          Object.defineProperty(this, "submenu", { value });
+          return value;
+        }
+      }
+
+      const paths = await pathsOf(
+        { menu: new Lazy(page.locator("#menu")) },
+        menuPage
+      );
+
+      expect(paths).toEqual(["", "menu", "menu.submenu"]);
+    });
+
     it("ends where two that hold each other come back to an element", async () => {
       document.body.innerHTML = '<div id="card"></div><div id="dialog"></div>';
       let built = 0;
@@ -385,20 +457,29 @@ describe("one observation of a Page Object", () => {
   });
 
   it("reads every one of a class that its fields hold, a present one below two that are not on the page included", async () => {
-    document.body.innerHTML = '<ul><li id="util">util.ts</li></ul>';
-    const tree = {
-      items: [item("#src", [item("#lib", [item("#util", [item("#gone")])])])],
-    };
+    document.body.innerHTML = '<p id="third"></p>';
+    const step = (selector: string, next?: object) =>
+      rooted(page.locator(selector), { next });
+    const first = step("#first", step("#second", step("#third")));
 
     const { instances } = await observePageObject(
       litePageDriver,
-      tree,
-      fileTree
+      { first },
+      {
+        className: "Wizard",
+        members: [component("first", "Step")],
+        tools: [],
+        components: [
+          {
+            className: "Step",
+            members: [component("next", "Step")],
+            tools: [],
+          },
+        ],
+      }
     );
 
-    expect(instances.map(({ path }) => path)).toContain(
-      "items[0].children[0].children[0].children[0]"
-    );
+    expect(instances.map(({ path }) => path)).toContain("first.next.next");
   });
 
   it("lists the roots and members of every instance it walks as targets", async () => {
