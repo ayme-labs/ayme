@@ -39,9 +39,10 @@ skill's defaults. Read its opening part, which holds for every skill, and its
    - Its exit code says what was saved, as
      [End a recording](https://github.com/ayme-labs/ayme/blob/main/docs/guide/guides/recorder.md#end-a-recording)
      lists. On 1, tell the user why from the line it printed. It may
-     print that line and exit only once the user closes the Recorder window,
-     so tell them as soon as you see it. On 2, tell the user the login is not saved, as its `Not saved:` line says, and do not
-     go on as if it were.
+     print that line, close the recorded pages, and exit only once the user
+     closes the Recorder window, so tell them as soon as you see it. On 2,
+     tell the user the login is not saved, as its `Not saved:` line says, and
+     do not go on as if it were.
    - The lines after the package's path count its steps recorded with less
      and its Recording Gaps, and say when the trace lacks its call ids. Read
      what they count from the package itself, as
