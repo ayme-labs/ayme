@@ -1,4 +1,10 @@
-import { actionFacts } from "@ayme-dev/ayme/inspector";
+import {
+  actionFacts,
+  itemPath,
+  joinPath,
+  rootObservationPath,
+  splitMemberPath,
+} from "@ayme-dev/ayme/inspector";
 import type {
   PomDefinition,
   PomMemberObservation,
@@ -281,9 +287,7 @@ function objectParts(
   const children: UnkeyedNode[] = [];
   const pageName = context.registration.id;
   for (const member of model.members) {
-    const memberPath = path
-      ? `${path}.${member.memberName}`
-      : member.memberName;
+    const memberPath = joinPath(path, member.memberName);
     // The member that resolved to the root is the root, not a child.
     if (context.registration.rootMemberPaths.includes(memberPath)) continue;
     if (member.kind === "locator") {
@@ -298,7 +302,7 @@ function objectParts(
         ...descriptionOf(member.description),
         live: observation !== undefined && isPresent(observation),
         ...locatorState(observation),
-        path: `${pageName}.${memberPath}`,
+        path: joinPath(pageName, memberPath),
       });
       continue;
     }
@@ -309,7 +313,7 @@ function objectParts(
       component &&
       (!ancestors.has(member.componentClassName) ||
         context.presentPaths.has(childPath) ||
-        context.observations.has(`${childPath}.root`))
+        context.observations.has(rootObservationPath(childPath)))
         ? objectParts(context, component, childPath, nested)
         : {
             members: [],
@@ -320,18 +324,18 @@ function objectParts(
     if (member.collection) {
       const count = context.observations.get(memberPath)?.count ?? 0;
       const items = Array.from({ length: count }, (_, index) => {
-        const itemPath = `${memberPath}[${index}]`;
+        const at = itemPath(memberPath, index);
         return {
-          path: `${pageName}.${itemPath}`,
-          name: `[${index}]`,
+          path: joinPath(pageName, at),
+          name: itemPath("", index),
           kind: "item" as const,
           className: member.componentClassName,
-          live: context.presentPaths.has(itemPath),
-          ...childParts(itemPath),
+          live: context.presentPaths.has(at),
+          ...childParts(at),
         };
       });
       const collection: UnkeyedNode = {
-        path: `${pageName}.${memberPath}`,
+        path: joinPath(pageName, memberPath),
         name: member.memberName,
         kind: "collection",
         className: member.componentClassName,
@@ -373,7 +377,7 @@ function objectParts(
 
     const live = context.presentPaths.has(memberPath);
     const child: UnkeyedNode = {
-      path: `${pageName}.${memberPath}`,
+      path: joinPath(pageName, memberPath),
       name: member.memberName,
       kind: "component",
       className: member.componentClassName,
@@ -424,7 +428,7 @@ function modelMember(
   className: string,
   member: PomMemberManifest
 ): ModelMember {
-  const path = `${className}.${member.memberName}`;
+  const path = joinPath(className, member.memberName);
   if (member.kind === "locator")
     return {
       name: member.memberName,
@@ -458,15 +462,9 @@ function rootMemberPaths(
   return new Set(
     registrations.flatMap((registration) =>
       [...registration.rootMemberPaths].flatMap((memberPath) => {
-        const at = memberPath.lastIndexOf(".");
-        const objectPath =
-          at < 0
-            ? registration.id
-            : `${registration.id}.${memberPath.slice(0, at)}`;
-        const className = classNames.get(objectPath);
-        return className === undefined
-          ? []
-          : [`${className}.${memberPath.slice(at + 1)}`];
+        const { owner, member } = splitMemberPath(memberPath);
+        const className = classNames.get(joinPath(registration.id, owner));
+        return className === undefined ? [] : [joinPath(className, member)];
       })
     )
   );
