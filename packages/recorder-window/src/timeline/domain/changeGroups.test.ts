@@ -116,5 +116,6 @@ describe("the rows the window lists", () => {
       false
     );
     expect(cursorOnly({ kind: "changed", element: "x" })).toBe(false);
+    expect(cursorOnly({ ...cursor("pointer"), reordered: true })).toBe(false);
   });
 });

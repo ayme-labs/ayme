@@ -19,7 +19,7 @@ import {
   type PageObjectConstructor,
   type PomManifest,
 } from "../src/internal";
-import type { ElementFilter, InspectorLook, ToolManifest } from "../src/shared";
+import type { InspectorLook, ToolManifest } from "../src/shared";
 
 let browser: Browser | undefined;
 
@@ -92,7 +92,10 @@ export function compiled<
 export async function hostOn(
   page: Page,
   pageObjects: readonly PageObjectConstructor[],
-  options: { ignore?: ElementFilter } = {}
+  options: Pick<
+    Parameters<typeof createNodeHost>[0],
+    "ignore" | "actionCalls"
+  > = {}
 ) {
   const ayme = createNodeHost({ page, pageObjects, ...options }, selectors);
   onTestFinished(await ayme.start());

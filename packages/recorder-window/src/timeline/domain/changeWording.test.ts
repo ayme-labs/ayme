@@ -128,6 +128,24 @@ describe("what a change row says happened", () => {
     ).toBe("text changed from “a” to “b”, became active");
   });
 
+  // Issue #1562.
+  it("says that the elements inside it changed order, after its own changes", () => {
+    expect(
+      effectOf({
+        kind: "changed",
+        element: "list",
+        changed: [],
+        reordered: true,
+      })
+    ).toBe("order changed");
+    expect(
+      effectOf({
+        ...changed({ property: "active", to: "true" }),
+        reordered: true,
+      })
+    ).toBe("became active, order changed");
+  });
+
   it("says it changed when no property it names changed", () => {
     expect(effectOf({ kind: "changed", element: "list", changed: [] })).toBe(
       "changed"

@@ -45,7 +45,7 @@ describe("StructuralNode", () => {
           childListChanged: false,
           changes: [{ property: "disabled", to: "true" }],
         },
-        childListOrderRelevant: true,
+        childrenReordered: true,
         role: "button",
         name: "Save",
         state: { disabled: true, level: 2 },
@@ -58,7 +58,7 @@ describe("StructuralNode", () => {
 
       expect(copied.ref).toBe(node.ref);
       expect(copied.status).toEqual(node.status);
-      expect(copied.childListOrderRelevant).toBe(true);
+      expect(copied.childrenReordered).toBe(true);
       expect(copied.role).toBe(node.role);
       expect(copied.name).toBe(node.name);
       expect(copied.state).toEqual(node.state);
