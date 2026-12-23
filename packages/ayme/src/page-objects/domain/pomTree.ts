@@ -58,15 +58,6 @@ export type PageObjectObservation = {
   rootMemberPaths: Set<string>;
 };
 
-/**
- * Package-internal: the path of the target that is the Page Object Root of
- * the instance at `path`, e.g. "ListPage.items[0].@root". The segment is one
- * no member is named, so a member named `root` never shares a path with it.
- */
-export function rootTargetPath(path: string) {
-  return `${path}.@root`;
-}
-
 /** Package-internal: the classes `manifest` reaches below its own, by name. */
 export function componentsOf(manifest: PomManifest) {
   return new Map(

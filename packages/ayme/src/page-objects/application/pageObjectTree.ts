@@ -1,8 +1,10 @@
 import type { Locator } from "@playwright/test";
-import type {
-  PomComponentManifest,
-  PomManifest,
-  PomMemberObservation,
+import {
+  itemPath,
+  joinPath,
+  type PomComponentManifest,
+  type PomManifest,
+  type PomMemberObservation,
 } from "../../shared";
 import type { PomInstanceObservation } from "../domain/pomInstance";
 import { componentsOf, type PomTargetSource } from "../domain/pomTree";
@@ -131,9 +133,6 @@ type Read = {
   roots: { node: MutableNode; ref: string }[];
 };
 
-const join = (prefix: string, name: string) =>
-  prefix ? `${prefix}.${name}` : name;
-
 function addRoot(
   read: Read,
   node: MutableNode,
@@ -152,7 +151,7 @@ function readNode(
   const node: MutableNode = { className: instance.className, children };
   addRoot(read, node, instance);
   for (const member of manifest.members) {
-    const path = join(instance.path, member.memberName);
+    const path = joinPath(instance.path, member.memberName);
     const failure = instance.memberFailures.get(member.memberName);
     if (failure) {
       children.push({
@@ -164,7 +163,7 @@ function readNode(
     }
     if (member.kind === "locator") {
       if (read.rootMemberPaths.has(path)) continue;
-      const source = read.sources.get(join(read.label, path));
+      const source = read.sources.get(joinPath(read.label, path));
       if (!source) continue;
       const child: PendingChild["child"] = {
         kind: "elements",
@@ -214,9 +213,9 @@ function childInstances(
   }
   const children: PomInstanceObservation[] = [];
   for (
-    let index = 0, child = read.instances.get(`${path}[0]`);
+    let index = 0, child = read.instances.get(itemPath(path, 0));
     child;
-    child = read.instances.get(`${path}[${++index}]`)
+    child = read.instances.get(itemPath(path, ++index))
   )
     children.push(child);
   return children;
@@ -250,7 +249,7 @@ function readNodes(
     }
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
-    const path = join(instance.path, member.memberName);
+    const path = joinPath(instance.path, member.memberName);
     for (const child of childInstances(read, path, member.collection === true))
       nodes.push(...readNodes(read, child, component));
   }

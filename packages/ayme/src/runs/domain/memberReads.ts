@@ -1,3 +1,5 @@
+import { itemPath, joinPath } from "../../shared";
+
 /**
  * Where an object a Page Object handed out came from, noted when it was
  * read: a registered Page Object by its name, or the member of a Page
@@ -67,17 +69,19 @@ export function noteCollectionElement(
  * undefined for a value no member of a registered Page Object handed out.
  */
 export function memberPathOf(value: object): string | undefined {
-  const parts: string[] = [];
+  let path = "";
   // A Page Object that holds itself, directly or not, names no path.
   const seen = new Set<object>();
   for (let at: object = value; !seen.has(at);) {
     seen.add(at);
     const read = reads.get(at);
     if (!read) return undefined;
-    if ("registered" in read)
-      return [read.registered, ...parts.reverse()].join(".");
-    parts.push(
-      read.index === undefined ? read.member : `${read.member}[${read.index}]`
+    if ("registered" in read) return joinPath(read.registered, path);
+    path = joinPath(
+      read.index === undefined
+        ? read.member
+        : itemPath(read.member, read.index),
+      path
     );
     at = read.owner;
   }
