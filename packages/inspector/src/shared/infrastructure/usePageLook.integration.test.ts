@@ -39,8 +39,7 @@ it("counts the page's own changes as the page's", () => {
 
 describe("the Inspector's looks at the page", () => {
   const emptyLook = {
-    projected: { roots: [] },
-    refs: [],
+    elements: [],
     targets: [],
     targetsByRef: {},
     elementToolTargets: {},

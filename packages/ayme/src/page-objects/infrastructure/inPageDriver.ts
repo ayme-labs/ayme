@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import type { InPage } from "../../in-page";
+import type { SessionFilter } from "../../shared";
 import type { PageDriver } from "../application/pageDriver";
 
 /** What every Playwright Locator, over Playwright Lite or Playwright, can do. */
@@ -10,7 +11,10 @@ const locatorMethods = ["evaluateAll", "count", "nth", "last", "locator"];
  * `inPageOf` answers, whichever runtime drives it: the registry reads Page
  * Objects the same through Playwright Lite and through Playwright.
  */
-export function inPageDriver(inPageOf: () => InPage): PageDriver {
+export function inPageDriver(
+  inPageOf: () => InPage,
+  ignored: () => SessionFilter | undefined = () => undefined
+): PageDriver {
   return {
     isLocator(value): value is Locator {
       return (
@@ -22,9 +26,9 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
         )
       );
     },
-    probe: (root, label) => inPageOf().probe(root, label),
+    probe: (root, signal) => inPageOf().probe(root, signal),
     refs: (locator) => inPageOf().mint(locator),
-    currentRefs: (refs) => inPageOf().currentRefs(refs),
+    snapshots: (locator) => inPageOf().snapshots(locator, ignored()),
     elementKeys: (refs) => inPageOf().elementKeys(refs),
     keyedRefs: (keys) => inPageOf().keyedRefs(keys),
     names: (locator, ref) => inPageOf().names(locator, ref),

@@ -33,8 +33,7 @@ function emptyPort() {
   const answers: Record<string, unknown> = {
     getState: state,
     look: {
-      projected: { roots: [] },
-      refs: [],
+      elements: [],
       targets: [],
       targetsByRef: {},
       rootedInstances: {},

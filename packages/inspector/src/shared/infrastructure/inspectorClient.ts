@@ -47,7 +47,7 @@ export type InspectorClient = {
     input?: JsonValue;
     by?: Caller;
   }): Promise<InspectorCommandResult>;
-  /** One look at the page: the Structural Page State and what the lenses map onto it. */
+  /** One look at the page: the elements Page Objects hold, and what the lenses map onto them. */
   look(): Promise<InspectorLook>;
   /** The Page Object Model definitions for `names`, or every known one, as text. */
   pomDefinitionText(names?: readonly string[]): Promise<string>;

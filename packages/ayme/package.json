@@ -58,7 +58,6 @@
   },
   "scripts": {
     "build": "tsdown",
-    "sync:injected": "node scripts/syncInjectedScript.mjs",
     "lint": "eslint src testing --max-warnings 0",
     "test": "vitest run --passWithNoTests && vitest run --config vitest.typescript-floor.config.ts",
     "test:e2e": "vitest run --config vitest.browser.config.ts",
@@ -71,7 +70,7 @@
     "zod": "^4.5.4"
   },
   "peerDependencies": {
-    "@playwright/test": ">=1.29 <1.67",
+    "@playwright/test": ">=1.62 <1.67",
     "@typescript/typescript6": "^6.0.2",
     "typescript": ">=5.4 <8"
   },

@@ -1,11 +1,11 @@
-import type { StructureTree } from "../domain/structure";
+import type { PageElement } from "../domain/pageElements";
 import { memberResolves } from "../domain/memberSelection";
 import type { Selection } from "../../navigation/domain";
 
 /**
  * Whether a selection is stale, so the app sends it back to the page.
  * - The page is never stale.
- * - A member, judged only once the page state has been read, is stale when
+ * - A member, judged only once the page has been looked at, is stale when
  *   the page model doesn't know it and its path no longer resolves on the
  *   page. A known one stays, on the page or not, but for a model's child an
  *   earlier Inspector stored without its model: no lens shows it. No lens
@@ -18,7 +18,7 @@ export function isStaleSelection(
   selection: Selection,
   {
     hasView,
-    structure,
+    elements,
     pageStateRead,
     within,
     known,
@@ -26,7 +26,8 @@ export function isStaleSelection(
   }: {
     /** Whether some lens shows a view of the selection. */
     hasView: boolean;
-    structure: StructureTree;
+    /** The elements of the latest look. */
+    elements: readonly PageElement[];
     pageStateRead: boolean;
     /** The paths of what a member path names and of everything inside it. */
     within: (path: string) => ReadonlySet<string>;
@@ -42,7 +43,7 @@ export function isStaleSelection(
       pageStateRead &&
       (known(selection.path)
         ? !hasView && !ofPage(selection.path)
-        : !memberResolves(structure, within(selection.path)))
+        : !memberResolves(elements, within(selection.path)))
     );
   return !hasView;
 }

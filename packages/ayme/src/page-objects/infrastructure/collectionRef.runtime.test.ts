@@ -170,7 +170,7 @@ describe("collection instances targeted by Page Object id", () => {
     ).rejects.toThrow(
       'Input property id is not a Page Object id, written po<n>: "button.save".'
     );
-    const itemRef = (await lookAtPage(host)).text.match(/(e\d+) Item/)?.[1];
+    const itemRef = (await lookAtPage(host)).text.match(/(s_\d+) Item/)?.[1];
     expect(itemRef).toBeDefined();
     await expect(
       host.tools.run("Item.archive", { id: itemRef })
@@ -186,7 +186,7 @@ describe("collection instances targeted by Page Object id", () => {
     expect(archive).not.toHaveBeenCalled();
   });
 
-  it("targets an instance whose root has a synthetic ref", async () => {
+  it("targets an instance whose root has no accessible role", async () => {
     const page = await pageShowing(`
       <main><div id="item-0" role="none"><button>Archive item-0</button></div></main>
     `);
@@ -202,7 +202,7 @@ describe("collection instances targeted by Page Object id", () => {
     await observePageObjects(host);
     expectAvailable(host, "Item.archive");
 
-    expect((await lookAtPage(host)).text).toMatch(/s_\w+ Item/);
+    expect((await lookAtPage(host)).text).toMatch(/s_\d+ Item/);
     const id = await idInTree(host, "Item");
 
     await host.tools.run("Item.archive", { id });

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { treeRead } from "../../../testing/pageObjectTree.testSupport";
-import {
-  elementRefsOf,
-  renderPageObjectTreeChanges,
-} from "./pageObjectTreeText";
+import { renderPageObjectTreeChanges } from "./pageObjectTreeText";
 
 type Line = [ref: string, line: string];
 
@@ -180,44 +177,5 @@ describe("an element that went away and another that came", () => {
         '    + - button "Strike"',
       ].join("\n")
     );
-  });
-});
-
-describe("elementRefsOf", () => {
-  it("lists the elements of every declared element child, through child Page Objects and collections of them", () => {
-    const read = treeRead(
-      [
-        '- heading "Shop" [ref=e1]',
-        '- button "Cart" [ref=e2]',
-        "- listitem [ref=e3]: Tea",
-        "- listitem [ref=e4]: Milk",
-      ].join("\n"),
-      (elements) => [
-        {
-          className: "ShopPage",
-          children: [
-            elements("title", "e1"),
-            { kind: "threw", name: "broken", error: "boom" },
-            {
-              kind: "object",
-              name: "header",
-              object: {
-                className: "Header",
-                children: [elements("cart", "e2")],
-              },
-            },
-            {
-              kind: "objects",
-              name: "items",
-              objects: ["e3", "e4"].map((ref) => ({
-                className: "Item",
-                children: [elements("name", ref)],
-              })),
-            },
-          ],
-        },
-      ]
-    );
-    expect(elementRefsOf(read)).toEqual(["e1", "e2", "e3", "e4"]);
   });
 });

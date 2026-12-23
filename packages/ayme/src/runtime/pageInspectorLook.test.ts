@@ -1,10 +1,5 @@
-import {
-  StructuralTree,
-  SyntheticAriaRefFactory,
-} from "@ayme-dev/core/structural-observation";
 import { afterEach, expect, it, vi } from "vitest";
 
-import type { PageStateLook } from "../page-state/domain";
 import {
   lookAtInspectorStateOf,
   registeredPageObjects,
@@ -12,18 +7,10 @@ import {
   type LookSources,
 } from "./pageInspectorLook";
 
-/** A page whose Structural Page State names `e1` and `e2`. */
-const tree = StructuralTree.fromAriaSnapshotYaml(
-  ['- button "Add" [ref=e1]', '- textbox "Name" [ref=e2]'].join("\n"),
-  new SyntheticAriaRefFactory()
-);
-const state = {
-  tree,
-  text: "",
-  projected: { roots: [] },
-} as unknown as PageStateLook;
+/** The labels of the elements the page shows: `e1` and `e2`. */
+const shown: Record<string, string> = { e1: "Add", e2: "Name" };
 
-/** A look's sources over `state`, with the registry's answers `registry` gives. */
+/** A look's sources over that page, with the registry's answers `registry` gives. */
 function sources(
   registry: Partial<{
     targets: Awaited<
@@ -35,7 +22,7 @@ function sources(
   }>
 ): LookSources {
   return {
-    look: async () => state,
+    labels: async (refs) => refs.map((ref) => shown[ref]),
     registry: {
       listRegisteredPomTargets: async () => registry.targets ?? [],
       listRootedToolInstances: async () => registry.rooted ?? new Map(),
@@ -100,10 +87,18 @@ it("names a rooted tool's item by its Page Object id, its root's ref when the lo
   });
 });
 
-it("hands over the look's refs as a plain list", async () => {
-  const look = await lookAtInspectorStateOf(sources({}));
+it("hands over the elements the page shows, each once, with its label", async () => {
+  const look = await lookAtInspectorStateOf(
+    sources({
+      targets: [
+        { path: "Cart", locator: "form", ref: "e2" },
+        { path: "Cart.name", locator: "input", ref: "e2" },
+        { path: "Cart.gone", locator: "#gone", ref: "e9" },
+      ] as never,
+    })
+  );
 
-  expect(look.refs).toEqual(["e1", "e2"]);
+  expect(look.elements).toEqual([{ ref: "e2", label: "Name" }]);
 });
 
 it("hands over each registered Page Object's sets as lists", () => {

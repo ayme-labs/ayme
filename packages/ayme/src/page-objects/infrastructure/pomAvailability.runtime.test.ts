@@ -26,7 +26,7 @@ import {
 } from "../../../testing/nodeHost.testSupport";
 
 // Which Page Objects a Node Host finds on a real page as its layout changes,
-// and what its tool list and the page state an agent reads say about them.
+// and what its tool list and its Inspector's look say about them.
 
 useChromium();
 
@@ -58,9 +58,9 @@ const manifest = (
     },
   ],
 });
-/** The Page Object Root Marks the page state shows, in page order. */
+/** The class of each Page Object the Inspector shows a root of. */
 const marks = async (host: NodeHost) =>
-  [...(await lookAtPage(host)).text.matchAll(/\b(?:e\d+|s_\w+) ([A-Z]\w*)\b/g)]
+  [...(await lookAtPage(host)).text.matchAll(/\bs_\d+ ([A-Z]\w*)\b/g)]
     .map((match) => match[1])
     .filter((name) => name !== undefined);
 
@@ -148,7 +148,7 @@ describe("live Page Object availability", () => {
     ).toBe(0);
   });
 
-  it("refreshes direct page-state capture without a probe", async () => {
+  it("looks at a changed page without a probe asked for first", async () => {
     const page = await pageShowing('<aside id="sidebar">Sidebar</aside>');
     class Shell {
       sidebar;
@@ -192,9 +192,7 @@ describe("live Page Object availability", () => {
     const host = await hostOn(page, [Sidebar]);
 
     const state = await lookAtPage(host);
-    expect(state.text).not.toContain("Hidden profile");
-    expect(state.text).not.toContain("Sidebar");
-    expect(state.text).toContain("Main content");
+    expect(state.text).toBe("");
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
@@ -400,7 +398,7 @@ describe("live Page Object availability", () => {
     expect(await marks(host)).toEqual(["FreshShell"]);
   });
 
-  it("omits an off-canvas subtree and its refs, then restores it when opened", async () => {
+  it("leaves out an off-canvas root and its ref, then restores it when opened", async () => {
     const page = await pageShowing(
       '<aside id="sidebar" style="width:240px;height:120px">SIDEBAR CONTENT <button>Sidebar action</button></aside><main>MAIN CONTENT</main>'
     );
@@ -413,18 +411,15 @@ describe("live Page Object availability", () => {
     compiled(Shell, manifest("Shell", [child("sidebar")]));
     const host = await hostOn(page, [Shell]);
     const before = await lookAtPage(host);
-    const ref = before.text.match(/(e\d+|s_\w+) Panel/)?.[1];
+    const ref = before.text.match(/(s_\d+) Panel/)?.[1];
     expect(ref).toBeDefined();
     await page.locator("#sidebar").evaluate((sidebar) => {
       sidebar.style.cssText =
         "position:fixed;left:0;top:0;width:240px;height:120px;transform:translateX(-100%)";
     });
     const hidden = await lookAtPage(host);
-    expect(hidden.text).not.toContain("SIDEBAR CONTENT");
-    expect(hidden.text).not.toContain("Sidebar action");
-    expect(hidden.text).not.toContain("Panel");
-    expect(hidden.text).toContain("MAIN CONTENT");
-    expect(hidden.look.refs).not.toContain(ref);
+    expect(hidden.text).toBe("");
+    expect(hidden.look.elements.map(({ ref }) => ref)).not.toContain(ref);
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
     await page
       .locator("#sidebar")
@@ -437,7 +432,7 @@ describe("live Page Object availability", () => {
     ]);
   });
 
-  it("keeps modal-blocked content and Page Object Root Marks while removing only its tools", async () => {
+  it("keeps a modal-blocked root while removing only its tools", async () => {
     const page = await pageShowing(
       '<section id="background">BACKGROUND CONTENT <button>Background action</button></section><dialog id="first"><button>Active confirmation</button></dialog><dialog id="second"><button>Earlier dialog</button></dialog>'
     );
@@ -466,8 +461,7 @@ describe("live Page Object availability", () => {
     await dialog("second", "showModal");
     await dialog("first", "showModal");
     const state = await lookAtPage(host);
-    for (const content of ["BACKGROUND CONTENT", "Background action", "Panel"])
-      expect(state.text).toContain(content);
+    expect(state.text).toContain("Panel: BACKGROUND CONTENT");
     expect(pageObjectToolNames(host, { available: true })).toEqual([
       "Panel.close",
     ]);
@@ -483,7 +477,7 @@ describe("live Page Object availability", () => {
     ]);
   });
 
-  it("excludes fully clipped POM content from the structural tree", async () => {
+  it("leaves out a fully clipped root", async () => {
     const page = await pageShowing(
       '<section id="root" style="position:fixed;left:0;top:0;width:200px;height:100px;clip-path:inset(100%)">CLIPPED CONTENT <button>Clipped action</button></section><main>MAIN CONTENT</main>'
     );
@@ -501,9 +495,7 @@ describe("live Page Object availability", () => {
     );
     const host = await hostOn(page, [Clipped]);
     const state = await lookAtPage(host);
-    expect(state.text).not.toContain("CLIPPED CONTENT");
-    expect(state.text).not.toContain("Clipped action");
-    expect(state.text).toContain("MAIN CONTENT");
+    expect(state.text).toBe("");
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
@@ -525,12 +517,11 @@ describe("live Page Object availability", () => {
     );
     const host = await hostOn(page, [Clipped]);
     const state = await lookAtPage(host);
-    expect(state.text).not.toContain("CLIPPED CONTENT");
-    expect(state.text).toContain("MAIN CONTENT");
+    expect(state.text).toBe("");
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
-  it("captures and lists tools while unrelated content keeps changing", async () => {
+  it("looks at the page and lists tools while unrelated content keeps changing", async () => {
     const page = await pageShowing(
       '<section id="root">Panel</section><span id="ticker"></span>'
     );

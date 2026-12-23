@@ -32,8 +32,7 @@ function lookOf(
   const targets = refs.map((ref) => ({ path: ref, locator: ref, ref }));
   return {
     state: {
-      projected: { roots: [] },
-      refs,
+      elements: refs.map((ref) => ({ ref, label: ref })),
       targets,
       targetsByRef: {},
       rootedInstances: {},
@@ -207,7 +206,7 @@ it("only offers a highlight while its target is connected in the latest look", (
   expect(highlights.canHighlight({ path: "e1" })).toBe(true);
   expect(highlights.canHighlight({ path: "unknown" })).toBe(false);
   element.remove();
-  // The page state is the latest look's: a look that no longer holds e1 ends it.
+  // A look that no longer holds e1 ends it.
   highlights.onLook(lookOf({}));
   expect(highlights.canHighlight({ path: "e1" })).toBe(false);
   unmount();

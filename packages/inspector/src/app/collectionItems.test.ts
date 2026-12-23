@@ -3,11 +3,11 @@ import { rootTargetPath } from "@ayme-dev/ayme/inspector";
 
 import { indexMembers } from "../page-model/domain";
 import { collection, page } from "../../testing/page-model/pageModel";
-import type { StructureNode } from "../structure/domain";
+import type { PageElement } from "../structure/domain";
 import { itemsOf } from "./collectionItems";
 
 // Unit tests: a rooted action's items as the run card offers them. The
-// page model, the structure and the registry's verdicts are hand-written: a
+// page model, the elements and the registry's verdicts are hand-written: a
 // list page with two items, the second one covered.
 
 const members = indexMembers(
@@ -24,20 +24,16 @@ const members = indexMembers(
   rootTargetPath
 );
 
-const item = (ref: string, path: string, name: string): StructureNode => ({
+const item = (ref: string, path: string, label: string): PageElement => ({
   ref,
-  role: "listitem",
-  name,
+  label,
   members: [path],
-  children: [],
 });
 
-const structure = {
-  roots: [
-    item("e1", "ListPage.items[0]", "Milk"),
-    item("e2", "ListPage.items[1]", "Bread"),
-  ],
-};
+const elements = [
+  item("e1", "ListPage.items[0]", "Milk"),
+  item("e2", "ListPage.items[1]", "Bread"),
+];
 
 it("carries each item's verdict and reason from the registry", () => {
   const verdicts = [
@@ -56,7 +52,7 @@ it("carries each item's verdict and reason from the registry", () => {
     },
   ];
 
-  expect(itemsOf("ListItem.archive", members, structure, verdicts)).toEqual([
+  expect(itemsOf("ListItem.archive", members, elements, verdicts)).toEqual([
     {
       path: "ListPage.items[0]",
       name: "[0]",
@@ -80,7 +76,7 @@ it("carries each item's verdict and reason from the registry", () => {
 });
 
 it("keeps each item's own verdict when the registry saw the items swap first", () => {
-  // The registry already lists Bread first; the structure still shows Milk
+  // The registry already lists Bread first; the look still shows Milk
   // first, under the refs it gave before the swap.
   const verdicts = [
     {
@@ -99,7 +95,7 @@ it("keeps each item's own verdict when the registry saw the items swap first", (
   ];
 
   expect(
-    itemsOf("ListItem.archive", members, structure, verdicts).map(
+    itemsOf("ListItem.archive", members, elements, verdicts).map(
       ({ label, available, reason }) => ({ label, available, reason })
     )
   ).toEqual([
@@ -109,5 +105,5 @@ it("keeps each item's own verdict when the registry saw the items swap first", (
 });
 
 it("leaves out an item the registry has not observed, which has no id to run on", () => {
-  expect(itemsOf("ListItem.archive", members, structure)).toEqual([]);
+  expect(itemsOf("ListItem.archive", members, elements)).toEqual([]);
 });

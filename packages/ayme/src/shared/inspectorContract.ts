@@ -1,5 +1,3 @@
-import type { ProjectedStructuralNodeForest } from "@ayme-dev/core/structural-observation";
-
 import type { Caller } from "./callers";
 import type {
   JsonSchema,
@@ -111,7 +109,7 @@ export type InspectorPageObject = Readonly<{
 
 /**
  * A Page Object Root or member's locator, at its path, with the Structural Ref
- * of its element in the look when the page state holds it.
+ * of its element when the look holds it.
  */
 export type InspectorTarget = Readonly<{
   path: string;
@@ -122,7 +120,7 @@ export type InspectorTarget = Readonly<{
 /**
  * A rooted tool's item on the page, whether the tool would run on it and why
  * not: `id` is its Page Object id, which the tool takes, and `ref` the
- * Structural Ref of its root in the look, when the page state holds it.
+ * Structural Ref of its root in the look, when the page shows it.
  */
 export type InspectorRootedInstance = Readonly<{
   id: string;
@@ -131,17 +129,22 @@ export type InspectorRootedInstance = Readonly<{
   reason?: string;
 }>;
 
+/** An element a registered Page Object holds and the page shows. */
+export type InspectorElement = Readonly<{
+  /** Its Structural Ref. */
+  ref: string;
+  /** What tells it from its siblings: the first label or text in it. */
+  label: string;
+}>;
+
 /**
- * What the Model and Page lenses read of one look at the page: the projected
- * Structural Page State (its refs are the page's), which the Inspector maps
- * its targets onto and never shows, and the refs of each Page Object member
+ * What the Model and Page lenses read of one look at the page: the elements
+ * the registered Page Objects hold, and the refs of each Page Object member
  * and rooted tool's item. Plain data by ref and path: no element crosses it.
  */
 export type InspectorLook = Readonly<{
-  /** The projected page state the Inspector maps its targets onto. */
-  projected: ProjectedStructuralNodeForest;
-  /** Every Structural Ref of the page state, in tree order. */
-  refs: readonly string[];
+  /** Each element once, however many members hold it. */
+  elements: readonly InspectorElement[];
   /** Each registered Page Object member or root's locator, by path. */
   targets: readonly InspectorTarget[];
   /** The paths of the targets whose element each ref is, by ref. */
@@ -217,13 +220,13 @@ export type InspectorContract = Readonly<{
     refs: readonly string[];
   }): Promise<InspectorCommandResult>;
   /**
-   * One look at the page: the Structural Page State and what the Model and
-   * Page lenses map onto it.
+   * One look at the page: the elements Page Objects hold, and what the Model
+   * and Page lenses map onto them.
    */
   look(): Promise<InspectorLook>;
   /**
    * The Page Object Model definitions for `names` (every known one when none
-   * are given), as text. Captures no page state.
+   * are given), as text. Reads nothing of the page.
    */
   pomDefinitionText(request: { names?: readonly string[] }): Promise<string>;
 }>;

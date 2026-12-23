@@ -1,10 +1,5 @@
 export { browserMonotonicClock } from "./browserMonotonicClock";
-export type {
-  ActionOutcome,
-  Capture,
-  CapturedRoot,
-  DocumentToken,
-} from "./capture";
+export type { ActionOutcome, DocumentToken } from "./action";
 export { callers } from "./callers";
 export { checkFilter } from "./filter";
 export type {
@@ -14,7 +9,13 @@ export type {
   SessionFilter,
 } from "./filter";
 export type { BuiltInCaller, Caller } from "./callers";
-export { containsThroughShadow, parentElement } from "./composedTree";
+export {
+  ancestry,
+  containsThroughShadow,
+  elementsIn,
+  parentElement,
+} from "./composedTree";
+export type { ElementSnapshot } from "./elementSnapshot";
 export { isJsonPrimitive, isJsonValue } from "./contracts";
 export type {
   DestructuredToolParameter,
@@ -74,6 +75,7 @@ export type {
   InspectorEvent,
   InspectorHighlightLayer,
   InspectorInteraction,
+  InspectorElement,
   InspectorLook,
   InspectorObserver,
   InspectorPageObject,

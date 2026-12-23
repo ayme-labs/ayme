@@ -21,12 +21,11 @@ const allowedSlices = {
   // The JSON contracts, tool descriptors, errors, Caller names and small
   // helpers every slice shares.
   shared: [],
-  // The in-page module (ADR-0049): one per document, which captures, keeps
+  // The in-page module (ADR-0049): one per document, which reads it, keeps
   // its refs and runs actions there. Only a slice's infrastructure and
   // runtime may use it, which the layered slices' block below enforces.
   "in-page": ["shared"],
-  // The Structural Page State, its session, Structural Refs, acting on the
-  // page, and Reach.
+  // The Page State Session, Structural Refs, acting on the page, and Reach.
   "page-state": ["in-page", "shared"],
   // Runs: the queue, the Run log, Interactions, and the page instrumentation
   // that records them.

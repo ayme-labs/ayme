@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cdp } from "vitest/browser";
 // The Playwright provider gives `cdp()` its calls.
 import type {} from "@vitest/browser-playwright";
@@ -12,7 +12,6 @@ import {
 import type { InspectorPageObject } from "@ayme-dev/ayme/inspector";
 
 import { renderInspector } from "./renderInspector";
-import { forest, node } from "../../testing/structure/projected";
 import { startedAyme } from "../../testing/tools/startedAyme";
 import { Inspector } from "../../testing";
 
@@ -96,17 +95,6 @@ const inspector = new Inspector(
   page.locator("[data-ayme-inspector-root]")
 );
 const unmounts: (() => void)[] = [];
-
-beforeEach(() => {
-  startedAyme.setPage({
-    projected: forest(
-      node(
-        { ref: "e1", role: "main" },
-        node({ ref: "e2", role: "button", name: "Save" })
-      )
-    ),
-  });
-});
 
 function renderApp() {
   const host = document.createElement("div");
@@ -463,7 +451,6 @@ describe("the Inspector", () => {
     document.body.append(boldButton);
     unmounts.push(() => boldButton.remove());
     startedAyme.setPage({
-      projected: forest(node({ ref: "e1", role: "button", name: "Bold" })),
       elementsByRef: new Map([["e1", boldButton]]),
       targets: [
         {

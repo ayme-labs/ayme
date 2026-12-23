@@ -4,9 +4,9 @@
 // document's in-page module.
 import type { Page } from "@playwright/test";
 import { inPage } from "../../in-page";
+import type { SessionFilter } from "../../shared";
 import {
   createPomRegistry,
-  type PomPageStates,
   type PomRegistry,
 } from "../application/pomRegistry";
 import type { PageObjectIdSource } from "../application/pageObjectIds";
@@ -14,7 +14,8 @@ import { inPageDriver } from "./inPageDriver";
 
 /** What a runtime session adds to its page's registry. */
 export type PomRegistryHost = {
-  pageStates: PomPageStates;
+  /** The elements an agent does not see, and everything under them. */
+  ignored?: () => SessionFilter | undefined;
   /** Where the page's Page Object ids come from; the page's own when absent. */
   pageObjectIds?: PageObjectIdSource;
   projectDir?: string;
@@ -33,8 +34,7 @@ export function pomRegistryOf(page: Page, host: PomRegistryHost): PomRegistry {
     registries.set(
       page,
       (found = createPomRegistry(
-        inPageDriver(() => inPage(page)),
-        host.pageStates,
+        inPageDriver(() => inPage(page), host.ignored),
         host.pageObjectIds,
         host.projectDir
       ))

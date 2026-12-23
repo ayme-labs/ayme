@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type {
+  InspectorElement,
   InspectorLook,
   InspectorPageObject,
   InspectorRootedInstance,
   InspectorState,
   InspectorTarget,
   PomDefinition,
-  ProjectedStructuralNodeForest,
 } from "@ayme-dev/ayme/inspector";
 
 import { pageObjectsToolName } from "../domain";
@@ -34,12 +34,10 @@ export type RegistrySnapshot = {
 };
 
 export type PageStateView = {
-  /** The projected page state, which the Inspector maps its targets onto. */
-  projected?: ProjectedStructuralNodeForest;
+  /** The elements the registered Page Objects hold, each with its label. */
+  elements: readonly InspectorElement[];
   /** The registry targets' paths whose element each ref is, by ref. */
   targetsByRef: ReadonlyMap<string, readonly string[]>;
-  /** Every Structural Ref of this page state, in tree order. */
-  refs: readonly string[];
   /** Each rooted tool's items on the page, by tool name. */
   rootedInstances: ReadonlyMap<string, readonly InspectorRootedInstance[]>;
   capturedAt?: string;
@@ -57,15 +55,15 @@ const EXTERNAL_POLL_MS = 1500;
 /**
  * The Inspector's live view of the page. Each refresh takes one look at the
  * page through the Inspector contract, and that one look feeds the member
- * mapping (the structure is built from it) and, through `onLook`, the
- * highlights. Page changes, input, focus and registry changes schedule
- * refreshes, which wait for the Run under way to end.
+ * mapping and, through `onLook`, the highlights. Page changes, input, focus
+ * and registry changes schedule refreshes, which wait for the Run under way to
+ * end.
  */
 export function usePageLook({
   onLook,
   client = inspectorClient(),
 }: {
-  /** Called with each new look, before the page state it gives shows. */
+  /** Called with each new look, before what it gives shows. */
   onLook: (look: Look) => void;
   /** The Inspector's client of the contract; the document's own unless given. */
   client?: InspectorClient;
@@ -74,7 +72,7 @@ export function usePageLook({
   const state = useInspectorState(client);
   const [pageState, setPageState] = useState<PageStateView>({
     targetsByRef: new Map(),
-    refs: [],
+    elements: [],
     rootedInstances: new Map(),
     loading: false,
   });
@@ -92,9 +90,8 @@ export function usePageLook({
       if (!mounted.current) return;
       lookListener.current(next);
       setPageState({
-        projected: next.state.projected,
+        elements: next.state.elements,
         targetsByRef: next.targetsByRef,
-        refs: next.state.refs,
         rootedInstances: new Map(Object.entries(next.state.rootedInstances)),
         capturedAt: new Date().toLocaleTimeString([], {
           hour: "2-digit",
@@ -156,7 +153,7 @@ export function usePageLook({
       characterData: true,
       subtree: true,
     });
-    // Typing, checking and focus change the page state without mutating the
+    // Typing, checking and focus change what a look finds without mutating the
     // DOM. Events from inside the Inspector reach here from its host.
     const onPageEvent = (event: Event) => {
       if (!isFromInspector(event)) scheduler.request();
@@ -187,9 +184,9 @@ export function usePageLook({
 /** One look at the page, and what the Inspector reads from it. */
 export type Look = {
   state: InspectorLook;
-  /** The registry's targets, each with its ref when the page state holds its element. */
+  /** The registry's targets, each with its ref when the look holds its element. */
   targets: readonly InspectorTarget[];
-  /** The refs of the page state: only these can be highlighted. */
+  /** The refs of the elements in the look: only these can be highlighted. */
   refs: ReadonlySet<string>;
   targetsByRef: ReadonlyMap<string, readonly string[]>;
 };
@@ -200,7 +197,7 @@ async function lookAtPage(client: InspectorClient): Promise<Look> {
   return {
     state,
     targets: state.targets,
-    refs: new Set(state.refs),
+    refs: new Set(state.elements.map(({ ref }) => ref)),
     targetsByRef: new Map(
       Object.entries(state.targetsByRef).map(([ref, paths]) => [
         ref,

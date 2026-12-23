@@ -56,12 +56,12 @@ const packagesRoot = path.dirname(aymeRoot);
 const repoRoot = path.dirname(packagesRoot);
 
 // The supported @playwright/test range, from the repo root's
-// playwright-range.json: the types floor and the last supported minor, each
+// playwright-range.json: ayme's floor and the last supported minor, each
 // installed at its first release.
-const { typesFloor, lastSupported } = playwrightRange;
+const { aymeFloor, lastSupported } = playwrightRange;
 const minorOf = (version: string) => Number(version.split(".")[1]);
-const playwrightPeerRange = `>=${typesFloor} <1.${minorOf(lastSupported) + 1}`;
-const floorPlaywright = `${typesFloor}.0`;
+const playwrightPeerRange = `>=${aymeFloor} <1.${minorOf(lastSupported) + 1}`;
+const floorPlaywright = `${aymeFloor}.0`;
 const lastPlaywright = `${lastSupported}.0`;
 
 // Every package that is packed and checked: the ones that are not private,
@@ -565,8 +565,7 @@ for (const version of new Set([
           type: "module",
           dependencies: tarballs,
           devDependencies: {
-            // Playwright 1.29 uses namespace syntax removed in TypeScript 6.
-            typescript: version === floorPlaywright ? "5.9.3" : "6.0.3",
+            typescript: "6.0.3",
             "@types/node": "24.13.3",
             ...(version ? { "@playwright/test": version } : {}),
           },

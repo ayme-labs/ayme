@@ -1,10 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  StructuralTree,
-  SyntheticAriaRefFactory,
-} from "@ayme-dev/core/structural-observation";
-import {
   nameElement,
   standInPageDriver,
 } from "../../../testing/pageDriver.testSupport";
@@ -18,10 +14,9 @@ import {
 import { ayme } from "../domain";
 import { createPomRegistry } from "./pomRegistry";
 
-// The registry's own rules, read through its two ports: a stand-in page
-// driver whose refs name the elements its locators hold, and the Page
-// States a capture waits on. What needs a Session or a Run is tested in
-// ../infrastructure/registry.test.ts.
+// The registry's own rules, read through its port: a stand-in page driver
+// whose refs name the elements its locators hold. What needs a Session or a
+// Run is tested in ../infrastructure/registry.test.ts.
 
 /** The elements each locator a test makes resolves to. */
 const elementsOf = new WeakMap<object, Element[]>();
@@ -50,12 +45,7 @@ function onePage() {
       typeof value === "object" && value !== null && elementsOf.has(value),
     elementsOf: (value) => elementsOf.get(value) ?? [],
   });
-  let probe: (() => Promise<void>) | undefined;
-  const registry = createPomRegistry(driver, {
-    providePageObjectProbe: (provided) => {
-      probe = provided;
-    },
-  });
+  const registry = createPomRegistry(driver);
   const registrations = new Map<object, { dispose(): void }>();
   return {
     registry,
@@ -73,8 +63,6 @@ function onePage() {
     },
     /** Tells the registry's watch the page changed. */
     pageChanges: () => driver.trigger(),
-    /** What the page's captures wait for before they read it. */
-    capturesWaitFor: () => probe,
   };
 }
 
@@ -129,18 +117,6 @@ describe("Page Object registry", () => {
 
     const second = registry.claim();
     second();
-  });
-
-  it("makes captures wait for the probe only while a Page Object is registered", async () => {
-    const { register, unregister, capturesWaitFor } = onePage();
-    class FirstPage {}
-    registerCompiled(FirstPage, emptyManifest("FirstPage"));
-
-    register(FirstPage);
-    expect(capturesWaitFor()).toBeTypeOf("function");
-
-    unregister(FirstPage);
-    expect(capturesWaitFor()).toBeUndefined();
   });
 
   it("coalesces DOM mutations and ignores unchanged observations", async () => {
@@ -290,15 +266,7 @@ describe("Page Object registry", () => {
     registerCompiled(FirstDialog, manifest());
     registerCompiled(SecondDialog, manifest());
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const read = async () =>
-      (
-        await registry.readPageObjectTree(async () => ({
-          tree: StructuralTree.fromAriaSnapshotYaml(
-            "",
-            new SyntheticAriaRefFactory()
-          ),
-        }))
-      ).threw;
+    const read = async () => (await registry.readPageObjectTree()).threw;
     expect(await read()).toEqual([]);
 
     register(FirstDialog);
@@ -335,12 +303,7 @@ describe("Page Object registry", () => {
     register(Broken);
     register(Working);
 
-    const { threw } = await registry.readPageObjectTree(async () => ({
-      tree: StructuralTree.fromAriaSnapshotYaml(
-        "",
-        new SyntheticAriaRefFactory()
-      ),
-    }));
+    const { threw } = await registry.readPageObjectTree();
 
     expect(
       registry
@@ -367,14 +330,6 @@ describe("Page Object registry", () => {
       "closes",
       "locator.evaluateAll: Target page, context or browser has been closed",
     ],
-    [
-      "closes, as Playwright before 1.40 words it,",
-      "locator.evaluateAll: Target closed",
-    ],
-    [
-      "closes with its killed browser, as Playwright before 1.40 words it,",
-      "locator.evaluateAll: Browser closed.\n==================== Browser output: ====================",
-    ],
   ])(
     "fails the read when the page %s under it, and calls no Page Object broken",
     async (_, message) => {
@@ -398,14 +353,7 @@ describe("Page Object registry", () => {
       await registry.probeRegisteredPomMembers();
       pageWentAway = true;
 
-      await expect(
-        registry.readPageObjectTree(async () => ({
-          tree: StructuralTree.fromAriaSnapshotYaml(
-            "",
-            new SyntheticAriaRefFactory()
-          ),
-        }))
-      ).rejects.toThrow(message);
+      await expect(registry.readPageObjectTree()).rejects.toThrow(message);
 
       expect(registry.listRegisteredPoms()).toMatchObject([
         { presentPaths: new Set([""]) },

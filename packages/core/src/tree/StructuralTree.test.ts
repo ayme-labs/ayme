@@ -617,6 +617,72 @@ describe("StructuralTree.reconcile Structural Ref identity", () => {
     });
   });
 
+  describe("nodes without a ref of Playwright's", () => {
+    const paired = (before: string, after: string, pairLoneRefless = true) =>
+      StructuralTree.reconcile(...parsePair(before, after), {
+        pairLoneRefless,
+      })
+        .getAllNodes()
+        .slice(1)
+        .map(
+          ({ role, name, children, status }) =>
+            `${role} ${name || children.join()}: ${status?.kind}`
+        );
+    const region = (...children: string[]) =>
+      ['- region "S" [ref=e1]:', ...children.map((one) => `  - ${one}`)].join(
+        "\n"
+      );
+
+    it("pairs the one left of its role on each side, when asked to", () => {
+      const before = region("paragraph: one", "paragraph: two");
+      const after = region("paragraph: one", "paragraph: three");
+
+      expect(paired(before, after)).toEqual([
+        "paragraph one: unchanged",
+        "paragraph three: updated",
+      ]);
+      expect(paired(before, after, false)).toEqual([
+        "paragraph one: unchanged",
+        "paragraph three: added",
+        "paragraph two: removed",
+      ]);
+    });
+
+    it.each([
+      [
+        "several are left of the role",
+        region("paragraph: one", "paragraph: two"),
+        region("paragraph: three", "paragraph: four"),
+        [
+          "paragraph three: added",
+          "paragraph four: added",
+          "paragraph one: removed",
+          "paragraph two: removed",
+        ],
+      ],
+      [
+        "the role changed",
+        region("paragraph: one"),
+        region('button "one"'),
+        ["button one: added", "paragraph one: removed"],
+      ],
+      [
+        "Playwright gave the one before a ref",
+        region("paragraph [ref=e2]: one"),
+        region("paragraph: two"),
+        ["paragraph two: added", "paragraph one: removed"],
+      ],
+      [
+        "Playwright gave the one after a ref",
+        region("paragraph: one"),
+        region("paragraph [ref=e2]: two"),
+        ["paragraph two: added", "paragraph one: removed"],
+      ],
+    ])("pairs none when %s", (_, before, after, expected) => {
+      expect(paired(before, after)).toEqual(expected);
+    });
+  });
+
   it("keeps a renamed child of an SVG img as updated, with its previous name", () => {
     const [before, after] = parsePair(
       '- img [ref=e1]:\n  - generic "Old path" [ref=e2]',

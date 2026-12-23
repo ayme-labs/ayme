@@ -87,7 +87,7 @@ function attachInspectorHost() {
   host.dataset.aymeInspectorHost = "";
   host.style.pointerEvents = "none";
   // Closed, so the host page's locators never match the Inspector's own
-  // text, and marked as an excluded subtree, so the capture and Reach of the
+  // text, and marked as an excluded subtree, so the reads and Reach of the
   // engine the page hosts leave it out. Tests reach the root through the
   // hook.
   // Stryker disable next-line StringLiteral: equivalent, the mark is the attribute itself, which its selector matches whatever its value.

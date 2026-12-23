@@ -1,10 +1,9 @@
 /**
  * Test support: the contract between an aria snapshot and core's tree. A
  * page carrying every WAI-ARIA 1.2 state and property, and the states core's
- * tree drops of those a snapshot of it writes. Core's own test feeds it
- * Playwright's snapshot, and ayme's the pinned capture core parses in a
- * Session, so a Playwright upgrade on either side that starts writing a new
- * state turns its test red.
+ * tree drops of those a snapshot of it writes. Core's test feeds it
+ * Playwright's snapshot, so a Playwright upgrade that starts writing a new
+ * state turns it red.
  */
 import { renderCompactStructuralNodeForest } from "../src/projection/CompactStructuralTreeRenderer";
 import { projectStructuralNodeForest } from "../src/projection/StructuralProjection";

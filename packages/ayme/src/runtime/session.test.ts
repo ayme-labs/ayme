@@ -69,7 +69,7 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop();
 });
 
-it("threads ignore to page state capture for the session lifetime", async () => {
+it("threads ignore to the page's reads for the session lifetime", async () => {
   const configureIgnore = vi.spyOn(pageState, "configurePageStateIgnoreOf");
   try {
     // What a Locator can do, as the session tells one: nothing here runs it.
@@ -147,7 +147,7 @@ it("hands an application's Run of a tool the session's page, Page State Session 
       run: expect.any(Function),
       page: expect.any(Object),
       pageObjectTree: expect.any(Function),
-      pageStateSession: pageState.pageStateOf(page, undefined as never).session,
+      pageStateSession: pageState.pageStateSessionOf(page),
       // A session handed no Reach measures Chromium's geometry.
       reach: pageState.geometryReach,
     });
@@ -388,7 +388,7 @@ it("drops only the class of the pageObjects option whose constructor throws, log
   const runtime = session([Bad, Model]);
 
   await start(runtime);
-  // This test's page cannot be captured: the registry's read answers a tree
+  // This test's page cannot be read: the registry's read answers a tree
   // of no Page Objects, which is all the block is read against.
   const read = vi
     .spyOn(pageRegistry(page), "readPageObjectTree")

@@ -3,11 +3,7 @@
 // Page's, so two pages in one process share nothing.
 import type { Page, Selectors } from "@playwright/test";
 import { inPage, registerAymeRef } from "../in-page";
-import {
-  pageStateOf,
-  playwrightPageHost,
-  providePageObjectProbeOf,
-} from "../page-state/infrastructure";
+import { ignoredOn, pageStateSessionOf } from "../page-state/infrastructure";
 import { pomRegistryOf } from "../page-objects/infrastructure";
 import type {
   PageObjectConstructor,
@@ -22,6 +18,7 @@ import {
   type SessionTarget,
 } from "./session";
 import { checkedIgnore } from "./checkedFilters";
+import { refuseAnotherPlaywright } from "./supportedPlaywright";
 
 export type { Ayme } from "./session";
 
@@ -32,7 +29,7 @@ export type PlaywrightAymeOptions = {
   /**
    * The elements an agent does not see, and everything under them: a CSS
    * selector, or a function called once with `page` when the session starts,
-   * returning the Locator of them, which each capture resolves again.
+   * returning the Locator of them, which each read resolves again.
    */
   ignore?: ElementFilter;
   /** Page Objects registered for the session's lifetime. */
@@ -98,6 +95,7 @@ function createPlaywrightAyme(
     ...core,
     async start() {
       await registerSelectors();
+      await refuseAnotherPlaywright(page);
       prepared = await prepare(page, options);
       return core.start();
     },
@@ -140,21 +138,16 @@ function playwrightTarget(
   actionCalls: ActionCalls | undefined,
   projectDir: string | undefined
 ): SessionTarget {
-  const host = playwrightPageHost(page);
-  const pageState = () => pageStateOf(page, host);
   const registry = () =>
     pomRegistryOf(page, {
-      pageStates: {
-        providePageObjectProbe: (probe) =>
-          providePageObjectProbeOf(page, probe),
-      },
+      ignored: () => ignoredOn(page),
       pageObjectIds,
       projectDir,
     });
   return {
     projectDir,
     page,
-    pageState,
+    pageStateSession: () => pageStateSessionOf(page),
     registry,
     prepare: prepared,
     ...(actionCalls ? { actionCalls } : {}),

@@ -30,6 +30,7 @@ export type {
   PublishedToolGroup,
   BuiltInCaller,
   Caller,
+  InspectorElement,
   InspectorLook,
   InspectorPageObject,
   InspectorRootedInstance,
@@ -57,10 +58,6 @@ export { callers } from "./shared";
 export type { Interaction } from "./runs/domain";
 export type { CallSubject } from "./runs/domain";
 export type { Run } from "./runs/application";
-export type {
-  ProjectedStructuralNode,
-  ProjectedStructuralNodeForest,
-} from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
 export {
   actionFacts,

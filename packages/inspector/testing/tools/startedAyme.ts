@@ -134,7 +134,6 @@ const runLog = fixtureRunLog();
 
 /** A page as a test stands it in: elements by ref, and the registry's targets on them. */
 export type PageFixture = {
-  projected: InspectorLook["projected"];
   elementsByRef?: ReadonlyMap<string, Element>;
   targets?: readonly {
     path: string;
@@ -156,7 +155,6 @@ export type PageFixture = {
 
 /** The look a page fixture gives, with each element named by its ref. */
 export function lookOf({
-  projected,
   elementsByRef = new Map(),
   targets = [],
   rootedInstances = {},
@@ -179,8 +177,10 @@ export function lookOf({
         target.path,
       ];
   return {
-    projected,
-    refs: [...elementsByRef.keys()],
+    elements: [...elementsByRef].map(([ref, element]) => ({
+      ref,
+      label: element.textContent,
+    })),
     targets: plainTargets,
     targetsByRef,
     rootedInstances: Object.fromEntries(
@@ -200,10 +200,9 @@ export function lookOf({
   };
 }
 
-/** The look a fresh stand-in gives: the page state of nothing. */
+/** The look a fresh stand-in gives: one that finds nothing. */
 const EMPTY_LOOK: PageLook = Object.freeze({
-  projected: { roots: [] },
-  refs: [],
+  elements: [],
   targets: [],
   targetsByRef: {},
   rootedInstances: {},
@@ -223,7 +222,7 @@ export const startedAyme = {
   },
   /**
    * What one look at the page gives, as the contract's `look` does: tests
-   * set it to the page state they stand in.
+   * set it to the elements they stand in.
    */
   look: (async () => EMPTY_LOOK) as () => Promise<PageLook>,
   /**
@@ -234,8 +233,8 @@ export const startedAyme = {
     keys: readonly string[]
   ) => Promise<(string | undefined)[]>,
   /**
-   * Stands in the page for one look: its projected state, and the elements
-   * each ref names, as the runtime's look sees them. The look gives each
+   * Stands in the page for one look: the elements each ref names, as the
+   * runtime's look sees them. The look gives each
    * element's refs and targets as the contract states them, so tests write
    * elements and the stand-in names them.
    */

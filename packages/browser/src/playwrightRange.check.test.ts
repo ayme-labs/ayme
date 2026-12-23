@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 import playwrightRange from "../../../playwright-range.json";
 
 // The repo root's playwright-range.json is the one source of the supported
-// @playwright/test range for the types and config loader. This test checks
+// @playwright/test range for @ayme-dev/ayme and the config loader. This test checks
 // the places that spell out its bounds because they can drift from the data.
-const { typesFloor, configLoaderFloor, lastSupported } = playwrightRange;
+const { aymeFloor, configLoaderFloor, lastSupported } = playwrightRange;
 // eslint-disable-next-line package-folder/paths -- the places that state the range are spread over the repository, outside any one package.
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const read = (file: string) => readFileSync(repoRoot + file, "utf8");
@@ -20,7 +20,7 @@ const { floor: sessionFloor } = JSON.parse(
 ) as { floor: string };
 const minorOf = (version: string) => Number(version.split(".")[1]);
 const upperBound = `1.${minorOf(lastSupported) + 1}`;
-const peerRange = `>=${typesFloor} <${upperBound}`;
+const peerRange = `>=${aymeFloor} <${upperBound}`;
 
 /** Every "X.Y to X.Z" a file states after one of the given lead-ins. */
 function statedRanges(file: string, leadIn: string): string[] {
@@ -50,7 +50,7 @@ describe(`the supported @playwright/test range (${peerRange})`, () => {
   it("is spelled out in docs/guide/start/install.md", () => {
     const file = "docs/guide/start/install.md";
     for (const stated of statedRanges(file, "`@playwright/test`"))
-      expect.soft(stated, file).toBe(`${typesFloor} to ${lastSupported}`);
+      expect.soft(stated, file).toBe(`${aymeFloor} to ${lastSupported}`);
   });
 
   it("bounds the config loader in docs/guide/reference/errors.md", () => {

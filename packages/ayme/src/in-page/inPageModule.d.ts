@@ -6,19 +6,3 @@ declare module "virtual:ayme-in-page" {
   export const callOnInPage: typeof import("./page/callOn").callOn;
   export const aymeRefEngine: typeof import("./page/refEngine").engine;
 }
-
-// Playwright's pinned `captureAriaSnapshot`, with marks and a ref counter its
-// caller owns, its visibility, and the role, accessible name and hiddenness
-// its capture reads
-// (build/pinnedAriaSnapshot.ts).
-declare module "virtual:ayme-aria-snapshot" {
-  export const captureAriaSnapshot: import("./page/capture").CaptureAriaSnapshot;
-  export const isElementVisible: (element: Element) => boolean;
-  export const getAriaRole: (element: Element) => string | null;
-  export const getElementAccessibleName: (
-    element: Element,
-    includeHidden: boolean
-  ) => { text: string };
-  export const normalizeWhiteSpace: (text: string) => string;
-  export const isElementHiddenForAria: (element: Element) => boolean;
-}

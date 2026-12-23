@@ -75,6 +75,13 @@ export type ReconcileOptions = {
    * the two nodes look; a pair sharing one ref is never asked.
    */
   readonly sameIdentity?: (beforeRef: AriaRef, afterRef: AriaRef) => boolean;
+  /**
+   * Also pairs the one node left of its role among its siblings on each side,
+   * when Playwright gave neither a ref, as it gives none to an element that
+   * takes no pointer events: its new text or name then reads as a change of
+   * it, not as one node gone and another come.
+   */
+  readonly pairLoneRefless?: boolean;
 };
 
 /**
@@ -99,6 +106,7 @@ type ReconcileContext = {
   consumedBeforeRefs: Set<AriaRef>;
   refAllocator: RefAllocator;
   sameIdentity: (beforeRef: AriaRef, afterRef: AriaRef) => boolean;
+  pairLoneRefless: boolean;
 };
 
 type TreeNavigation = {
@@ -330,6 +338,7 @@ export class StructuralTree {
       consumedBeforeRefs: new Set(),
       refAllocator,
       sameIdentity: options.sameIdentity ?? (() => true),
+      pairLoneRefless: options.pairLoneRefless ?? false,
     };
     // Roots pair under the same ref rule as children, so a root that survives
     // below a new wrapper root is not also matched to that wrapper.
@@ -654,6 +663,15 @@ export class StructuralTree {
         beforeNode.isShallowEqual(afterNode)
       )
     );
+    if (context.pairLoneRefless)
+      markNodeMatches(
+        scanUnmatched(
+          (beforeNode, afterNode) =>
+            isSyntheticRef(beforeNode.ref) &&
+            isSyntheticRef(afterNode.ref) &&
+            beforeNode.role === afterNode.role
+        )
+      );
 
     const afterResults: NodeMatch[] = afterChildren.map(
       (afterChild, afterIndex) => {

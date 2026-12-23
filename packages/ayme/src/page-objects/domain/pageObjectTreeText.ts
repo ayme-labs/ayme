@@ -8,7 +8,7 @@ import { StructuralTree } from "@ayme-dev/core/structural-observation";
 import {
   elementChanges,
   type ChildElement,
-  type ElementCaptures,
+  type ElementTrees,
 } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
@@ -25,10 +25,10 @@ export type PageObjectTreeNode = {
 
 /**
  * A declared child of a Page Object: elements, each by its ref in the
- * capture the tree was read from and its text there, or the Page Objects it
+ * read's tree and its text there, or the Page Objects it
  * holds.
  */
-/** A Page Object Tree and the capture of the page it was read from. */
+/** A Page Object Tree and the tree of the elements its children hold. */
 export type PageObjectTreeRead = {
   objects: readonly PageObjectTreeNode[];
   tree: StructuralTree;
@@ -36,31 +36,7 @@ export type PageObjectTreeRead = {
    * from, so the tree and what it leaves out never disagree: the Page Object
    * Code that threw, and ayme's own diagnostics. */
   threw: readonly PageObjectCodeEntry[];
-  /**
-   * For each element ref of an earlier read it was asked to follow, the
-   * ref its element has in this one, while the element is on the page:
-   * Playwright's ref rule gives an element a new ref when its name changes.
-   */
-  followed?: ReadonlyMap<string, string>;
 };
-
-/** The ref of every element the declared element children of `read` hold. */
-export function elementRefsOf(read: PageObjectTreeRead): string[] {
-  const ofNode = (node: PageObjectTreeNode): string[] =>
-    node.children.flatMap((child) => {
-      switch (child.kind) {
-        case "elements":
-          return child.elements.map(({ ref }) => ref);
-        case "object":
-          return ofNode(child.object);
-        case "objects":
-          return child.objects.flatMap(ofNode);
-        case "threw":
-          return [];
-      }
-    });
-  return read.objects.flatMap(ofNode);
-}
 
 export type PageObjectTreeChild =
   | {
@@ -126,10 +102,7 @@ const shortLine = (line: string) =>
 const indent = (lines: readonly string[], by: number) =>
   lines.map((line) => " ".repeat(by) + line);
 
-/**
- * A Page Object's label: its class and, when it has one, its id, as a
- * Structural Page State shows them on its root.
- */
+/** A Page Object's label: its class and, when it has one, its id. */
 const label = (node: PageObjectTreeNode) =>
   node.id ? `${node.className} ${node.id}` : node.className;
 
@@ -216,7 +189,7 @@ function sameNode(left: PageObjectTreeNode, right: PageObjectTreeNode) {
  * went away marked `(removed)`, one that appeared shown in full after `+`,
  * with its children and id, and a declared child whose content only changed
  * order marked `(reordered)`. An element child's changes are read from the
- * two captures reconciled, so only what changed in it shows. Unchanged Page
+ * two reads' trees reconciled, so only what changed in it shows. Unchanged Page
  * Objects and children are left out. Undefined when nothing changed.
  */
 export function renderPageObjectTreeChanges(
@@ -226,8 +199,9 @@ export function renderPageObjectTreeChanges(
   const changes = new TreeChanges({
     before: before.tree,
     after: after.tree,
-    reconciled: StructuralTree.reconcile(before.tree, after.tree),
-    followed: after.followed,
+    reconciled: StructuralTree.reconcile(before.tree, after.tree, {
+      pairLoneRefless: true,
+    }),
   });
   const lines: string[] = [];
   for (const old of before.objects)
@@ -293,9 +267,9 @@ function reorderedLines(after: PageObjectTreeChild): string[] {
   ];
 }
 
-/** The changes between two reads of the tree, by their captures reconciled. */
+/** The changes between two reads of the tree, by their trees reconciled. */
 class TreeChanges {
-  constructor(private readonly captures: ElementCaptures) {}
+  constructor(private readonly trees: ElementTrees) {}
 
   ofNode(before: PageObjectTreeNode, after: PageObjectTreeNode): string[] {
     const lines: string[] = [];
@@ -350,7 +324,7 @@ class TreeChanges {
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
     const { head, lines, focusOnly } = elementChanges(
-      this.captures,
+      this.trees,
       before.elements,
       after.elements,
       one

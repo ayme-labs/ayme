@@ -21,7 +21,6 @@ export {
 } from "./pomDefinitionText";
 export type { PageObjectId } from "./pageObjectId";
 export {
-  elementRefsOf,
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";

@@ -121,7 +121,7 @@ export function InspectorApp({
   const pageStateRead = runtime.pageState.capturedAt !== undefined;
   const stale = isStaleSelection(selection, {
     hasView: view !== undefined,
-    structure: runtime.pageState.structure,
+    elements: runtime.pageState.elements,
     pageStateRead,
     within: (path) => runtime.members.within(path),
     known: (path) => knowsMember(runtime.pageModel, path),

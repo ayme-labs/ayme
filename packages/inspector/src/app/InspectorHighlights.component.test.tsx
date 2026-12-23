@@ -4,7 +4,6 @@ import { createPage } from "@ayme-dev/playwright-lite";
 import type { InspectorPageObject } from "@ayme-dev/ayme/inspector";
 
 import { startedAyme } from "../../testing/tools/startedAyme";
-import { forest, node } from "../../testing/structure/projected";
 import { renderInspector } from "./renderInspector";
 import { Inspector } from "../../testing";
 
@@ -32,13 +31,6 @@ const hostPage = `
     <input data-ref="e2" data-path="Editor.titleInput" aria-label="Title" />
     <button data-ref="e3" data-path="Editor.saveButton">Save</button>
   </section>`;
-const structure = forest(
-  node(
-    { ref: "e1", role: "region", name: "Editor" },
-    node({ ref: "e2", role: "textbox", name: "Title" }),
-    node({ ref: "e3", role: "button", name: "Save" })
-  )
-);
 
 const editor: InspectorPageObject = {
   id: "Editor",
@@ -75,7 +67,6 @@ beforeEach(() => {
 
   startedAyme.setRegistry({ pageObjects: [editor] });
   startedAyme.setPage({
-    projected: structure,
     elementsByRef: new Map(
       [...host.querySelectorAll("[data-ref]")].map((target) => [
         target.getAttribute("data-ref")!,

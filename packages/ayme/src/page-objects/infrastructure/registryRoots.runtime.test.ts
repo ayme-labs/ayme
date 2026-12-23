@@ -11,7 +11,7 @@ import {
   lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
-// The Page Object Root Marks a Node Host's page state shows: one for each
+// The Page Object Roots a Node Host's look labels: one for each
 // declared root that matches exactly one element.
 
 useChromium();
@@ -61,12 +61,12 @@ describe("registered Page Object roots", () => {
     const host = await hostOn(page, [ExamplePage]);
     await observePageObjects(host);
 
-    // No Node front door lists the roots themselves; their marks in a look
-    // are where an agent sees them.
-    const roots = [
-      ...(await lookAtPage(host)).text.matchAll(/\b(e\d+|s_\w+) ([A-Z]\w*)\b/g),
-    ].map(([, ref, mark]) => ({ ref: ref!, mark }));
-    expect(roots.map(({ mark }) => mark)).toEqual(["Root"]);
+    // No Node front door lists the roots themselves; the Inspector's look
+    // names the element of each.
+    const roots = (await lookAtPage(host)).look.targets.filter(
+      ({ path, ref }) => path.endsWith(".@root") && ref !== undefined
+    );
+    expect(roots.map(({ path }) => path)).toEqual(["ExamplePage.one.@root"]);
     expect(
       await page
         .locator(`ayme-ref=${roots[0]!.ref}`)

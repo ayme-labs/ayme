@@ -2,7 +2,11 @@ import { afterEach, expect, it } from "vitest";
 
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme";
-import { createNodeHost, inspectorPortOf } from "@ayme-dev/ayme/internal";
+import {
+  createNodeHost,
+  inspectorPortOf,
+  registerCompiledPom,
+} from "@ayme-dev/ayme/internal";
 
 import { mountInspectorWithPort } from "./index";
 import {
@@ -90,16 +94,33 @@ it("leaves the Inspector UI out of the look of the engine the page hosts", async
   document.body.innerHTML = "<main><h1>Consumer application</h1></main>";
   // The playground's shape: a Node Host over a Playwright Lite page of this
   // document, and the panel over its Inspector port.
-  const ayme = createNodeHost({ page: createPage() }, selectors);
+  class Shell {
+    constructor(private readonly page: ReturnType<typeof createPage>) {}
+    get buttonsAndHeadings() {
+      return this.page.locator("h1, h2, button");
+    }
+  }
+  registerCompiledPom(Shell, {
+    className: "Shell",
+    members: [
+      { memberName: "buttonsAndHeadings", kind: "locator", access: "getter" },
+    ],
+    tools: [],
+    components: [],
+  });
+  const ayme = createNodeHost(
+    { page: createPage(), pageObjects: [Shell] },
+    selectors
+  );
   disposals.push(await ayme.start());
   const port = inspectorPortOf(ayme);
   disposals.push(mountInspectorWithPort(port).dispose);
   await Promise.resolve();
 
   const look = (await port.request("look", undefined)) as {
-    projected: unknown;
+    elements: unknown;
   };
-  const state = JSON.stringify(look.projected);
+  const state = JSON.stringify(look.elements);
 
   expect(state).toContain("Consumer application");
   // The panel is titled and labelled "ayme"; the host page never says it.

@@ -2,7 +2,6 @@
 // code, the Inspector and a Session's `ayme` commands all get this answer, and the
 // Run log records it as the Run's result.
 import {
-  elementRefsOf,
   failuresIn,
   renderPageObjectTreeChanges,
   type PageObjectCodeFailure,
@@ -15,11 +14,8 @@ import type { JsonValue } from "../shared";
 
 /** The page as a Page Object Tool's Run reaches it, inside the Run's turn. */
 type PageObjectToolPage = {
-  /**
-   * The Page Object Tree now, and the capture of the page it was read from,
-   * with each ref of `follow` followed to the ref its element has now.
-   */
-  readPageObjectTree(follow?: readonly string[]): Promise<PageObjectTreeRead>;
+  /** The Page Object Tree now. */
+  readPageObjectTree(): Promise<PageObjectTreeRead>;
   url(): string;
 };
 
@@ -67,9 +63,7 @@ export async function answerPageObjectTool(
         changes: undefined,
         pageObjectCodeFailures: undefined,
       });
-    const after = await page
-      .readPageObjectTree(before && elementRefsOf(before))
-      .catch(() => undefined);
+    const after = await page.readPageObjectTree().catch(() => undefined);
     const failures = failuresIn(before?.threw ?? []);
     throw withFields(error, {
       changes:
@@ -142,9 +136,7 @@ async function answerOf(
     };
   const now = page.url();
   if (now !== url) answer.url = now;
-  const after = await page
-    .readPageObjectTree(before && elementRefsOf(before))
-    .catch(() => undefined);
+  const after = await page.readPageObjectTree().catch(() => undefined);
   const changes = before && after && renderPageObjectTreeChanges(before, after);
   if (changes) answer.changes = changes;
   return answer;

@@ -2,12 +2,8 @@ import { createRequire } from "node:module";
 import { dirname, join, sep } from "node:path";
 import { Rolldown } from "tsdown";
 
-import { pinnedAriaSnapshotModule } from "./pinnedAriaSnapshot.ts";
-
 const moduleId = "virtual:ayme-in-page";
 const resolvedId = `\0${moduleId}`;
-const ariaSnapshotId = "virtual:ayme-aria-snapshot";
-const resolvedAriaSnapshotId = `\0${ariaSnapshotId}`;
 const pagePart = join(import.meta.dirname, "..", "src", "in-page", "page");
 const ownSource = join(import.meta.dirname, "..", "src") + sep;
 const coreEntry = "@ayme-dev/core/structural-observation";
@@ -38,9 +34,7 @@ const functions = [
  * are the small functions a host sends to reach it. Each file and everything
  * it imports is bundled on its own, then wrapped in the function's body, so
  * it closes over nothing: Playwright Lite calls it in the page, and real
- * Playwright sends its source text. The page part's snapshot code is the
- * pinned Playwright's (`virtual:ayme-aria-snapshot`, build/pinnedAriaSnapshot.ts),
- * and its Settled Page wait is core's.
+ * Playwright sends its source text. The page part's Settled Page wait is core's.
  * The package build and both test lanes load this plugin.
  */
 export function inPageModule() {
@@ -48,9 +42,6 @@ export function inPageModule() {
     name: "ayme-in-page",
     resolveId(id: string) {
       if (id === moduleId) return resolvedId;
-      // Only the page part's own build bundles the snapshot code; the
-      // declarations build reaches it through the page part's types.
-      if (id === ariaSnapshotId) return { id, external: true };
     },
     async load(
       this: { addWatchFile?(id: string): void },
@@ -99,18 +90,6 @@ async function buildSelfContained(input: string) {
         name: "ayme-core-source",
         resolveId: (id) =>
           id === coreEntry ? join(coreSource, "index.ts") : undefined,
-      },
-      {
-        name: "ayme-aria-snapshot",
-        resolveId: (id) =>
-          id === ariaSnapshotId ? resolvedAriaSnapshotId : undefined,
-        load: (id) =>
-          id === resolvedAriaSnapshotId
-            ? {
-                code: pinnedAriaSnapshotModule(),
-                moduleSideEffects: false,
-              }
-            : undefined,
       },
     ],
   });

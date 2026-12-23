@@ -8,21 +8,19 @@ import {
 import { checkedToolInput } from "../../shared";
 import type { PageStateSession, Reach } from "../../page-state/application";
 
-const { locatorElements, testLocators, pageObjectProbe, rootMeasure } =
-  vi.hoisted(() => ({
-    pageObjectProbe: { source: undefined as unknown },
-    rootMeasure: {
-      current: undefined as
-        | undefined
-        | (() => {
-            present: boolean;
-            available: boolean;
-            inTheWay?: string;
-          }),
-    },
-    locatorElements: new WeakMap<object, Element[]>(),
-    testLocators: new WeakSet<object>(),
-  }));
+const { locatorElements, testLocators, rootMeasure } = vi.hoisted(() => ({
+  rootMeasure: {
+    current: undefined as
+      | undefined
+      | (() => {
+          present: boolean;
+          available: boolean;
+          inTheWay?: string;
+        }),
+  },
+  locatorElements: new WeakMap<object, Element[]>(),
+  testLocators: new WeakSet<object>(),
+}));
 // A unit test has no in-page module: it stands in a page driver whose refs
 // name the elements its locators hold.
 vi.mock("./inPageDriver", async () => {
@@ -41,15 +39,6 @@ vi.mock("./inPageDriver", async () => {
       }),
   };
 });
-vi.mock(
-  "../../page-state/infrastructure/pageStates",
-  async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    providePageObjectProbeOf: (_page: unknown, source: unknown) => {
-      pageObjectProbe.source = source;
-    },
-  })
-);
 import type { Locator, Page } from "@playwright/test";
 import type { PomManifest } from "../../shared";
 import type { TestSession } from "../../../testing/session.testSupport";
@@ -1061,11 +1050,14 @@ describe("live Page Object registry", () => {
       const { replacePageObjects } = await import("../../runtime");
       const running = [compiled(registry, "Shop")];
       session.register(running[0]!);
-      expect(pageObjectProbe.source).toBeTypeOf("function");
+      await vi.runOnlyPendingTimersAsync();
+      latestStandIn()!.trigger();
+      expect(vi.getTimerCount()).toBe(1);
 
       replacePageObjects(session.ayme, running, []);
+      latestStandIn()!.trigger();
 
-      expect(pageObjectProbe.source).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it("makes a rebuilt class listed twice once", async () => {

@@ -1,7 +1,7 @@
-// A declared element child's text in the Page Object Tree, read from a
-// capture of the page by the element's Structural Ref, and how it changed,
-// read from the Change Tree of two captures, which lists how each node
-// changed itself: the notation `snapshot` uses, without refs or marks.
+// A declared element child's text in the Page Object Tree, read by the
+// element's Structural Ref from the tree of what the children hold, and how it
+// changed, read from the Change Tree of two such trees, which lists how each
+// node changed itself: the notation of Playwright's snapshot, without refs.
 import {
   isSyntheticRef,
   projectStructuralNodeForest,
@@ -55,7 +55,12 @@ function render(
  */
 export function elementText(tree: StructuralTree, ref: AriaRef): string {
   const node = tree.getNode(ref);
-  return node ? render([node]) : "";
+  return node ? nodeText(node) : "";
+}
+
+/** The accessibility subtree of `node`, as compact text without refs. */
+export function nodeText(node: StructuralNode): string {
+  return render([node]);
 }
 
 function indent(lines: readonly string[], depth: number): string[] {
@@ -258,8 +263,8 @@ function entered(
 }
 
 /**
- * The node of `reconciled` that the after capture's `ref` names, and the
- * ref the before capture named it by, if it was there: a synthetic ref
+ * The node of `reconciled` that `ref` names in the tree after, and the ref
+ * the tree before named it by, if it was there: a synthetic ref
  * matched to a synthetic ref keeps the before one.
  */
 function reconciledNode(
@@ -277,12 +282,17 @@ function reconciledNode(
 }
 
 /**
- * One element of a declared child: its ref in the capture the tree was read
- * from, which keeps every such element as a node, and its subtree there.
+ * One element of a declared child: its ref in the tree it was read into, and
+ * its subtree there.
  */
 export type ChildElement = {
   readonly ref: string;
   readonly text: string;
+  /**
+   * The page's element by a ref it keeps for as long as it lives, where
+   * `ref`, which is Playwright's, changes with its name.
+   */
+  readonly element: string;
 };
 
 /** How a declared child's elements changed: `head` is the line the child's
@@ -296,19 +306,16 @@ export type ElementChanges = {
   readonly focusOnly?: boolean;
 };
 
-/** The captures a declared child's elements were read from: `before`, `after`, and the two reconciled. */
-export type ElementCaptures = {
+/** The trees two reads put their declared elements into, `before` and `after`, and the two reconciled. */
+export type ElementTrees = {
   readonly before: StructuralTree;
   readonly after: StructuralTree;
   readonly reconciled: StructuralTree;
-  /** The ref each element of `before` has in `after`, while it is on the page. */
-  readonly followed?: ReadonlyMap<string, string>;
 };
 
 /**
- * How the elements of a declared child changed between the capture
- * `before` was read from and the one `after` was read from, by the two
- * reconciled: an element that left the child marked `(removed)` on its
+ * How the elements of a declared child changed from the read that gave
+ * `before` to the one that gave `after`, by the trees of the two: an element that left the child marked `(removed)` on its
  * first line, one that joined it in full after `+`, and the changes inside
  * each element that stayed. Empty when nothing changed. A `single`
  * element's own line reads after the child's name only when the element
@@ -316,15 +323,14 @@ export type ElementCaptures = {
  * it reads below.
  */
 export function elementChanges(
-  captures: ElementCaptures,
+  trees: ElementTrees,
   before: readonly ChildElement[],
   after: readonly ChildElement[],
   single: boolean
 ): ElementChanges {
-  const { reconciled, followed } = captures;
+  const { reconciled } = trees;
   const was = new Set(before.map(({ ref }) => ref));
-  // By the ref each has in `after`; an element that left has none.
-  const byRefNow = new Map(before.map((old) => [followed?.get(old.ref), old]));
+  const byElement = new Map(before.map((old) => [old.element, old]));
   // By the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
@@ -334,9 +340,9 @@ export function elementChanges(
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     const pair =
-      // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
+      // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the tree after does
       found?.before === undefined
-        ? renamed(captures, byRefNow.get(element.ref), element)
+        ? renamed(trees, byElement.get(element.element), element)
         : was.has(found.before)
           ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;
@@ -368,7 +374,7 @@ export function elementChanges(
  * reconciled alone, so their roots pair. Undefined for any other pair.
  */
 function renamed(
-  { before, after, reconciled }: ElementCaptures,
+  { before, after, reconciled }: ElementTrees,
   old: ChildElement | undefined,
   now: ChildElement
 ): { tree: StructuralTree; node: StructuralNode; before: string } | undefined {
@@ -381,7 +387,8 @@ function renamed(
   const refs = new SyntheticAriaRefFactory();
   const tree = StructuralTree.reconcile(
     new StructuralTree(from, refs),
-    new StructuralTree(to, refs)
+    new StructuralTree(to, refs),
+    { pairLoneRefless: true }
   );
   // Roots of another role do not pair: the old one reads removed, the new added.
   const [node] = tree.getRootNodes();

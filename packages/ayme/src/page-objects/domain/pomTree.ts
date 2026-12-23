@@ -17,6 +17,8 @@ export type RegisteredPomTarget = {
    * on the member names.
    */
   locator: string;
+  /** Whether the Page Object it is a member or the root of is not on the page. */
+  absent?: true;
 };
 
 /**
@@ -61,4 +63,26 @@ export function componentsOf(manifest: PomManifest) {
   return new Map(
     manifest.components.map((component) => [component.className, component])
   );
+}
+
+/**
+ * Package-internal: whether the target at `path` of the registered Page
+ * Object `id` is held by an instance that is not on the page: the nearest of
+ * `instances` the path goes through.
+ */
+export function heldByAbsent(
+  id: string,
+  path: string,
+  instances: readonly PomInstanceObservation[]
+): boolean {
+  let holder: PomInstanceObservation | undefined;
+  for (const instance of instances) {
+    const at = instance.path ? `${id}.${instance.path}` : id;
+    if (
+      path.startsWith(`${at}.`) &&
+      (!holder || instance.path.length > holder.path.length)
+    )
+      holder = instance;
+  }
+  return holder?.present === false;
 }

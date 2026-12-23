@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import type { RegisteredPomTool } from "@ayme-dev/ayme";
 import type { InspectorPageObject } from "@ayme-dev/ayme/inspector";
 
-import { forest, node } from "../../testing/structure/projected";
 import { startedAyme } from "../../testing/tools/startedAyme";
 import { renderInspector } from "./renderInspector";
 import { Inspector } from "../../testing";
@@ -65,18 +64,6 @@ const inspector = new Inspector(
   page.locator("[data-ayme-inspector-root]")
 );
 const unmounts: (() => void)[] = [];
-beforeEach(() => {
-  startedAyme.setPage({
-    projected: forest(
-      node(
-        { ref: "e1", role: "main" },
-        node({ ref: "e2", role: "button", name: "Save" })
-      )
-    ),
-    elementsByRef: new Map(),
-  });
-});
-
 function renderApp() {
   const host = document.createElement("div");
   document.body.append(host);

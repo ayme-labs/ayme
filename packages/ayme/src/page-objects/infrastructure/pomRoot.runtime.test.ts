@@ -19,7 +19,7 @@ import {
 
 // A Page Object Model that names its root on the decorator, observed on a
 // real page by a Node Host, and what its tool list, its Page Object Tree and
-// the page state its Inspector looks at say about it.
+// its Inspector's look say about it.
 
 useChromium();
 
@@ -169,7 +169,7 @@ describe("Page Object Root by option", () => {
     const state = await lookAtPage(host);
     const childId = await idInTree(host, "Child");
     const shellId = await idInTree(host, "Shell");
-    expect(state.text).toContain('/pom: ["Child","Shell"]');
+    expect(state.text).toMatch(/^(s_\d+) Shell: Open\n\1 Child: Open$/);
     expect(childId).not.toBe(shellId);
     await agentCall(host, "Shell.open", { id: shellId });
     await agentCall(host, "Child.open", { id: childId });
@@ -223,7 +223,7 @@ describe("Page Object Root by option", () => {
     expect(await page.locator("output").textContent()).toBe("Hello");
   });
 
-  it("marks a root inside an open shadow root in the page state and runs its instance by the id shown there", async () => {
+  it("shows a root inside an open shadow root and runs its instance by the id shown there", async () => {
     const page = await pageShowing('<div id="host"></div>');
     await page.locator("#host").evaluate((host) => {
       host.attachShadow({ mode: "open" }).innerHTML =
@@ -244,7 +244,7 @@ describe("Page Object Root by option", () => {
     compiled(ShadowPanel, pageManifest("ShadowPanel", [locator("root")]));
     const host = await hostOn(page, [ShadowPanel]);
     await observePageObjects(host);
-    expect((await lookAtPage(host)).text).toMatch(/e\d+ ShadowPanel "Panel"/);
+    expect((await lookAtPage(host)).text).toMatch(/s_\d+ ShadowPanel: Panel/);
     const id = await idInTree(host, "ShadowPanel");
     await agentCall(host, "ShadowPanel.open", { id });
     expect(await page.locator("#host section button").textContent()).toBe(
@@ -360,7 +360,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
     expect(listed(host, "SideDrawer.open")).toMatchObject({ available: true });
-    expect((await lookAtPage(host)).text).toMatch(/e\d+ SideDrawer\b/);
+    expect((await lookAtPage(host)).text).toMatch(/s_\d+ SideDrawer\b/);
     // The anchor is the root, not a child; the other members are listed.
     expect(await observedMembers(host)).toEqual(["closeButton"]);
 
@@ -518,9 +518,9 @@ describe("Page Object Root by option", () => {
     await observePageObjects(host);
     expect(pageObjectToolNames(host)).toEqual(["Menu.open", "Panel.open"]);
     const { text } = await lookAtPage(host);
-    expect(text).toMatch(/e\d+ Menu\b/);
-    expect(text).toMatch(/e\d+ Panel\b/);
-    expect(text).not.toMatch(/(?:e\d+|s_\w+) Drawer\b/);
+    expect(text).toMatch(/s_\d+ Menu\b/);
+    expect(text).toMatch(/s_\d+ Panel\b/);
+    expect(text).not.toMatch(/s_\d+ Drawer\b/);
 
     shell.drawer.expanded = true;
     await observePageObjects(host);
@@ -606,7 +606,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
     expect(pageObjectToolNames(host)).toEqual(["SideDrawer.open"]);
-    expect((await lookAtPage(host)).text).toMatch(/e\d+ SideDrawer: Menu/);
+    expect((await lookAtPage(host)).text).toMatch(/s_\d+ SideDrawer: Menu/);
     expect(await observedMembers(host)).toEqual(["root"]);
 
     await page.locator("#drawer").evaluate((element) => element.remove());
@@ -630,7 +630,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
     // The name anchors nothing: the element under the overlay is not a root
-    // a click must reach, and the page state does not mark it.
+    // a click must reach, and the look at the page does not show it as one.
     expect(listed(host, "SideDrawer.open")).toEqual(
       expect.objectContaining({ available: true })
     );
@@ -712,7 +712,7 @@ describe("Page Object Root by option", () => {
       expect.objectContaining({ available: true })
     );
     expect(listed(host, "Panel.close")).not.toHaveProperty("reason");
-    expect((await lookAtPage(host)).text).not.toMatch(/(?:e\d+|s_\w+) Panel\b/);
+    expect((await lookAtPage(host)).text).not.toMatch(/s_\d+ Panel\b/);
     expect((await registeredPoms(host))[0]!.memberObservations).toEqual([
       { memberName: "panel.root", kind: "locator", access: "field", count: 1 },
     ]);

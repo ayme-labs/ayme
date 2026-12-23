@@ -12,7 +12,6 @@ import {
   assertAvailable,
   unavailableError,
   type ActionResult,
-  type PageStateCapture,
   type ToolAvailability,
 } from "../../page-state/domain";
 import { assertReachable } from "../../page-state/application";
@@ -59,6 +58,8 @@ import {
   type PageObjectRoot,
 } from "./pageObjectIds";
 import { readPageObjectTree as readTree } from "./pageObjectTree";
+import { heldByAbsent } from "../domain/pomTree";
+import { mintedRefs } from "../domain/elementForest";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
@@ -127,23 +128,6 @@ export type RootedToolInstance = {
 } & ToolAvailability;
 
 /**
- * What a runtime session adds to the registry of its page, which reads the
- * page by Structural Ref and Locator alone: how it tells the session's
- * captures to wait for the probe.
- */
-export type PomPageStates = {
-  /**
-   * What the page's captures wait for before they read it, set while the
-   * registry observes it; cleared when it stops.
-   */
-  providePageObjectProbe(probe: (() => Promise<void>) | undefined): void;
-};
-
-const noPageStates: PomPageStates = {
-  providePageObjectProbe: () => {},
-};
-
-/**
  * Package-internal: a registry of the Page Objects on one page, which it
  * reads through `driver` and watches while any is registered. Its Page
  * Object ids come from `pageObjectIdSource` when its Host gives one, and
@@ -151,7 +135,6 @@ const noPageStates: PomPageStates = {
  */
 export function createPomRegistry(
   driver: PageDriver,
-  pageStates: PomPageStates = noPageStates,
   pageObjectIdSource?: PageObjectIdSource,
   projectDir?: string
 ) {
@@ -168,6 +151,7 @@ export function createPomRegistry(
   // The ids of this page's Page Objects, which outlive a registration: an id
   // is never given to another Page Object.
   const pageObjectIds = createPageObjectIds(driver, pageObjectIdSource);
+  const treeRefs = mintedRefs();
 
   /**
    * Package-internal: unregisters every Page Object, as a runtime session
@@ -275,14 +259,11 @@ export function createPomRegistry(
 
   function startObservingPage() {
     stopWatchingPage = driver.watch(probeRegistrations);
-    // A capture waits for the roots of a completed probe run.
-    pageStates.providePageObjectProbe(probeRegisteredPomMembers);
   }
 
   function stopObservingPage() {
     stopWatchingPage?.();
     stopWatchingPage = undefined;
-    pageStates.providePageObjectProbe(undefined);
   }
 
   /**
@@ -298,6 +279,10 @@ export function createPomRegistry(
 
   async function probeRegistrations(signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
+    const inRun: PageDriver = {
+      ...driver,
+      probe: (root) => driver.probe(root, signal),
+    };
     // Each Page Object's observation is committed as it completes, so one
     // that is slow to read does not hold back the others' tools. The probe
     // ends only once every observation has, even when a subscriber throws,
@@ -305,7 +290,7 @@ export function createPomRegistry(
     const settled = await Promise.allSettled(
       [...registeredPoms].map(async (registration) => {
         const observed = await observePageObject(
-          driver,
+          inRun,
           registration.instance,
           registration.manifest,
           projectDir
@@ -411,31 +396,23 @@ export function createPomRegistry(
   async function pageObjectIdsOf(
     roots: readonly PageObjectRoot[]
   ): Promise<(PageObjectId | undefined)[]> {
-    return (await pageObjectIds.rootsOf(roots)).map((root) => root?.id);
+    return pageObjectIds.idsOf(roots);
   }
 
   /**
    * Package-internal: the Page Object Tree of the page now, after a probe
    * run that began after this call: each present Page Object, nested as
    * the models nest, with the Page Object id of each one with a root, and
-   * its element children read from the capture `capture` takes after it,
-   * which keeps the elements `keep` names as nodes of their own. Each ref
-   * of `follow`, an element of an earlier read, is followed to its ref now.
+   * its element children as they are now.
    */
-  async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>,
-    follow?: readonly string[]
-  ): Promise<PageObjectTreeRead> {
+  async function readPageObjectTree(): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
-    // Read before the capture, which may commit a newer observation, as the
-    // failures are.
     const clashes = sameNamedClashes();
     const read = await readTree(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture,
-      follow
+      treeRefs
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }
@@ -467,10 +444,16 @@ export function createPomRegistry(
    */
   async function listRegisteredPomTargets(): Promise<RegisteredPomTarget[]> {
     await driver.probed();
-    return resolveTargets(
-      driver,
-      [...registeredPoms].flatMap((registration) => registration.targetSources)
+    const targets = await Promise.all(
+      [...registeredPoms].map(async ({ id, instances = [], targetSources }) =>
+        (await resolveTargets(driver, targetSources)).map((target) =>
+          heldByAbsent(id, target.path, instances)
+            ? { ...target, absent: true as const }
+            : target
+        )
+      )
     );
+    return targets.flat();
   }
 
   /**
@@ -545,8 +528,7 @@ export function createPomRegistry(
 
   /**
    * Package-internal: the present instances each rooted tool acts on, by
-   * tool name, marked as the page state marks them, each with whether
-   * the tool would run on it now and why not. Root-less tools have no items.
+   * tool name, each with whether the tool would run on it now and why not. Root-less tools have no items.
    * Reads the page once the probe the page's changes made due has run, and
    * names each root by its Page Object id and the ref its element has now.
    */
@@ -570,14 +552,14 @@ export function createPomRegistry(
         ref: instance.ref,
       }))
     );
-    const current = await pageObjectIds.rootsOf(observed);
+    const ids = await pageObjectIds.idsOf(observed);
     let next = 0;
     return new Map(
       rooted.map(({ tool, instances }) => [
         tool.name,
         instances.flatMap(({ instance }) => {
-          const root = current[next++];
-          return root ? [{ ...instance, ...root }] : [];
+          const id = ids[next++];
+          return id ? [{ ...instance, id }] : [];
         }),
       ])
     );

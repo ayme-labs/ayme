@@ -3,8 +3,7 @@ import { rootTargetPath } from "@ayme-dev/ayme/inspector";
 
 import { indexMembers } from "../../page-model/domain";
 import { page } from "../../../testing/page-model/pageModel";
-import { forest, node } from "../../../testing/structure/projected";
-import { buildStructureTree, emptyStructure } from "../domain/structure";
+import { pageElements } from "../domain/pageElements";
 import { isStaleSelection } from "./staleSelection";
 
 // Unit tests: which selections the app sends back to the page. Fixtures
@@ -17,15 +16,15 @@ const index = indexMembers(
   },
   rootTargetPath
 );
-const structure = buildStructureTree(
-  forest(node({ ref: "e1", role: "textbox", name: "New item" })),
+const elements = pageElements(
+  [{ ref: "e1", label: "New item" }],
   new Map([["e1", ["ListPage.newItemInput"]]]),
   index
 );
 const within = (path: string) => index.within(path);
 const nothingKnown = () => false;
 const read = {
-  structure,
+  elements,
   pageStateRead: true,
   within,
   known: nothingKnown,
@@ -85,7 +84,7 @@ it("keeps a member until the page state has been read", () => {
     isStaleSelection(
       { kind: "member", path: "ListPage.newItemInput" },
       {
-        structure: emptyStructure,
+        elements: [],
         pageStateRead: false,
         hasView: false,
         within,
