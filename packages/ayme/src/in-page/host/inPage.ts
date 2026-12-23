@@ -383,6 +383,15 @@ export function createInPageHost(version = packageVersion): InPageHost {
       return element.ariaSnapshot({ mode: "ai", timeout }).catch(() => "");
     }
 
+    // What a probe run has named so far, by ref: a dialog over a long list is
+    // in the way of every row, and each snapshot of a large one takes long.
+    let namedInRun: Map<string, Promise<string>> | undefined;
+    function snapshotInRun(ref: string): Promise<string> {
+      const taken = namedInRun?.get(ref) ?? snapshot(ref);
+      namedInRun?.set(ref, taken);
+      return taken;
+    }
+
     /**
      * `measured` with what is in the way named as Playwright's snapshot
      * names it: by the first of its elements the snapshot gives a role.
@@ -392,7 +401,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
     ): Promise<Omit<T, "inTheWay"> & { inTheWay?: string }> {
       const { inTheWay: elements = [], ...rest } = measured;
       for (const ref of elements) {
-        const inTheWay = roleAndName(await snapshot(ref));
+        const inTheWay = roleAndName(await snapshotInRun(ref));
         if (inTheWay !== undefined) return { ...rest, inTheWay };
       }
       return rest;
@@ -487,7 +496,10 @@ export function createInPageHost(version = packageVersion): InPageHost {
       names: (target, ref) => callOn<boolean>(target, "names", ref),
       watch(probe) {
         return watcher.start({
-          probe,
+          async probe(signal) {
+            namedInRun = new Map();
+            await probe(signal).finally(() => (namedInRun = undefined));
+          },
           watching: (on) => call<ChangeState>("watch", [{ binding, on }]),
           changes: () => call<ChangeState>("changes", []),
           loads: (listener) => {
