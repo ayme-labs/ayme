@@ -8,13 +8,14 @@ import {
   nameElement,
   standInPageDriver,
 } from "../../../testing/pageDriver.testSupport";
-import { rooted } from "../../../testing/pomRoot.testSupport";
+import { rooted, rootOf } from "../../../testing/pomRoot.testSupport";
 import type { PomManifest } from "../../shared";
 import {
   buildRegistration,
   type PageObjectConstructor,
   type RegisterCompiledPom,
 } from "./compiledPoms";
+import { ayme } from "../domain";
 import { createPomRegistry } from "./pomRegistry";
 
 // The registry's own rules, read through its two ports: a stand-in page
@@ -192,7 +193,6 @@ describe("Page Object registry", () => {
     const refresh = Promise.all([
       registry.probeRegisteredPomMembers(),
       registry.probeRegisteredPomMembers(),
-      registry.listRegisteredPomRoots(),
     ]).then(() => {
       finished = true;
     });
@@ -316,6 +316,104 @@ describe("Page Object registry", () => {
     expect(await read()).toEqual([]);
     logged.mockRestore();
   });
+
+  it("leaves only the Page Object whose read fails absent, and names it with the error", async () => {
+    const { registry, register } = onePage();
+    class Broken {
+      readonly root = locator({
+        count: () => Promise.reject(new Error("the read was cut off")),
+      });
+    }
+    ayme({ root: rootOf })(Broken);
+    registerCompiled(Broken, {
+      ...emptyManifest("Broken"),
+      members: [{ memberName: "root", kind: "locator", access: "field" }],
+    });
+    class Working {}
+    registerCompiled(Working, emptyManifest("Working"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    register(Broken);
+    register(Working);
+
+    const { threw } = await registry.readPageObjectTree(async () => ({
+      tree: StructuralTree.fromAriaSnapshotYaml(
+        "",
+        new SyntheticAriaRefFactory()
+      ),
+    }));
+
+    expect(
+      registry
+        .listRegisteredPoms()
+        .map(({ manifest, presentPaths }) => [
+          manifest.className,
+          [...presentPaths],
+        ])
+    ).toEqual([
+      ["Broken", []],
+      ["Working", [""]],
+    ]);
+    expect(threw).toEqual([{ diagnostic: "Broken: the read was cut off" }]);
+    expect(logged).toHaveBeenCalledWith("Broken: the read was cut off");
+    logged.mockRestore();
+  });
+
+  it.each([
+    [
+      "loads",
+      "locator.evaluateAll: Execution context was destroyed, most likely because of a navigation",
+    ],
+    [
+      "closes",
+      "locator.evaluateAll: Target page, context or browser has been closed",
+    ],
+    [
+      "closes, as Playwright before 1.40 words it,",
+      "locator.evaluateAll: Target closed",
+    ],
+    [
+      "closes with its killed browser, as Playwright before 1.40 words it,",
+      "locator.evaluateAll: Browser closed.\n==================== Browser output: ====================",
+    ],
+  ])(
+    "fails the read when the page %s under it, and calls no Page Object broken",
+    async (_, message) => {
+      const { registry, register } = onePage();
+      let pageWentAway = false;
+      class Shell {
+        readonly root = locator({
+          count: async () => {
+            if (pageWentAway) throw new Error(message);
+            return 1;
+          },
+        });
+      }
+      ayme({ root: rootOf })(Shell);
+      registerCompiled(Shell, {
+        ...emptyManifest("Shell"),
+        members: [{ memberName: "root", kind: "locator", access: "field" }],
+      });
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      register(Shell);
+      await registry.probeRegisteredPomMembers();
+      pageWentAway = true;
+
+      await expect(
+        registry.readPageObjectTree(async () => ({
+          tree: StructuralTree.fromAriaSnapshotYaml(
+            "",
+            new SyntheticAriaRefFactory()
+          ),
+        }))
+      ).rejects.toThrow(message);
+
+      expect(registry.listRegisteredPoms()).toMatchObject([
+        { presentPaths: new Set([""]) },
+      ]);
+      expect(logged).not.toHaveBeenCalled();
+      logged.mockRestore();
+    }
+  );
 
   it("rejects a Page Object reaching a different class with a reached name", async () => {
     const { registry, register, unregister } = onePage();

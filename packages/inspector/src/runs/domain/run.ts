@@ -83,8 +83,5 @@ export type Run = ChildRun & {
   earlierDocument?: true;
 };
 
-/** The runtime's name for the tool that lists the page's Page Objects. */
-export const pageObjectsToolName = "page_objects";
-
 /** A request to bring one run into view. A new `at` repeats it. */
 export type RunFocus = { runId: string; at: number };

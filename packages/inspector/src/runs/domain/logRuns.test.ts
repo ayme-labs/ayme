@@ -45,6 +45,41 @@ it("shows the Interactions as the log recorded them, members included, also for 
   ]);
 });
 
+it("keeps a kept row's item as it was, whatever its Page Object id names now", () => {
+  const item = (name: string) => ({
+    path: "ListPage.items[0]",
+    name: "items[0]",
+    pathBelowPage: "items[0]",
+    id: "po1",
+    ref: "e2",
+    label: name,
+    available: true,
+  });
+  const log: LogRun[] = [
+    {
+      id: "1",
+      tool: "ListItem.rename",
+      by: "ayme-command",
+      status: "succeeded",
+      startedAt: 1000,
+      interactions: [],
+    },
+  ];
+  const [shown] = shownRuns({
+    log,
+    notes: new Map([["1@1000", { item: item("Bread") }]]),
+    earlier: [
+      aRun({
+        id: "1@1000",
+        toolName: "ListItem.rename",
+        item: item("Milk"),
+      }),
+    ],
+    clearedAt: 0,
+  });
+  expect(shown?.item?.label).toBe("Milk");
+});
+
 it("shows what a Run's Caller received besides an error: a succeeded Run's result, a failed one's Page Object Tree change", () => {
   const run = (fields: Partial<LogRun>): LogRun =>
     ({

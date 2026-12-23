@@ -475,9 +475,14 @@ const hostOn =
         // stalls once its action opens a popup or the automation switches
         // tabs. The one setting a Session changes in a browser it joins: the
         // rest of Playwright's defaults belong to the developer's automation.
-        // It lasts only as long as the DevTools session that set it, and
-        // ending it turns focus emulation off even where another client had
-        // turned it on, since Chromium cannot say whether one had.
+        // Turning it on can also make the Tab the browser's most recently
+        // active, as seen on headless Chromium for a Tab alone in its own
+        // window, so a later command that names no Tab, and so works on the
+        // most recently active one, can go to it though the developer never
+        // brought it forward. It lasts only as long as the DevTools session
+        // that set it, and ending it turns focus emulation off even where
+        // another client had turned it on, since Chromium cannot say whether
+        // one had.
         await withinSetup(
           (await devtools(page)).send("Emulation.setFocusEmulationEnabled", {
             enabled: true,

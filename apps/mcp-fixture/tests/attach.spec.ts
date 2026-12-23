@@ -262,8 +262,12 @@ test("a folder has a Session of each name, ayme list shows them, and -s picks th
   ayme,
   project,
 }) => {
-  expect(await ayme("-s=one", "open")).toMatchObject({ code: 0 });
-  expect(await ayme("open", "-s", "two")).toMatchObject({ code: 0 });
+  // stderr too, so that a failed open shows why.
+  expect(await ayme("-s=one", "open")).toMatchObject({ code: 0, stderr: "" });
+  expect(await ayme("open", "-s", "two")).toMatchObject({
+    code: 0,
+    stderr: "",
+  });
 
   expect(await ayme("list")).toMatchObject({
     code: 0,

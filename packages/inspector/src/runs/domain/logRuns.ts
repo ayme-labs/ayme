@@ -117,8 +117,8 @@ export function shownRuns({
     if (run.parent !== undefined)
       childrenOf.set(run.parent, [...(childrenOf.get(run.parent) ?? []), run]);
   const notesOf: Notes = (rowId) => ({
-    ...keptNotes.get(rowId),
     ...notes.get(rowId),
+    ...keptNotes.get(rowId),
   });
   const live = log
     .filter(
