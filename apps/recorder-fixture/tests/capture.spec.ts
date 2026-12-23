@@ -16,7 +16,7 @@ import { chromium } from "@playwright/test";
 
 import { CartPage } from "#pom/CartPage";
 import { LoginPage } from "#pom/LoginPage";
-import { expect, fixtureProject, personAt, test } from "./fixtures";
+import { expect, fixtureProject, pageAt, personAt, test } from "./fixtures";
 import { stockTraceTool } from "./stockTrace";
 
 /** The window's address, once the command has printed it. */
@@ -78,30 +78,20 @@ test.describe("ayme capture <url>", () => {
       // A context of its own: the recorder's page hooks, Playwright's
       // recorder and the trace are all the recorded context's.
       expect(contextOf(windowUrl!)).not.toBe(contextOf(fixturePages.url()));
-      // Playwright learns of a page and its address a moment after the
-      // browser lists it.
-      const pageAt = async (url: string) => {
-        const find = () =>
-          browser
-            .contexts()
-            .flatMap((context) => context.pages())
-            .find((page) => page.url() === url);
-        await expect.poll(() => find() !== undefined).toBe(true);
-        return find()!;
-      };
       expect(
         await (
-          await pageAt(windowUrl!)
+          await pageAt(browser, windowUrl!)
         ).evaluate(() => "__aymeRecorderHeld" in globalThis)
       ).toBe(false);
       expect(
         await (
-          await pageAt(fixturePages.url())
+          await pageAt(browser, fixturePages.url())
         ).evaluate(() => "__aymeRecorderHeld" in globalThis)
       ).toBe(true);
       // It is the recorder's window, live.
       await expect(
-        new RecorderWindow(await pageAt(windowUrl!)).controls.recordButton
+        new RecorderWindow(await pageAt(browser, windowUrl!)).controls
+          .recordButton
       ).toBeEnabled();
 
       run.interrupt();
@@ -136,13 +126,7 @@ test.describe("ayme capture <url>", () => {
     const windowUrl = windowUrlOf(run.stdout())!;
     const browser = await chromium.connectOverCDP(run.debugEndpoint);
     try {
-      const windowAt = () =>
-        browser
-          .contexts()
-          .flatMap((context) => context.pages())
-          .find((page) => page.url() === windowUrl);
-      await expect.poll(windowAt).toBeDefined();
-      const windowPage = windowAt()!;
+      const windowPage = await pageAt(browser, windowUrl);
       await expect(
         new RecorderWindow(windowPage).controls.recordButton
       ).toBeEnabled();
@@ -239,23 +223,14 @@ test.describe("ayme capture <url>", () => {
     await run.waitForStdout("Recorder UI: ");
     const browser = await chromium.connectOverCDP(run.debugEndpoint);
     try {
-      const pageAt = async (at: string) => {
-        const find = () =>
-          browser
-            .contexts()
-            .flatMap((context) => context.pages())
-            .find((page) => page.url() === at);
-        await expect.poll(() => find() !== undefined).toBe(true);
-        return find()!;
-      };
       const window = new RecorderWindow(
-        await pageAt(windowUrlOf(run.stdout())!)
+        await pageAt(browser, windowUrlOf(run.stdout())!)
       );
       // Recording, with nothing pressed.
       await expect(window.controls.stopButton).toBeEnabled();
       await expect(window.controls.recordButton).toHaveCount(0);
 
-      const page = await pageAt(url);
+      const page = await pageAt(browser, url);
       const cart = new CartPage(page);
       const person = personAt(await page.context().newCDPSession(page));
       await person.click(cart.addItemButton);
@@ -337,21 +312,12 @@ test.describe("ayme capture <url>", () => {
     expect(run.stdout().split("\n")[0]).toBe(said);
     const browser = await chromium.connectOverCDP(run.debugEndpoint);
     try {
-      const pageAt = async (at: string) => {
-        const find = () =>
-          browser
-            .contexts()
-            .flatMap((context) => context.pages())
-            .find((page) => page.url() === at);
-        await expect.poll(() => find() !== undefined).toBe(true);
-        return find()!;
-      };
       const window = new RecorderWindow(
-        await pageAt(windowUrlOf(run.stdout())!)
+        await pageAt(browser, windowUrlOf(run.stdout())!)
       );
       await expect.poll(() => window.timeline.setupNoteText()).toBe(said);
 
-      const page = await pageAt(url);
+      const page = await pageAt(browser, url);
       const cart = new CartPage(page);
       const person = personAt(await page.context().newCDPSession(page));
       await person.click(cart.addItemButton);

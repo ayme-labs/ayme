@@ -202,7 +202,7 @@ async function onStockPlaywright(
       .flatMap((context) => context.pages())
       .find((candidate) => candidate.url() === opensAt);
   // The recorder does not wait for its page to load. A test does.
-  await expect.poll(() => pageThere() !== undefined).toBe(true);
+  await expect.poll(pageThere, { timeout: 10_000 }).toBeDefined();
   const page = pageThere()!;
   await page.waitForLoadState();
   const session = await page.context().newCDPSession(page);

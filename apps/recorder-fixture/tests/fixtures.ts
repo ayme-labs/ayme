@@ -11,6 +11,7 @@ import {
   chromium,
   expect,
   test as base,
+  type Browser,
   type BrowserContext,
   type CDPSession,
   type Locator,
@@ -149,6 +150,18 @@ export type Recording = {
    * serve it. */
   readonly windowUrl: string | null;
 };
+
+/** The page at `url` in a browser the test is connected to, once Playwright
+ * knows of it: a moment after the browser lists it. */
+export async function pageAt(browser: Browser, url: string): Promise<Page> {
+  const find = () =>
+    browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((page) => page.url() === url);
+  await expect.poll(find).toBeDefined();
+  return find()!;
+}
 
 /** A person at a page, giving it real input over a DevTools session of
  * the test's own. */
@@ -383,14 +396,8 @@ export const test = base.extend<{
         `http://127.0.0.1:${debugPort}`
       );
       ends.unshift(() => browser.close());
-      const pageThere = () =>
-        browser
-          .contexts()
-          .flatMap((context) => context.pages())
-          .find((candidate) => candidate.url() === url);
       // The recorder does not wait for its page to load. A test does.
-      await expect.poll(() => pageThere() !== undefined).toBe(true);
-      const page = pageThere()!;
+      const page = await pageAt(browser, url);
       await page.waitForLoadState();
       return {
         recorder,
