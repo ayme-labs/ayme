@@ -52,13 +52,13 @@ export type {
   ProjectedStructuralNodeForest,
 } from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
-export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
+  actionInputViolations,
   inputSchemaFor,
-  patternViolations,
   renderActionParameters,
   renderPomDefinitions,
   renderSchema,
   rootTargetPath,
   rootlessClassRefusals,
+  typeRequires,
 } from "./page-objects/domain";
