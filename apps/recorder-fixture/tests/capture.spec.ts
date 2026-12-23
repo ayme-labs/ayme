@@ -31,10 +31,12 @@ test.describe("ayme capture <url>", () => {
     const run = await runRecorder(["capture", fixturePages.url()]);
     await run.waitForStdout(`Opened ${fixturePages.url()}`);
 
-    expect(fixturePages.requests).toContainEqual({
-      path: "/",
-      userAgent: expect.stringContaining("Chrome/"),
-    });
+    await expect
+      .poll(() => fixturePages.requests)
+      .toContainEqual({
+        path: "/",
+        userAgent: expect.stringContaining("Chrome/"),
+      });
 
     run.interrupt();
 

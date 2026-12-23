@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { startRecorder, type Recorder } from "@ayme-dev/recorder";
 import {
   chromium,
+  expect,
   test as base,
   type BrowserContext,
   type CDPSession,
@@ -16,7 +17,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** This app's folder: a project with Playwright installed. */
 export const fixtureProject = fileURLToPath(new URL("..", import.meta.url));
@@ -382,12 +383,15 @@ export const test = base.extend<{
         `http://127.0.0.1:${debugPort}`
       );
       ends.unshift(() => browser.close());
-      const page = browser
-        .contexts()
-        .flatMap((context) => context.pages())
-        .find((candidate) => candidate.url() === url);
-      if (!page)
-        throw new Error(`No page at ${url} in the recorder's browser.`);
+      const pageThere = () =>
+        browser
+          .contexts()
+          .flatMap((context) => context.pages())
+          .find((candidate) => candidate.url() === url);
+      // The recorder does not wait for its page to load. A test does.
+      await expect.poll(() => pageThere() !== undefined).toBe(true);
+      const page = pageThere()!;
+      await page.waitForLoadState();
       return {
         recorder,
         page,
@@ -492,19 +496,19 @@ export const test = base.extend<{
         closePage: async (url) => {
           // The browser's DevTools protocol, over its HTTP endpoints.
           const devtools = `http://127.0.0.1:${debugPort}/json`;
-          const targets = (await (await fetch(`${devtools}/list`)).json()) as {
-            id: string;
-            type: string;
-            url: string;
-          }[];
-          const page = targets.find(
-            (target) => target.type === "page" && target.url === url
-          );
-          if (!page)
-            throw new Error(
-              `No page at ${url} in the recorder's browser: ${JSON.stringify(targets)}`
-            );
-          await fetch(`${devtools}/close/${page.id}`);
+          let pages: { id: string; type: string; url: string }[] = [];
+          // The page may only just be on its way to the address.
+          await expect
+            .poll(async () => {
+              const listed = await fetch(`${devtools}/list`);
+              pages = ((await listed.json()) as typeof pages).filter(
+                ({ type }) => type === "page"
+              );
+              return pages.map((page) => page.url);
+            })
+            .toContain(url);
+          const { id } = pages.find((page) => page.url === url)!;
+          await fetch(`${devtools}/close/${id}`);
         },
         exit,
       };
