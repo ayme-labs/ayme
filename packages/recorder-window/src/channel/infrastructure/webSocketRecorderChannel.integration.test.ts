@@ -33,6 +33,7 @@ afterEach(async () => {
 async function standInServer() {
   const sent: RecorderCommand[] = [];
   const themes: ThemePreference[] = [];
+  let losesTheme = false;
   let newest = update(1);
   const listeners = new Set<(update: RecorderUpdate) => void>();
   const t = initTRPC.create();
@@ -45,7 +46,11 @@ async function standInServer() {
       }),
     showTheme: t.procedure
       .input((input) => input as ThemePreference)
-      .mutation(({ input }) => void themes.push(input)),
+      .mutation(({ input }) => {
+        if (!losesTheme) return void themes.push(input);
+        losesTheme = false;
+        drop();
+      }),
     updates: t.procedure.subscription(async function* ({ signal }) {
       const heard: RecorderUpdate[] = [newest];
       let wake: (() => void) | undefined;
@@ -68,6 +73,9 @@ async function standInServer() {
   });
   const server = createServer();
   const sockets = new WebSocketServer({ server });
+  const drop = () => {
+    for (const ws of sockets.clients) ws.terminate();
+  };
   const handle = getWSConnectionHandler({ wss: sockets, router });
   sockets.on("connection", (ws, request) => handle(ws, request));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -90,8 +98,10 @@ async function standInServer() {
       for (const listener of listeners) listener(newest);
     },
     /** Drops every window's socket, as a server that restarts does. */
-    drop() {
-      for (const ws of sockets.clients) ws.terminate();
+    drop,
+    /** Drops the sockets as the next theme comes, which is lost with them. */
+    loseNextTheme() {
+      losesTheme = true;
     },
   };
 }
@@ -111,6 +121,28 @@ describe("the window's channel to the recorder", () => {
     openRecorderChannel(server.url).showTheme("dark");
 
     await expect.poll(() => server.themes).toEqual(["dark"]);
+  });
+
+  it("sends a theme again that was lost with its socket, and only that one", async () => {
+    const server = await standInServer();
+    const channel = openRecorderChannel(server.url);
+    const heard: number[] = [];
+    channel.subscribe((next) => heard.push(next.revision));
+    await expect.poll(() => heard).toEqual([1]);
+
+    server.loseNextTheme();
+    channel.showTheme("dark");
+    await expect
+      .poll(() => server.themes, { timeout: 3_000 })
+      .toEqual(["dark"]);
+
+    // One the recorder has heard is not sent again: another window may have
+    // chosen since.
+    server.drop();
+    server.publish(2);
+    await expect.poll(() => heard.at(-1), { timeout: 3_000 }).toBe(2);
+    await expect(channel.send({ type: "record" })).resolves.toBe("applied");
+    expect(server.themes).toEqual(["dark"]);
   });
 
   it("tells a subscriber the full state first, then each change, until it unsubscribes", async () => {
