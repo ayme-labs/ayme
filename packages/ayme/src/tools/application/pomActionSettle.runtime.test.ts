@@ -1,3 +1,5 @@
+import type { EventEmitter } from "node:events";
+
 import type { Page } from "@playwright/test";
 import { describe, expect, it } from "vitest";
 
@@ -181,6 +183,19 @@ describe("A Page Object Action's Settled Page wait", () => {
 
       expect(answer).toEqual(allItems);
     });
+  });
+
+  it("listens for the page's requests no longer than the action", async () => {
+    const page = await pageShowing(`<button id="button">Press</button>`);
+    const listening = () =>
+      ["request", "response", "requestfailed"].map((event) =>
+        (page as unknown as EventEmitter).listenerCount(event)
+      );
+    const before = listening();
+
+    await pressButton(page);
+
+    expect(listening()).toEqual(before);
   });
 
   describe("while a request the action started is unanswered", () => {

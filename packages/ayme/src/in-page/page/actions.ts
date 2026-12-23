@@ -31,9 +31,9 @@ type InFlight = {
   /** Ends its Settled Page wait early. */
   stopWaiting?: () => void;
   /** Whether a request the action started is still unanswered, as its host says. */
-  requestsOpen?: boolean;
-  /** Tells its Settled Page wait of activity. */
-  heard?: () => void;
+  requestsOpen: boolean;
+  /** Tells its Settled Page wait of activity, once it has one. */
+  heard: () => void;
 };
 
 const clock: MonotonicClock = {
@@ -55,7 +55,7 @@ export function createActions({
     /** Arms the full-load watch for an action of `host`. */
     begin(host: HostKey): Begun {
       const action = ++lastAction;
-      actions.set(action, { host });
+      actions.set(action, { host, requestsOpen: false, heard: () => {} });
       return { action };
     },
 
@@ -78,7 +78,7 @@ export function createActions({
               return activity.subscribe(onActivity);
             },
             underWay: () => activity.underWay?.() ?? [],
-            waiting: () => inFlight.requestsOpen === true,
+            waiting: () => inFlight.requestsOpen,
           },
           clock,
           quietMs: SETTLED_PAGE_QUIET_MS,
@@ -100,7 +100,7 @@ export function createActions({
       const inFlight = actions.get(action);
       if (inFlight?.host !== host) return;
       inFlight.requestsOpen = open;
-      inFlight.heard?.();
+      inFlight.heard();
     },
 
     /**
