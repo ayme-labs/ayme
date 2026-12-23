@@ -397,19 +397,49 @@ export function createInPageHost(version = packageVersion): InPageHost {
       throw failure;
     }
 
-    // The probe run under way: the snapshots of what is in the way, by ref,
+    /**
+     * The role and name of the element `ref` names as Playwright's snapshot
+     * gives them, such as `dialog "Delete"`; none for a plain container.
+     */
+    async function roleAndName(ref: string): Promise<string | undefined> {
+      const [line] = (await snapshot(ref)).split("\n", 1);
+      if (!line) return undefined;
+      const [node] = StructuralTree.fromAriaSnapshotYaml(
+        line,
+        new SyntheticAriaRefFactory()
+      ).getRootNodes();
+      if (!node || node.role === "generic") return undefined;
+      // A snapshot has no line for a plain container: its first is that of
+      // an element inside.
+      const ofItsRole =
+        node.role === "iframe"
+          ? page.locator("iframe")
+          : page.getByRole(node.role as Parameters<Page["getByRole"]>[0], {
+              includeHidden: true,
+            });
+      const own = page.locator(selectorForRef(ref)).and(ofItsRole);
+      if ((await own.count()) === 0) return undefined;
+      return node.name
+        ? `${node.role} ${JSON.stringify(node.name)}`
+        : node.role;
+    }
+
+    // The probe run under way: what each element in the way is named, by ref,
     // since a dialog over a long list is in the way of every row and each
     // snapshot of a large one takes long; and the roots, by ref, whether each
     // is on the page.
     let run:
-      | { named: Map<string, Promise<string>>; roots: Map<string, boolean> }
+      | {
+          named: Map<string, Promise<string | undefined>>;
+          roots: Map<string, boolean>;
+        }
       | undefined;
     // Whether the module holds roots that are not on the page.
     let holdsAbsent = false;
-    function snapshotInRun(ref: string): Promise<string> {
-      const taken = run?.named.get(ref) ?? snapshot(ref);
-      run?.named.set(ref, taken);
-      return taken;
+    function roleAndNameInRun(ref: string): Promise<string | undefined> {
+      const named = run?.named.get(ref) ?? roleAndName(ref);
+      run?.named.set(ref, named);
+      return named;
     }
     /** Hands the module the roots a run found, when it leaves or left some out for them. */
     async function handRoots(roots: ReadonlyMap<string, boolean>) {
@@ -430,7 +460,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
     ): Promise<Omit<T, "inTheWay"> & { inTheWay?: string }> {
       const { inTheWay: elements = [], ...rest } = measured;
       for (const ref of elements) {
-        const inTheWay = roleAndName(await snapshotInRun(ref));
+        const inTheWay = await roleAndNameInRun(ref);
         if (inTheWay !== undefined) return { ...rest, inTheWay };
       }
       return rest;
@@ -570,18 +600,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
       return found;
     },
   };
-}
-
-/** The role and name an aria snapshot's first line gives, as `dialog "Delete"`; none for text or a plain container. */
-function roleAndName(yaml: string): string | undefined {
-  const [line] = yaml.split("\n", 1);
-  if (!line) return undefined;
-  const [node] = StructuralTree.fromAriaSnapshotYaml(
-    line,
-    new SyntheticAriaRefFactory()
-  ).getRootNodes();
-  if (!node || node.role === "generic") return undefined;
-  return node.name ? `${node.role} ${JSON.stringify(node.name)}` : node.role;
 }
 
 type WatcherPage = {

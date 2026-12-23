@@ -435,6 +435,23 @@ export function inPageContract(lane: InPageLane) {
       });
     });
 
+    it.each([
+      '<section id="cover" style="position:fixed;inset:0"><h2>Loading</h2></section>',
+      '<a id="cover" style="position:fixed;inset:0"><img alt="Spinner"></a>',
+    ])(
+      "what is in the way goes unnamed when only an element inside it has a role: %s",
+      async (cover) => {
+        const { inPageOf, ref } = await reachPage(
+          `<button>Save</button>${cover}`
+        );
+
+        expect(await inPageOf.measureReach(ref)).toEqual({
+          present: true,
+          available: false,
+        });
+      }
+    );
+
     it("what is in the way is named as Playwright's snapshot prints it: its name quoted, and left out past 900 characters", async () => {
       const { page, inPageOf, ref } = await reachPage(
         `<button>Save</button><div id="cover" role="dialog" aria-label='Delete "Draft"' style="position:fixed;inset:0"></div>`

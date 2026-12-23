@@ -214,7 +214,7 @@ await ayme.start();
 
 Only `page` is required. `createAyme` throws on a Playwright older than [ayme supports](../start/install.md#supported-versions).
 
-`await ayme.start()` starts the runtime and resolves with a function that stops it. A Page has one runtime at a time: a second `start()` on it throws a `RuntimeStateError` with `code: "active-owner"` until the first one stops. It also throws one for a Page that a second copy of Playwright in your project opened.
+`await ayme.start()` starts the runtime and resolves with a function that stops it. A Page has one runtime at a time: a second `start()` on it throws a `RuntimeStateError` with `code: "active-owner"` until the first one stops. For a Page that a second copy of Playwright in your project opened it throws a `RuntimeStateError` without a `code`.
 
 ## ayme.tools
 
