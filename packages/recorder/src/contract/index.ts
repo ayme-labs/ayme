@@ -329,7 +329,16 @@ export type ToolbarMessage =
   /** Answered with the first `RecorderUpdate` whose revision is above
    * `after`: at once when there is one, or else when it comes. Answered with
    * null once the recorder has ended and the toolbar has been told so. */
-  | { readonly kind: "update"; readonly after: number };
+  | { readonly kind: "update"; readonly after: number }
+  /** Answered with the theme the window is on once that is another than
+   * `after`: at once when it is, or else when it changes. Answered with null
+   * once the recorder has ended. */
+  | { readonly kind: "theme"; readonly after: ThemePreference };
+
+/** The theme a person chose in the recorder's window, which the toolbar
+ * shows too. "system" follows the system's scheme. It is no part of the
+ * recorder's state: it records nothing. */
+export type ThemePreference = "system" | "light" | "dark";
 
 /** The name of the function the engine puts in every recorded page for the
  * toolbar. */

@@ -127,7 +127,12 @@ export async function startRecorderOn(
     run(session.send(command), "ignored" as CommandResult);
   // The one place the window's and the toolbar's commands and subscriptions cross into the
   // engine: through the same handle every caller gets.
-  options.window?.attach({ send, subscribe: session.subscribe });
+  options.window?.attach({
+    send,
+    subscribe: session.subscribe,
+    // Past the engine: how the window looks is no part of a recording.
+    showTheme: (theme) => options.toolbar?.showTheme(theme),
+  });
   options.toolbar?.attach({ send, subscribe: session.subscribe });
   return {
     windowUrl: options.window?.url ?? null,

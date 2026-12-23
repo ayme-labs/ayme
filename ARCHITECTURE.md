@@ -194,7 +194,7 @@ call on the running page.
       folder, and the terminal's stop
     - → in the recorder window, Record, Stop, Continue, Assert visibility, Clear, Finish,
       discard and restore of an entry, and the highlight of a hovered entry's or change
-      row's element, sent over tRPC on a WebSocket at `/channel`; Record, Stop, Continue
+      row's element, and the theme the toolbar shows too, sent over tRPC on a WebSocket at `/channel`; Record, Stop, Continue
       and Assert visibility in the in-page toolbar, sent through the page function the
       engine exposes there
     - ← the window's address, where the Recording Package was saved, that nothing was
