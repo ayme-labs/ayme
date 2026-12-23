@@ -82,9 +82,21 @@ it("for a browser ayme joins, takes a base URL and locateOnlyVisible the Playwri
     actionTimeout: 5_000,
     navigationTimeout: 60_000,
   });
+});
+
+it("for a browser ayme opens, takes neither a base URL nor a locateOnlyVisible the Playwright projects disagree on, and names them", async () => {
+  await installLoader(
+    `return { projects: [{ project: { use: { baseURL: "http://localhost:3000", locateOnlyVisible: true } } }, { project: {} }] };`
+  );
+
   await expect(
-    Effect.runPromise(Effect.flip(projectSettings(project)))
-  ).resolves.toBeInstanceOf(SessionStartError);
+    Effect.runPromise(projectSettings(project))
+  ).resolves.toStrictEqual({
+    testIdAttribute: "data-testid",
+    disagreed: ["baseURL", "locateOnlyVisible"],
+    actionTimeout: 5_000,
+    navigationTimeout: 60_000,
+  });
 });
 
 it("fails the start with why, when the config cannot be used", async () => {
@@ -93,7 +105,7 @@ it("fails the start with why, when the config cannot be used", async () => {
   const failed = await Effect.runPromise(Effect.flip(projectSettings(project)));
   expect(failed).toBeInstanceOf(SessionStartError);
   expect(failed.message).toBe(
-    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's playwright.config.ts: it must load, and its Playwright projects must agree on each one the Session applies.`
+    `Could not load Playwright config "${join(project, "playwright.config.ts")}": BASE_URL is not set\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's playwright.config.ts: it must load, and its Playwright projects must agree on testIdAttribute, actionTimeout and navigationTimeout.`
   );
 });
 

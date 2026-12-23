@@ -11,7 +11,7 @@ import { Effect, Layer } from "effect";
 import type { Browser, BrowserContext } from "playwright-core";
 
 import { SessionBrowser } from "../../../session/application";
-import { SessionStartError } from "../../../session/domain";
+import { refusedUrlNote, SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import { devToolsAddress } from "../devToolsAddress";
 import {
@@ -26,6 +26,21 @@ const startFailed = (what: string) => (cause: unknown) =>
   new SessionStartError(
     `${what} ${cause instanceof Error ? cause.message : String(cause)}`
   );
+
+/** Why the start's own page did not load, with the note a failed Run gets
+ * when the browser refused a relative URL. */
+const urlNotLoaded =
+  (url: string, unapplied: readonly string[]) => (cause: unknown) => {
+    const { message } = startFailed(
+      `Chromium opened, but ${url} did not load.`
+    )(cause);
+    const note = navigatedToInvalidUrl(message)
+      ? refusedUrlNote(unapplied, true)
+      : undefined;
+    return new SessionStartError(
+      note === undefined ? message : `${message.trimEnd()}\n${note}`
+    );
+  };
 
 /** A folder of its own for the browser's profile, removed with it. */
 const profileFolder = Effect.acquireRelease(
@@ -53,7 +68,8 @@ const opened = (
   {
     baseURL,
     locateOnlyVisible,
-  }: Pick<SessionPlaywrightSettings, "baseURL" | "locateOnlyVisible">
+    disagreed: unapplied = [],
+  }: SessionPlaywrightSettings
 ) =>
   Effect.gen(function* () {
     const profile = yield* profileFolder;
@@ -82,12 +98,12 @@ const opened = (
     if (url !== undefined)
       yield* Effect.tryPromise({
         try: () => page.goto(url, { waitUntil: "commit" }),
-        catch: startFailed(`Chromium opened, but ${url} did not load.`),
+        catch: urlNotLoaded(url, unapplied),
       });
     return {
       playwrightBrowser,
       address: yield* devToolsAddress(profile, goneFrom(playwrightBrowser)),
-      unapplied: [],
+      unapplied,
     };
   });
 

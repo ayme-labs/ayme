@@ -134,7 +134,7 @@ it("takes a timeout of 0", async () => {
   });
 });
 
-it("names the settings the projects disagree on", async () => {
+it("fails on the settings the projects must agree on and do not, and names only those", async () => {
   const config = join(folder, "playwright.config.ts");
   await writeFile(config, "");
   await installLoader({}, [
@@ -158,7 +158,7 @@ it("names the settings the projects disagree on", async () => {
   ]);
 
   await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "Playwright projects have different supported settings (testIdAttribute, actionTimeout, baseURL, locateOnlyVisible)."
+    "Playwright projects have different supported settings (testIdAttribute, actionTimeout)."
   );
   await expect(
     playwrightConfigSettings(config, folder, { projectName: "firefox" })
@@ -196,10 +196,52 @@ it("for a browser ayme joins, needs the projects to agree only on the settings i
     baseURL: "http://localhost:3000",
     locateOnlyVisible: true,
   });
-  await expect(playwrightConfigSettings(config, folder)).rejects.toThrow(
-    "Playwright projects have different supported settings (baseURL, locateOnlyVisible)."
-  );
 });
+
+it.each([
+  [
+    "a baseURL, which one of them leaves out",
+    [
+      { baseURL: "http://localhost:3000", locateOnlyVisible: true },
+      { locateOnlyVisible: true },
+    ],
+    { locateOnlyVisible: true, disagreed: ["baseURL"] },
+  ],
+  [
+    "a locateOnlyVisible",
+    [
+      { baseURL: "http://localhost:3000" },
+      { baseURL: "http://localhost:3000", locateOnlyVisible: true },
+    ],
+    { baseURL: "http://localhost:3000", disagreed: ["locateOnlyVisible"] },
+  ],
+  [
+    "both",
+    [
+      { baseURL: "http://localhost:3000", locateOnlyVisible: true },
+      { baseURL: "http://localhost:4000" },
+    ],
+    { disagreed: ["baseURL", "locateOnlyVisible"] },
+  ],
+])(
+  "leaves out and names %s the projects disagree on, and keeps what they agree on",
+  async (_, uses, settings) => {
+    const config = join(folder, "playwright.config.ts");
+    await writeFile(config, "");
+    await installLoader(
+      { use: { actionTimeout: 1_000 } },
+      uses.map((use, index) => ({ project: { name: `project ${index}`, use } }))
+    );
+
+    await expect(
+      playwrightConfigSettings(config, folder)
+    ).resolves.toStrictEqual({
+      testIdAttribute: "data-testid",
+      actionTimeout: 1_000,
+      ...settings,
+    });
+  }
+);
 
 it("for a browser ayme joins, still names a setting it gets that the projects disagree on", async () => {
   const config = join(folder, "playwright.config.ts");

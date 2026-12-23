@@ -746,12 +746,10 @@ describe("the note under a failed Run's error, in a Session on a browser it join
       });
   });
 
-  // A Session that opened its browser has the baseURL applied: its
-  // browser leaves nothing unapplied, as one whose config sets none.
   it.each([
     ["a Run that failed otherwise", attached, "Timeout 1000ms exceeded."],
     [
-      "a Session whose browser gets every option, as one ayme opened",
+      "a Session whose browser gets every option the config sets",
       { ...attached, unapplied: [] },
       refused,
     ],

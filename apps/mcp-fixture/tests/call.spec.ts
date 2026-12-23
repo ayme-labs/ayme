@@ -234,6 +234,37 @@ test("a Session started with ayme open resolves a relative URL, its own and one 
   });
 });
 
+test("ayme open starts when the Playwright projects of the config do not agree on baseURL and locateOnlyVisible, applies neither, and says so, also when a relative URL fails", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    `export default { projects: [{ name: "a", use: { baseURL: "${baseURL}", locateOnlyVisible: true } }, { name: "b" }] };\n`
+  );
+  const refused = {
+    code: 1,
+    stdout: "",
+    stderr: expect.stringMatching(
+      /Cannot navigate to invalid URL\n[^]*\nYour Playwright projects do not agree on baseURL, so ayme does not apply it\. Use full URLs\.\n$/
+    ),
+  };
+  expect(await ayme("open", "/account.html")).toEqual(refused);
+
+  expect(await ayme("open", `${baseURL}/account.html`)).toEqual({
+    code: 0,
+    stdout: expect.stringMatching(
+      /\nYour Playwright projects do not agree on baseURL and locateOnlyVisible, so ayme applies neither\. Use full URLs\.\n$/
+    ),
+    stderr: "",
+  });
+  expect(await ayme("call", "AccountPage.readFirstSave")).toMatchObject({
+    stdout: expect.stringContaining('"Save in the closed menu"'),
+  });
+  expect(await ayme("call", "AccountPage.openShop")).toEqual(refused);
+});
+
 test("a Session started with ayme open has locators find only visible elements when the project's Playwright config sets locateOnlyVisible", async ({
   ayme,
   baseURL,
