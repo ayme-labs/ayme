@@ -14,8 +14,7 @@ export type PageDriver = {
    * Probes one Page Object Root without scrolling or sending input, in one
    * task in the page: how many elements its locator matched and, for one
    * element, whether it is present (ADR-0061) and available (ADR-0062) and
-   * its ref. Inside a probe run of `watch`, it also labels the root in later
-   * captures.
+   * its ref.
    */
   probe(root: Locator): Promise<RootState>;
   /** The Structural Ref of each element `locator` resolves to now. */
@@ -49,6 +48,6 @@ export type PageDriver = {
   watch(probe: (signal: AbortSignal) => Promise<void>): () => void;
   /** Makes a probe run due, as when a Page Object is registered. */
   refresh(): void;
-  /** Resolves once no probe run is due, as a capture or a call needs the roots. */
+  /** Resolves once no probe run is due, as a read or a call needs the roots. */
   probed(): Promise<void>;
 };
