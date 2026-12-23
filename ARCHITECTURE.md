@@ -89,7 +89,9 @@ call on the running page.
   structure. It ends when Finish is
   pressed, the last page is closed or it is stopped from the terminal. A recording that
   was started ends by writing a Recording Package, with its trace beside it, into the
-  project's `ayme/recordings`; without one it ends with "empty"
+  project's `ayme/recordings`; without one it ends with "empty". When it fails, the window
+  it opened where a person sees it stays open, with the browser, until they close it or
+  stop the process from the terminal; the recorded pages close at once
 - Technology: Node CLI (`ayme capture <url>` and `ayme capture --cdp=<url>`, of the `ayme`
   command from `@ayme-dev/cli`), over the engine `@ayme-dev/recorder`, whose
   flows are written with Effect; `@ayme-dev/cli` is published and bundles the engine and
@@ -178,7 +180,7 @@ call on the running page.
 - **App developers → Session**
   - Flows:
     - → `ayme inspect`, run in the project's folder, which prints the Inspector window's address; then the window's requests over a WebSocket at `/inspector/ws`, admitted by the window's own origin; from the Inspector an Agent App shows in its chat, the same requests over the same WebSocket, admitted by the Session's token from the Agent App's origin
-    - ← the window's address; the Inspector page and script; the answers and events of the Inspector contract of the Tab the Session works on, a new page when that Tab changes, and how the Session ended
+    - ← the window's address; the Inspector page and script; the answers and events of the Inspector contract of the Tab the Session works on, to which the Session adds a note under a failed Run's error when it knows why the Run failed, a new page when that Tab changes, and how the Session ended
   - Evidence: verified: [packages/session/src/session/domain/inspector.ts](packages/session/src/session/domain/inspector.ts), [packages/session/src/process/infrastructure/inspectorWindow.ts](packages/session/src/process/infrastructure/inspectorWindow.ts), [packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts](packages/inspector/src/shared/infrastructure/webSocketInspectorContract.ts)
 - **Playground visitors → Playground**
   - Flows:
@@ -192,7 +194,7 @@ call on the running page.
       folder, and the terminal's stop
     - → in the recorder window, Record, Stop, Continue, Assert visibility, Clear, Finish,
       discard and restore of an entry, and the highlight of a hovered entry's or change
-      row's element, sent over tRPC on a WebSocket at `/channel`; Record, Stop, Continue
+      row's element, and the theme the toolbar shows too, sent over tRPC on a WebSocket at `/channel`; Record, Stop, Continue
       and Assert visibility in the in-page toolbar, sent through the page function the
       engine exposes there
     - ← the window's address, where the Recording Package was saved, that nothing was

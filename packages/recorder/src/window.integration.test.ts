@@ -7,6 +7,7 @@ import { createTRPCUntypedClient, createWSClient, wsLink } from "@trpc/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 
+import type { ThemePreference } from "./contract";
 import type { RecorderUpdate } from "./index";
 import { startScriptedRecorder } from "../testing";
 
@@ -80,6 +81,7 @@ function channel(windowUrl: string) {
     updates,
     send: (type: string) => client.mutation("send", { type }),
     command: (command: object) => client.mutation("send", command),
+    showTheme: (theme: ThemePreference) => client.mutation("showTheme", theme),
   };
 }
 
@@ -286,6 +288,14 @@ describe("the window's server", () => {
     await expect(
       command({ type: "highlight", entry: "interaction_1", row: "0" })
     ).rejects.toThrow();
+  });
+
+  it("hands the theme the window is on to the toolbar", async () => {
+    const { windowUrl, toolbar } = await startWithWindow();
+
+    await channel(windowUrl).showTheme("dark");
+
+    expect(await toolbar({ kind: "theme", after: "system" })).toBe("dark");
   });
 
   it("gives a window that opens again the full state as it is now", async () => {

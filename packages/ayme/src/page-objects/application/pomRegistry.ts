@@ -7,7 +7,7 @@ import type {
   RegisteredPomTool,
 } from "../../shared";
 import { declaresRoot } from "../domain/rawPageObjectCode";
-import { methodArguments, patternViolations } from "../domain/actionTool";
+import { actionInputViolations, methodArguments } from "../domain/actionTool";
 import {
   assertAvailable,
   unavailableError,
@@ -101,12 +101,6 @@ export type RegisteredPom = {
    */
   rootMemberPaths: ReadonlySet<string>;
   tools: readonly RegisteredPomTool[];
-};
-
-export type RegisteredPomRoot = {
-  mark: string;
-  /** The Structural Ref the root's element has now. */
-  ref: string;
 };
 
 type ObservedRegisteredPom = Omit<RegisteredPom, "tools"> & {
@@ -409,26 +403,6 @@ export function createPomRegistry(
   }
 
   /**
-   * Each present Page Object Root the registered Page Objects found, with
-   * the mark its Page Object gives it and the Structural Ref its element has
-   * now. A root that is not on the page has none.
-   */
-  async function listRegisteredPomRoots(): Promise<RegisteredPomRoot[]> {
-    await probeRegisteredPomMembers();
-    const found = [...registeredPoms].flatMap((registration) =>
-      (registration.instances ?? []).flatMap(({ className, root, present }) =>
-        present && root?.present && root.ref
-          ? [{ mark: className, ref: root.ref }]
-          : []
-      )
-    );
-    const current = await driver.currentRefs(found.map(({ ref }) => ref));
-    return found.flatMap(({ mark }, index) =>
-      current[index] ? [{ mark, ref: current[index]! }] : []
-    );
-  }
-
-  /**
    * Package-internal: the Page Object id of each Page Object `roots` name
    * by its class and the Structural Ref of its root, in the order given. A
    * Page Object read for the first time gets the next id; one whose
@@ -445,10 +419,12 @@ export function createPomRegistry(
    * run that began after this call: each present Page Object, nested as
    * the models nest, with the Page Object id of each one with a root, and
    * its element children read from the capture `capture` takes after it,
-   * which keeps the elements `keep` names as nodes of their own.
+   * which keeps the elements `keep` names as nodes of their own. Each ref
+   * of `follow`, an element of an earlier read, is followed to its ref now.
    */
   async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>
+    capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+    follow?: readonly string[]
   ): Promise<PageObjectTreeRead> {
     await probeRegisteredPomMembers();
     // Read before the capture, which may commit a newer observation, as the
@@ -458,7 +434,8 @@ export function createPomRegistry(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture
+      capture,
+      follow
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }
@@ -665,7 +642,6 @@ export function createPomRegistry(
     inOneChange,
     listAvailablePomTools,
     listRootedToolInstances,
-    listRegisteredPomRoots,
     listRegisteredPomTargets,
     listRegisteredPomTools,
     listRegisteredPoms,
@@ -744,15 +720,18 @@ function createTool(
   async function judge(input: unknown) {
     let args = input;
     let targetName = tool.name;
-    // The rule a defaulted pattern keeps beside the input schema.
+    // Checks the input again as a whole. The Session refused what breaks the
+    // schema before it asked whether the tool is available, so in a Run only
+    // the pattern's rule can refuse here.
     refuseViolations(
-      tool.rooted
-        ? patternViolations(
-            action.parameters,
-            (input as { args?: Record<string, unknown> }).args ?? {},
-            "args"
-          )
-        : patternViolations(action.parameters, input as Record<string, unknown>)
+      actionInputViolations(
+        {
+          inputSchema: tool.inputSchema,
+          parameters: action.parameters,
+          rooted: tool.rooted,
+        },
+        input
+      )
     );
     const instances = observedBefore ?? instancesOf(tool);
     let observed: PomInstanceObservation | undefined = instances[0];
@@ -842,11 +821,9 @@ function createTool(
 
 /**
  * The Page Object id a rooted tool's input gives. Refused as wrong input
- * when it gives none, or one that is not written as an id.
+ * when it is not written as an id.
  */
 function givenPageObjectId(id: unknown): PageObjectId {
-  if (id === undefined)
-    throw new ToolInputError("Input property id is required.");
   const parsed = parsePageObjectId(id);
   if (parsed === undefined)
     throw new ToolInputError(

@@ -9,7 +9,7 @@ import {
   argumentsToJson,
   fieldsOf,
   groupFields,
-  initialArguments,
+  initialValues,
   signatureOf,
   withArgument,
 } from "../domain/fields";
@@ -35,7 +35,7 @@ export function useRunCard({
   item,
   items = [],
   runs,
-  waiting: waitingRuns = [],
+  underWay = [],
   argumentViolations,
   schemaText,
   onRun,
@@ -48,9 +48,7 @@ export function useRunCard({
       ),
     [tool.argumentsSchema, tool.parameters, schemaText]
   );
-  const [args, setArgs] = useState(() =>
-    initialArguments(tool.argumentsSchema)
-  );
+  const [args, setArgs] = useState(() => initialValues(fields));
   const [json, setJson] = useState<JsonState>();
   // While the JSON editor is open: how its arguments break the tool's schema.
   const violations = useMemo(
@@ -88,12 +86,13 @@ export function useRunCard({
     : runs;
   const lastEnded = cardRuns.find((run) => run.status !== "running");
   const lastSuccess = cardRuns.find((run) => run.status === "succeeded");
-  const waiting = waitingRuns.some((run) => sameItem(run.item, pick));
-  const progress: Progress | undefined = waiting
-    ? "waiting"
-    : cardRuns[0]?.status === "running"
-      ? "running"
-      : undefined;
+  const mine = underWay.find((run) => sameItem(run.item, pick));
+  const progress: Progress | undefined =
+    mine && !mine.rowId
+      ? "waiting"
+      : mine || cardRuns[0]?.status === "running"
+        ? "running"
+        : undefined;
   const argumentsInvalid =
     invalid.size > 0 || json?.error !== undefined || violations.length > 0;
   const look = runCardLook({

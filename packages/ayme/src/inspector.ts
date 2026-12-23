@@ -16,6 +16,16 @@ export type {
 // of the plain data it shows and the pure rules over it. The Inspector takes
 // these from here, not from the runtime's root or internal entries (ADR-0049).
 export { EXCLUDE_ATTRIBUTE } from "./shared";
+export {
+  isCollectionElement,
+  itemPath,
+  joinPath,
+  parentPaths,
+  pathBelow,
+  rootObservationPath,
+  rootTargetPath,
+  splitMemberPath,
+} from "./shared";
 export type {
   PublishedToolGroup,
   BuiltInCaller,
@@ -52,13 +62,13 @@ export type {
   ProjectedStructuralNodeForest,
 } from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
-export { toolInputViolations } from "@ayme-dev/core/tool-input";
 export {
+  actionFacts,
+  actionInputViolations,
   inputSchemaFor,
-  patternViolations,
   renderActionParameters,
   renderPomDefinitions,
   renderSchema,
-  rootTargetPath,
   rootlessClassRefusals,
+  typeRequires,
 } from "./page-objects/domain";

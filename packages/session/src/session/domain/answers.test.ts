@@ -1,9 +1,13 @@
 import { expect, it } from "vitest";
 
+import { RunError } from "./run";
+
 import {
   joinedAnswer,
   paramsNotJson,
   paramsUnreadable,
+  refusedUrlNote,
+  runFailed,
   unanswerable,
   withBuildLine,
 } from "./answers";
@@ -78,4 +82,38 @@ it("the start on a joined browser names the options of the Playwright config it 
   ).toContain(
     "\nayme does not apply your Playwright config's baseURL and locateOnlyVisible to a browser it attaches to.\n"
   );
+});
+
+const REFUSED =
+  'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"\n';
+const BASE_URL_UNAPPLIED =
+  "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
+
+it("a failed Run the Session has a note on is answered with Playwright's error and then the note, before the tree of its changes", () => {
+  expect(
+    runFailed(new RunError(REFUSED, "Basket po1"), BASE_URL_UNAPPLIED)
+  ).toEqual({
+    ok: false,
+    text: [
+      REFUSED.trimEnd(),
+      BASE_URL_UNAPPLIED,
+      "",
+      "changes:",
+      "Basket po1",
+    ].join("\n"),
+  });
+});
+
+it("a failed Run the Session has no note on is answered with its error alone", () => {
+  expect(runFailed(new RunError(REFUSED), undefined)).toEqual({
+    ok: false,
+    text: REFUSED,
+  });
+});
+
+it("says why the browser refused a URL only when it does not get the config's baseURL", () => {
+  expect(refusedUrlNote(["baseURL", "locateOnlyVisible"])).toBe(
+    BASE_URL_UNAPPLIED
+  );
+  expect(refusedUrlNote(["locateOnlyVisible"])).toBeUndefined();
 });

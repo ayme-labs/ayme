@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
-import type { Run as LogRun } from "@ayme-dev/ayme";
 
 import { anInteraction, aRun } from "../../../testing/runs/runs";
-import { shownRuns } from "./logRuns";
+import { type LogRun, shownRuns } from "./logRuns";
 
 it("shows the Interactions as the log recorded them, members included, also for a kept row the log still lists", () => {
   const named = anInteraction({ member: "Editor.saveButton" });
@@ -110,6 +109,29 @@ it("shows what a Run's Caller received besides an error: a succeeded Run's resul
   expect(shown({ status: "failed", error: "The basket is full." })).toBe(
     undefined
   );
+});
+
+it("keeps what the Session says under a failed Run's error", () => {
+  const note = "Use a full URL.";
+  const [shown] = shownRuns({
+    log: [
+      {
+        id: "1",
+        tool: "ListPage.openShop",
+        by: "inspector",
+        status: "failed",
+        error: "Cannot navigate to invalid URL",
+        note,
+        startedAt: 1000,
+        interactions: [],
+      } as LogRun,
+    ],
+    earlier: [],
+    notes: new Map(),
+    clearedAt: 0,
+  });
+
+  expect(shown).toMatchObject({ note });
 });
 
 it("keeps the error a failed Run's action failed with, when its Caller was told another", () => {

@@ -17,6 +17,18 @@ export type ArgumentValue =
  * input, the first press opens the typed form.
  */
 export class RunCard extends PanelPart {
+  /**
+   * @param root the card's form.
+   * @param portalRoot an element holding the Inspector's portal, where a
+   *   dropdown's list opens.
+   */
+  constructor(
+    root: Locator,
+    private readonly portalRoot: Locator
+  ) {
+    super(root);
+  }
+
   @ayme.child
   get runButton(): Locator {
     return this.root.getByRole("button", { name: "Run", exact: true });
@@ -128,6 +140,12 @@ export class RunCard extends PanelPart {
     return this.root.getByRole("status", { name: "Last result" });
   }
 
+  /** What ayme says under the last run's error of why it failed. */
+  @ayme.child
+  get lastResultNote(): Locator {
+    return this.lastResult.getByRole("note", { name: "Note" });
+  }
+
   /** Shows the last successful run in Runs. */
   @ayme.child
   get lastSuccessLink(): Locator {
@@ -142,6 +160,27 @@ export class RunCard extends PanelPart {
    */
   field(path: string): Locator {
     return this.root.getByLabel(path, { exact: true });
+  }
+
+  /** The options a dropdown's open list shows, by its field's path. */
+  options(path: string): Locator {
+    return this.portalRoot
+      .getByRole("listbox", { name: path, exact: true })
+      .getByRole("option");
+  }
+
+  /** Chooses an option of a dropdown, by what it shows. */
+  async choose(path: string, label: string) {
+    await this.field(path).click();
+    await this.options(path).first().waitFor();
+    const options = await this.options(path).allTextContents();
+    const at = options.findIndex(
+      // The default's option says so while another is chosen.
+      (option) => option === label || option === `${label} (default)`
+    );
+    if (at === -1)
+      throw new Error(`${path} offers ${options.join(", ")}, not ${label}.`);
+    await this.options(path).nth(at).click();
   }
 
   /**
@@ -238,8 +277,7 @@ export class RunCard extends PanelPart {
       for (const [name, entry] of Object.entries(value))
         await this.fillField(`${path}.${name}`, entry);
     } else if (typeof value === "boolean") await field.setChecked(value);
-    else if (kind === "select")
-      await field.selectOption({ label: String(value) });
+    else if (kind === "button") await this.choose(path, String(value));
     else if (kind === "number" || kind === "email") {
       // playwright-lite's fill assigned these inputs' value directly, which
       // React's controlled input never sees; typing reaches it. Its timeout
