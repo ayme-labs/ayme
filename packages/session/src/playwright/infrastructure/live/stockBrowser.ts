@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,6 +12,7 @@ import type { Browser, BrowserContext } from "playwright-core";
 import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
+import { devToolsAddress } from "../devToolsAddress";
 import {
   projectSettings,
   type SessionPlaywrightSettings,
@@ -36,14 +37,6 @@ const profileFolder = Effect.acquireRelease(
       rm(folder, { recursive: true, force: true }).catch(() => {})
     )
 );
-
-/** The address of the browser's DevTools protocol, on the port Chromium
- * picked and wrote into its profile. */
-const addressOf = (profile: string) =>
-  Effect.tryPromise({
-    try: () => readFile(join(profile, "DevToolsActivePort"), "utf8"),
-    catch: startFailed("Chromium opened, but its address could not be read."),
-  }).pipe(Effect.map((file) => `http://127.0.0.1:${file.split("\n")[0]}`));
 
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {
@@ -74,6 +67,9 @@ const opened = (
         leaveDialogsOpen: true,
         baseURL,
         locateOnlyVisible,
+        // So the Inspector can list and run the WebMCP tools a page
+        // registers itself.
+        webMcp: true,
       },
     }).pipe(Effect.mapError(sessionStartError));
     // The Tab the browser opened on.
@@ -89,7 +85,7 @@ const opened = (
       });
     return {
       playwrightBrowser,
-      address: yield* addressOf(profile),
+      address: yield* devToolsAddress(profile, goneFrom(playwrightBrowser)),
       unapplied: [],
     };
   });

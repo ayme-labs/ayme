@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import { StructuralNode } from "./StructuralNode";
-import { defineStructuralEnrichment } from "./StructuralEnrichment";
 import { AriaRefSchema } from "./StructuralTypes";
 import { StructuralTree } from "./StructuralTree";
 import { SyntheticAriaRefFactory } from "./SyntheticAriaRefFactory";
-
-const testEnrichment = defineStructuralEnrichment({
-  key: "test",
-  schema: z.string(),
-  properties: { value: (value: string) => value },
-  hasChanged: (before, after) => before !== after,
-});
 
 function parse(yaml: string): StructuralTree {
   return StructuralTree.fromAriaSnapshotYaml(
@@ -45,7 +36,7 @@ function expectNode(
 
 describe("StructuralNode", () => {
   describe("copy", () => {
-    it("overrides selected data while preserving omitted fields and typed enrichments", () => {
+    it("overrides selected data while preserving omitted fields", () => {
       const node = new StructuralNode({
         ref: AriaRefSchema.parse("e1"),
         status: {
@@ -61,7 +52,7 @@ describe("StructuralNode", () => {
         cursorPointer: true,
         props: { title: "Save document" },
         children: ["before"],
-      }).attachEnrichment(testEnrichment, "trace");
+      });
 
       const copied = node.copy({ children: ["after"] });
 
@@ -74,7 +65,6 @@ describe("StructuralNode", () => {
       expect(copied.cursorPointer).toBe(node.cursorPointer);
       expect(copied.props).toEqual(node.props);
       expect(copied.children).toEqual(["after"]);
-      expect(copied.enrichmentValue(testEnrichment)).toBe("trace");
     });
 
     it("preserves omitted status and clears it when explicitly set to undefined", () => {
@@ -321,28 +311,28 @@ describe("StructuralNode", () => {
   });
 
   describe("descendant changes", () => {
-    it("returns false when every structural descendant is unchanged", () => {
+    it("marks every structural descendant unchanged when nothing changed", () => {
       const [before, after] = parsePair(
         '- generic [ref=e1]:\n  - button "Save" [ref=e2]',
         '- generic [ref=e1]:\n  - button "Save" [ref=e2]'
       );
-      expect(
-        expectNode(
-          StructuralTree.reconcile(before, after).root
-        ).hasChangedDescendant()
-      ).toBe(false);
+      const reconciled = StructuralTree.reconcile(before, after);
+
+      expect(reconciled.getNodesByStatus("added")).toEqual([]);
+      expect(reconciled.getNodesByStatus("removed")).toEqual([]);
+      expect(reconciled.getNodesByStatus("updated")).toEqual([]);
     });
 
-    it("finds a changed descendant at any depth", () => {
+    it("marks a changed descendant at any depth", () => {
       const [before, after] = parsePair(
         '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [ref=e3]',
         '- generic [ref=e1]:\n  - generic [ref=e2]:\n    - button "Save" [disabled] [ref=e3]'
       );
+      const reconciled = StructuralTree.reconcile(before, after);
+
       expect(
-        expectNode(
-          StructuralTree.reconcile(before, after).root
-        ).hasChangedDescendant()
-      ).toBe(true);
+        reconciled.getNodesByStatus("updated").map((node) => String(node.ref))
+      ).toEqual(["e3"]);
     });
   });
 

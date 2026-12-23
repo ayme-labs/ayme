@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
-import { defineStructuralEnrichment } from "./StructuralEnrichment";
 import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
 import { StructuralNode } from "./StructuralNode";
 import { StructuralTree } from "./StructuralTree";
@@ -41,45 +39,6 @@ function expectNode(
   expect(child).toBeDefined();
   expect(typeof child).not.toBe("string");
   return child as StructuralNode;
-}
-
-const testEnrichment = defineStructuralEnrichment({
-  key: "test",
-  schema: z.object({ labels: z.array(z.string()), markup: z.string() }),
-  properties: {
-    labels: (value) => value.labels,
-    markup: (value) => value.markup,
-  },
-  hasChanged: () => false,
-});
-
-type TestEnrichment = z.infer<typeof testEnrichment.schema>;
-
-const enrichmentA: TestEnrichment = {
-  labels: ["create"],
-  markup: "<button>Create</button>",
-};
-
-const enrichmentB: TestEnrichment = {
-  labels: ["create-by-id"],
-  markup: '<button class="x">Create</button>',
-};
-
-function enrichBy(
-  tree: StructuralTree,
-  byRef: Record<string, TestEnrichment>
-): StructuralTree {
-  const attach = (node: StructuralNode): StructuralNode => {
-    const children = node.children.map((child) =>
-      typeof child === "string" ? child : attach(child)
-    );
-    const rebuilt = node.copy({ children });
-    const enrichment = byRef[node.ref];
-    return enrichment === undefined
-      ? rebuilt
-      : rebuilt.attachEnrichment(testEnrichment, enrichment);
-  };
-  return new StructuralTree(attach(tree.root), new SyntheticAriaRefFactory());
 }
 
 describe("StructuralTree YAML keys", () => {
@@ -161,7 +120,7 @@ describe("StructuralTree YAML keys", () => {
 describe("StructuralTree YAML lines", () => {
   it("skips blank and whitespace-only lines", () => {
     const tree = parse('- list [ref=e1]:\n\n   \n  - button "Go" [ref=e2]\n');
-    expect(tree.getParentOf(id("e2"))?.ref).toBe(id("e1"));
+    expect(tree.getAncestorsOf(id("e2"))[0]?.ref).toBe(id("e1"));
   });
 
   it("trims whitespace after a role", () => {
@@ -184,6 +143,60 @@ describe("StructuralTree YAML lines", () => {
     expect(tree.getBeforeNodeForAfterRef(id("e1"))).toBeNull();
     expect(tree.wasBeforeRefAmbiguous(id("e1"))).toBe(false);
   });
+
+  it("keeps a line separator in a property value, as Playwright 1.64 printed it", () => {
+    const tree = parse(
+      '- main [ref=e2]:\n  - text: Note\n  - textbox "Note" [ref=e3]:\n    - /placeholder: First line\u2028second line\n  - button "Save" [ref=e4]'
+    );
+    expect(tree.getNode(id("e3"))!.props).toEqual({
+      placeholder: "First line\u2028second line",
+    });
+    expect(tree.getNode(id("e4"))!.name).toBe("Save");
+  });
+
+  it.each([
+    ["line separator", "\u2028"],
+    ["paragraph separator", "\u2029"],
+  ])("keeps a %s in a name, text and a quoted key", (_label, separator) => {
+    const tree = parse(
+      [
+        `- list [ref=e1]:`,
+        `  - button "a${separator}b" [ref=e2]: c${separator}d`,
+        `  - link /x${separator}y/ [ref=e3]`,
+        `  - text: e${separator}f`,
+        `  - 'button "#${separator}1" [ref=e4]': g${separator}h`,
+      ].join("\n")
+    );
+    const button = tree.getNode(id("e2"))!;
+    expect(button.name).toBe(`a${separator}b`);
+    expect(button.children).toEqual([`c${separator}d`]);
+    expect(tree.getNode(id("e3"))!.name).toBe(`/x${separator}y/`);
+    expect(tree.getNode(id("e1"))!.children[2]).toBe(`e${separator}f`);
+    const quoted = tree.getNode(id("e4"))!;
+    expect(quoted.name).toBe(`#${separator}1`);
+    expect(quoted.children).toEqual([`g${separator}h`]);
+  });
+
+  it("reads a property or text line with nothing after its colon as empty", () => {
+    const tree = parse("- main [ref=e1]:\n  - /url:\n  - text:");
+    const main = tree.getNode(id("e1"))!;
+    expect(main.props).toEqual({ url: "" });
+    expect(main.children).toEqual([""]);
+  });
+
+  it.each([
+    [
+      "property",
+      "- main [ref=e1]:\n  - /placeholder: a\rb",
+      /Invalid property line/,
+    ],
+    ["text", "- main [ref=e1]:\n  - text: a\rb", /Invalid text line/],
+  ])(
+    "still rejects a carriage return inside a %s line",
+    (_label, yaml, error) => {
+      expect(() => parse(yaml)).toThrow(error);
+    }
+  );
 
   it.each([
     ["a quoted role", '- "x" - button'],
@@ -273,25 +286,6 @@ describe("StructuralTree navigation", () => {
   });
 
   describe("ancestry", () => {
-    it("returns the direct parent", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e3"))?.ref).toBe(ref("e2"));
-    });
-
-    it("returns null parent for a semantic root", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-    });
-
-    it("returns null parent for semantic roots under a synthetic fragment", () => {
-      const tree = parse(MULTI_ROOT);
-
-      expect(tree.getParentOf(ref("e1"))).toBeNull();
-      expect(tree.getParentOf(ref("e2"))).toBeNull();
-    });
-
     it("returns ancestors nearest-first up to the root", () => {
       const tree = parse(NESTED);
 
@@ -304,18 +298,11 @@ describe("StructuralTree navigation", () => {
       expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
     });
 
-    it("reports depth starting at 0 for roots", () => {
-      const tree = parse(NESTED);
+    it("returns no ancestors for semantic roots under a synthetic fragment", () => {
+      const tree = parse(MULTI_ROOT);
 
-      expect(tree.getDepthOf(ref("e1"))).toBe(0);
-      expect(tree.getDepthOf(ref("e2"))).toBe(1);
-      expect(tree.getDepthOf(ref("e3"))).toBe(2);
-    });
-
-    it("returns null depth for an unknown id", () => {
-      const tree = parse(NESTED);
-
-      expect(tree.getDepthOf(id("s_999"))).toBeNull();
+      expect(tree.getAncestorsOf(ref("e1"))).toEqual([]);
+      expect(tree.getAncestorsOf(ref("e2"))).toEqual([]);
     });
   });
 
@@ -386,9 +373,8 @@ describe("StructuralTree navigation", () => {
         "e5",
         "e6",
       ]);
-      expect(reconciled.getParentOf(ref("e6"))?.ref).toBe(ref("e4"));
+      expect(ids(reconciled.getAncestorsOf(ref("e6")))).toEqual(["e4"]);
       expect(ids(reconciled.getAncestorsOf(ref("e2")))).toEqual(["e4"]);
-      expect(reconciled.getDepthOf(ref("e6"))).toBe(1);
     });
   });
 });
@@ -661,7 +647,7 @@ describe("StructuralTree status queries", () => {
     expect(tree.getNodesByStatus("updated")).toEqual([]);
   });
 
-  it("filters only top-level semantic roots by status", () => {
+  it("marks top-level semantic roots by status", () => {
     const beforeRoots = parse(
       `
 - button "A" [ref=e1]
@@ -678,41 +664,15 @@ describe("StructuralTree status queries", () => {
     const reconciled = StructuralTree.reconcile(beforeRoots, afterRoots);
 
     expect(
-      reconciled.getTopLevelRootsByStatus("added").map((node) => node.name)
+      reconciled.getNodesByStatus("added").map((node) => node.name)
     ).toEqual(["New"]);
     expect(
-      reconciled.getTopLevelRootsByStatus("unchanged").map((node) => node.name)
+      reconciled.getNodesByStatus("unchanged").map((node) => node.name)
     ).toEqual(["A", "B"]);
-    expect(reconciled.getTopLevelRootsByStatus("removed")).toEqual([]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });
 
-  it("returns the outermost added/removed nodes, including ones nested under unchanged ancestors", () => {
-    const [beforeNested, afterNested] = parsePair(
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "Old" [ref=e3]
-`.trim(),
-      `
-- region "Body" [ref=e1]:
-  - button "Stay" [ref=e2]
-  - button "New" [ref=e4]
-`.trim()
-    );
-    const reconciled = StructuralTree.reconcile(beforeNested, afterNested);
-
-    // The region itself is only `updated`, so top-level-root filtering would miss
-    // these nested changes; change roots surface them.
-    expect(reconciled.getTopLevelRootsByStatus("added")).toEqual([]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["New"]);
-    expect(
-      reconciled.getChangeRootsByStatus("removed").map((node) => node.name)
-    ).toEqual(["Old"]);
-  });
-
-  it("collapses an added/removed subtree to its topmost node", () => {
+  it("marks every node of an added subtree as added", () => {
     const beforeSubtree = parse(
       `
 - region "Body" [ref=e1]
@@ -730,117 +690,9 @@ describe("StructuralTree status queries", () => {
     );
     const reconciled = StructuralTree.reconcile(beforeSubtree, afterSubtree);
 
-    // Every node in the added dialog subtree is marked `added`, but only the
-    // dialog (the topmost) is a change root.
     expect(
       reconciled.getNodesByStatus("added").map((node) => node.name)
     ).toEqual(["Modal", "Title", "Close"]);
-    expect(
-      reconciled.getChangeRootsByStatus("added").map((node) => node.name)
-    ).toEqual(["Modal"]);
-  });
-
-  it("reports whether a reconciled tree carries any change", () => {
-    const changed = StructuralTree.reconcile(before, after);
-    const unchanged = StructuralTree.reconcile(
-      parse('- button "Create" [ref=e1]'),
-      parse('- button "Create" [ref=e1]')
-    );
-
-    expect(changed.hasAnyChanges()).toBe(true);
-    expect(unchanged.hasAnyChanges()).toBe(false);
-  });
-
-  it("reports no changes on a freshly parsed (unreconciled) tree", () => {
-    const tree = parse('- button "Create" [ref=e1]');
-
-    expect(tree.hasAnyChanges()).toBe(false);
-  });
-});
-
-describe("StructuralTree.reconcile enrichment", () => {
-  it("carries current-side enrichment through reconciliation for kept nodes", () => {
-    const [before, after] = parsePair(
-      `
-- generic [ref=e1]:
-  - button "Create" [ref=e2]
-`.trim(),
-      `
-- generic [ref=e1]:
-  - button "Create" [ref=e2] [disabled]
-`.trim()
-    );
-    const enrichedBefore = enrichBy(before, { e2: enrichmentA });
-    const enrichedAfter = enrichBy(after, { e2: enrichmentB });
-
-    const reconciled = StructuralTree.reconcile(enrichedBefore, enrichedAfter);
-
-    const button = reconciled.getNode(ref("e2"));
-    expect(button!.status).toEqual({
-      kind: "updated",
-      selfChanged: true,
-      childListChanged: false,
-      changes: [{ property: "disabled", to: "true" }],
-    });
-    expect(button!.enrichmentValue(testEnrichment)).toEqual(enrichmentB);
-  });
-
-  it("keeps after-side enrichment on unchanged nodes", () => {
-    const yaml = '- generic [ref=e1]:\n  - button "Create" [ref=e2]';
-    const [before, after] = parsePair(yaml, yaml);
-    const enrichedAfter = enrichBy(after, { e2: enrichmentB });
-
-    const reconciled = StructuralTree.reconcile(before, enrichedAfter);
-
-    const button = reconciled.getNode(ref("e2"));
-    expect(button!.status).toEqual({ kind: "unchanged" });
-    expect(button!.enrichmentValue(testEnrichment)).toEqual(enrichmentB);
-  });
-
-  it("retains before-side enrichment when a kept node has no current value for that kind", () => {
-    const yaml = '- generic [ref=e1]:\n  - button "Create" [ref=e2]';
-    const [before, after] = parsePair(yaml, yaml);
-    const enrichedBefore = enrichBy(before, {
-      e1: enrichmentA,
-      e2: enrichmentA,
-    });
-
-    const reconciled = StructuralTree.reconcile(enrichedBefore, after);
-
-    expect(
-      reconciled.getNode(ref("e1"))!.enrichmentValue(testEnrichment)
-    ).toEqual(enrichmentA);
-    expect(
-      reconciled.getNode(ref("e2"))!.enrichmentValue(testEnrichment)
-    ).toEqual(enrichmentA);
-  });
-
-  it("keeps after-side enrichment on added nodes", () => {
-    const [before, after] = parsePair(
-      "- generic [ref=e1]",
-      '- generic [ref=e1]:\n  - button "Create" [ref=e2]'
-    );
-    const enrichedAfter = enrichBy(after, { e2: enrichmentB });
-
-    const reconciled = StructuralTree.reconcile(before, enrichedAfter);
-
-    const button = reconciled.getNode(ref("e2"));
-    expect(button!.status).toEqual({ kind: "added" });
-    expect(button!.enrichmentValue(testEnrichment)).toEqual(enrichmentB);
-  });
-
-  it("keeps before-side enrichment on removed nodes", () => {
-    const [before, after] = parsePair(
-      '- generic [ref=e1]:\n  - button "Create" [ref=e2]',
-      "- generic [ref=e1]"
-    );
-    const enrichedBefore = enrichBy(before, { e2: enrichmentA });
-
-    const reconciled = StructuralTree.reconcile(enrichedBefore, after);
-
-    const button = reconciled.getNode(ref("e2"));
-    expect(button!.status).toEqual({ kind: "removed" });
-    expect(button!.enrichmentValue(testEnrichment)).toEqual(enrichmentA);
   });
 });
 
@@ -879,7 +731,6 @@ describe("StructuralTree.toCurrentTree", () => {
   it("clears all reconciliation statuses", () => {
     const current = StructuralTree.reconcile(before, after).toCurrentTree();
 
-    expect(current.hasAnyChanges()).toBe(false);
     expect(current.getNodesByStatus("added")).toEqual([]);
     expect(current.getNodesByStatus("updated")).toEqual([]);
     expect(current.getNodesByStatus("removed")).toEqual([]);
@@ -904,19 +755,31 @@ describe("StructuralTree.toCurrentTree", () => {
     expect(textbox.ref).toBe("e2");
   });
 
-  it("preserves enrichment on kept nodes", () => {
-    const reconciled = StructuralTree.reconcile(before, after);
-    const enriched = enrichBy(
-      reconciled,
-      Object.fromEntries(
-        reconciled.getAllNodes().map((node) => [node.ref, enrichmentA])
-      )
+  it("preserves the current props of kept nodes, changed or not", () => {
+    const [beforeLinks, afterLinks] = parsePair(
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /old
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim(),
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /new
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim()
     );
 
-    const current = enriched.toCurrentTree();
-    const generic = expectNode(current.getRootNodes()[0]);
+    const current = StructuralTree.reconcile(
+      beforeLinks,
+      afterLinks
+    ).toCurrentTree();
 
-    expect(generic.enrichmentValue(testEnrichment)).toEqual(enrichmentA);
+    expect(current.getNode(ref("e2"))?.props).toEqual({ url: "/new" });
+    expect(current.getNode(ref("e3"))?.props).toEqual({ url: "/keep" });
   });
 
   it("keeps fragment roots while dropping removed top-level roots", () => {
@@ -948,7 +811,6 @@ describe("StructuralTree.toCurrentTree", () => {
     const current = tree.toCurrentTree();
 
     expect(ids(current.getAllNodes())).toEqual(ids(tree.getAllNodes()));
-    expect(current.hasAnyChanges()).toBe(false);
   });
 });
 
@@ -981,7 +843,7 @@ describe("StructuralTree factory-identity reconciliation", () => {
     const moved = reconciled.getNode(ref("e14"));
 
     expect(moved?.ref).toBe(beforeId);
-    const parent = reconciled.getParentOf(moved!.ref);
+    const parent = reconciled.getAncestorsOf(moved!.ref)[0];
     expect(parent?.role).toBe("generic");
     expect(parent?.status).toEqual({ kind: "added" });
   });
@@ -1024,6 +886,27 @@ describe("StructuralTree factory-identity reconciliation", () => {
     expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });
 
+  it("takes the page's ref for a matched node whose before side had only a synthetic ref", () => {
+    const [before, after] = parsePair(
+      `
+- generic [ref=e1]:
+  - button "Save"
+`.trim(),
+      `
+- generic [ref=e1]:
+  - button "Save" [ref=e5]
+`.trim()
+    );
+    const syntheticRef = expectNode(before.getRootNodes()[0]!.children[0]).ref;
+
+    const reconciled = StructuralTree.reconcile(before, after);
+
+    expect(reconciled.getNode(ref("e5"))?.name).toBe("Save");
+    expect(reconciled.getNode(syntheticRef)).toBeNull();
+    expect(reconciled.getNodesByStatus("added")).toEqual([]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
+  });
+
   it("still reconciles ref-less nodes with existing role+name heuristics", () => {
     const [before, after] = parsePair(
       `
@@ -1051,42 +934,6 @@ describe("StructuralTree factory-identity reconciliation", () => {
     expect(wrapper.status).toEqual({ kind: "unchanged" });
     expect(reconciled.getNodesByStatus("added")).toEqual([]);
     expect(reconciled.getNodesByStatus("removed")).toEqual([]);
-  });
-});
-
-describe("enrichment does not affect equality", () => {
-  it("same node data with different enrichment is shallow-equal", () => {
-    const a = expectNode(
-      parse('- button "Create" [ref=e1]').root
-    ).attachEnrichment(testEnrichment, enrichmentA);
-    const b = expectNode(
-      parse('- button "Create" [ref=e1]').root
-    ).attachEnrichment(testEnrichment, enrichmentB);
-
-    expect(a.isShallowEqual(b)).toBe(true);
-  });
-
-  it("same node data with different enrichment is deep-equal when children still equal", () => {
-    const a = expectNode(
-      parse(
-        `
-- button "Add party" [ref=e1]:
-  - img [ref=e2]
-  - text: Add party
-`.trim()
-      ).root
-    ).attachEnrichment(testEnrichment, enrichmentA);
-    const b = expectNode(
-      parse(
-        `
-- button "Add party" [ref=e99]:
-  - img [ref=e100]
-  - text: Add party
-`.trim()
-      ).root
-    ).attachEnrichment(testEnrichment, enrichmentB);
-
-    expect(a.isDeepEqual(b)).toBe(true);
   });
 });
 
