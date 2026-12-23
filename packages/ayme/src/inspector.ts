@@ -16,6 +16,16 @@ export type {
 // of the plain data it shows and the pure rules over it. The Inspector takes
 // these from here, not from the runtime's root or internal entries (ADR-0049).
 export { EXCLUDE_ATTRIBUTE } from "./shared";
+export {
+  isCollectionElement,
+  itemPath,
+  joinPath,
+  parentPaths,
+  pathBelow,
+  rootObservationPath,
+  rootTargetPath,
+  splitMemberPath,
+} from "./shared";
 export type {
   PublishedToolGroup,
   BuiltInCaller,
@@ -59,7 +69,6 @@ export {
   renderActionParameters,
   renderPomDefinitions,
   renderSchema,
-  rootTargetPath,
   rootlessClassRefusals,
   typeRequires,
 } from "./page-objects/domain";

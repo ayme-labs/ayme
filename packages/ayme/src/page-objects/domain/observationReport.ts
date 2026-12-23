@@ -1,4 +1,4 @@
-import type { PomMemberObservation } from "../../shared";
+import { joinPath, type PomMemberObservation } from "../../shared";
 import {
   failuresOf,
   sameInstance,
@@ -13,7 +13,7 @@ import type { PageObjectObservation } from "./pomTree";
 
 /** Names a page once, or a child by its class and full member path. */
 export function instanceLabel(className: string, pomId: string, path: string) {
-  return path ? `${className} at ${pomId}.${path}` : className;
+  return path ? `${className} at ${joinPath(pomId, path)}` : className;
 }
 
 /** What the last observation of a registered Page Object found. */
