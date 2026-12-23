@@ -119,6 +119,8 @@ export function interactionDetails(
   // The recorder's own mark, not Playwright's: no click followed the press
   // (#1529).
   if (report.pressed) details["pressOnly"] = true;
+  // The recorder's mark too (#1558).
+  if (report.heldClick?.selectedText) details["selectedText"] = true;
   // With no ref and no selector, the press's own words are all a reader has
   // to find its element by, as whoever shows the entry names it (#1537).
   const pressed = targetRef === null ? pressedWords(report.pressed) : undefined;

@@ -6,6 +6,7 @@ import {
   joinedAnswer,
   paramsNotJson,
   paramsUnreadable,
+  refusedUrlNote,
   runFailed,
   unanswerable,
   withBuildLine,
@@ -88,12 +89,9 @@ const REFUSED =
 const BASE_URL_UNAPPLIED =
   "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.";
 
-it("a Run the browser refused a URL in, on a browser without the config's baseURL, is answered with Playwright's error and then why, before the tree of its changes", () => {
+it("a failed Run the Session has a note on is answered with Playwright's error and then the note, before the tree of its changes", () => {
   expect(
-    runFailed(new RunError(REFUSED, "Basket po1", undefined, undefined, true), [
-      "baseURL",
-      "locateOnlyVisible",
-    ])
+    runFailed(new RunError(REFUSED, "Basket po1"), BASE_URL_UNAPPLIED)
   ).toEqual({
     ok: false,
     text: [
@@ -106,19 +104,16 @@ it("a Run the browser refused a URL in, on a browser without the config's baseUR
   });
 });
 
-it.each([
-  [
-    "a browser that gets the config's baseURL",
-    new RunError(REFUSED, undefined, undefined, undefined, true),
-    ["locateOnlyVisible"],
-  ],
-  ["any other failure", new RunError("The basket is locked."), ["baseURL"]],
-])(
-  "a failed Run on %s is answered with its error alone",
-  (_, error, unapplied) => {
-    expect(runFailed(error, unapplied)).toEqual({
-      ok: false,
-      text: error.message,
-    });
-  }
-);
+it("a failed Run the Session has no note on is answered with its error alone", () => {
+  expect(runFailed(new RunError(REFUSED), undefined)).toEqual({
+    ok: false,
+    text: REFUSED,
+  });
+});
+
+it("says why the browser refused a URL only when it does not get the config's baseURL", () => {
+  expect(refusedUrlNote(["baseURL", "locateOnlyVisible"])).toBe(
+    BASE_URL_UNAPPLIED
+  );
+  expect(refusedUrlNote(["locateOnlyVisible"])).toBeUndefined();
+});

@@ -5,9 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { JsonValue } from "@ayme-dev/ayme";
 import {
+  actionInputViolations,
   inputSchemaFor,
   renderPomDefinitions,
-  toolInputViolations,
   type ToolParameter,
 } from "@ayme-dev/ayme/inspector";
 import { createPomCompiler } from "@ayme-dev/ayme/compiler";
@@ -106,6 +106,7 @@ function definitionLine(name: string, parameters: readonly ToolParameter[]) {
       actions: [
         {
           name,
+          toolName: `Pom.${name}`,
           inputSchema: inputSchemaFor(parameters),
           parameters,
           returnPoms: [],
@@ -126,7 +127,13 @@ describe("an action's schema, compiled, validated and rendered", () => {
     "%s accepts a matching call",
     (toolName, tool) => {
       expect(
-        toolInputViolations(inputSchemaFor(tool.parameters), calls[toolName])
+        actionInputViolations(
+          {
+            inputSchema: inputSchemaFor(tool.parameters),
+            parameters: tool.parameters,
+          },
+          calls[toolName]
+        )
       ).toEqual([]);
     }
   );

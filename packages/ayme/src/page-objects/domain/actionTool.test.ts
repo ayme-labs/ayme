@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   actionFacts,
+  actionInputViolations,
   inputParameters,
   inputSchemaFor,
   methodArguments,
-  patternViolations,
 } from "./actionTool";
+import { pomToolFacts } from "./pomTools";
 import type { ToolManifest, ToolParameter } from "../../shared";
 
 const refs: ToolParameter = {
@@ -207,7 +208,14 @@ describe("inputSchemaFor", () => {
   });
 });
 
-describe("patternViolations", () => {
+describe("actionInputViolations", () => {
+  /** What a tool of `parameters` refuses in `input`, by its action's arguments. */
+  const refused = (parameters: readonly ToolParameter[], input: unknown) =>
+    actionInputViolations(
+      { inputSchema: inputSchemaFor(parameters), parameters },
+      input
+    );
+
   // `[x, y, ...rest]: [number, number, ...number[]] = [0, 0]`
   const point: ToolParameter = {
     destructured: "array",
@@ -225,18 +233,16 @@ describe("patternViolations", () => {
   };
 
   it("lets agents leave out a defaulted pattern as a whole", () => {
-    expect(patternViolations([query, searchOptions, point], {})).toEqual([]);
+    expect(refused([searchOptions, point], {})).toEqual([]);
   });
 
   it("requires every field a defaulted pattern's type requires once one is given", () => {
-    expect(
-      patternViolations([searchOptions, point], { limit: 5, x: 1 })
-    ).toEqual([
+    expect(refused([searchOptions, point], { limit: 5, x: 1 })).toEqual([
       { path: "order", message: "is required when limit is given" },
       { path: "y", message: "is required when x is given" },
     ]);
     expect(
-      patternViolations([searchOptions, point], {
+      refused([searchOptions, point], {
         order: "asc",
         x: 1,
         y: 2,
@@ -244,20 +250,46 @@ describe("patternViolations", () => {
     ).toEqual([]);
   });
 
-  it("names the fields under a prefix, as a rooted action's `args` holds them", () => {
-    expect(patternViolations([searchOptions], { limit: 5 }, "args")).toEqual([
+  it("reads a rooted tool's arguments in `args`, and names them there", () => {
+    const { inputSchema } = pomToolFacts("Item", true, {
+      methodName: "search",
+      toolName: "Item.search",
+      parameters: [searchOptions],
+    });
+    const tool = { inputSchema, parameters: [searchOptions], rooted: true };
+
+    expect(
+      actionInputViolations(tool, { id: "po1", args: { limit: 5 } })
+    ).toEqual([
       { path: "args.order", message: "is required when limit is given" },
+    ]);
+    expect(actionInputViolations(tool, { id: "po1" })).toEqual([]);
+  });
+
+  it("gives what breaks the schema first, and then the pattern's rule", () => {
+    expect(refused([query, searchOptions], { limit: "5" })).toEqual([
+      { path: "limit", message: "must be a number" },
+      { path: "query", message: "is required" },
+      { path: "order", message: "is required when limit is given" },
     ]);
   });
 
   it("leaves a pattern without a default to the schema, and reads only the input's own fields", () => {
-    expect(patternViolations([credentials], { email: "a@b.c" })).toEqual([]);
+    expect(refused([credentials], { email: "a@b.c" })).toEqual([
+      { path: "password", message: "is required" },
+    ]);
+    expect(refused([searchOptions], Object.create({ limit: 5 }))).toEqual([]);
+  });
+
+  it("refuses an input that is not an object, whatever the tool", () => {
+    const notAnObject = [{ message: "must be an object" }];
+    expect(refused([searchOptions], null)).toEqual(notAnObject);
     expect(
-      patternViolations(
-        [searchOptions],
-        Object.create({ limit: 5 }) as Record<string, unknown>
+      actionInputViolations(
+        { inputSchema: { type: "object" }, parameters: [], rooted: true },
+        null
       )
-    ).toEqual([]);
+    ).toEqual(notAnObject);
   });
 });
 
