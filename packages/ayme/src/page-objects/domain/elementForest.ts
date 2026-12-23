@@ -36,16 +36,15 @@ function parsed(
   const node = nodeOf(ref, yaml, refs);
   // An element keeps its ref from one snapshot to the next, so the refs of
   // the snapshot of what to leave out are those it has in the element's.
-  const out = new Set(leftOut.flatMap((one) => refsIn(one)));
+  const out = new Set<AriaRef>();
+  for (const one of leftOut)
+    nodeOf(ref, one, refs)?.walk((inside) => out.add(inside.ref));
   return node && out.size > 0 ? without(node, out) : node;
 }
 
-const refsIn = (yaml: string) =>
-  [...yaml.matchAll(/\[ref=(\w+)\]/g)].map(([, ref]) => ref!);
-
 function without(
   node: StructuralNode,
-  out: ReadonlySet<string>
+  out: ReadonlySet<AriaRef>
 ): StructuralNode {
   return node.copy({
     children: node.children.flatMap((child): (StructuralNode | string)[] =>

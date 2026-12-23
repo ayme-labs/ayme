@@ -80,7 +80,7 @@ describe("elementText", () => {
   const tree = (yaml: string) =>
     StructuralTree.fromAriaSnapshotYaml(yaml, new SyntheticAriaRefFactory());
 
-  it("is the element's subtree in the page state's notation, without refs", () => {
+  it("is the element's subtree in the notation of Playwright's snapshot, without refs", () => {
     expect(
       elementText(
         tree(
@@ -104,7 +104,7 @@ describe("elementText", () => {
     ).toBe('- text: Milk\n- button "Remove"');
   });
 
-  it("is empty for an element the capture does not hold", () => {
+  it("is empty for an element the tree does not hold", () => {
     expect(elementText(tree("- button [ref=e1]"), "e9" as AriaRef)).toBe("");
   });
 });
@@ -312,7 +312,7 @@ describe("renderPageObjectTreeChanges", () => {
     );
   });
 
-  it("compares the text of a span of text the capture kept as a node", () => {
+  it("compares the text of a span of text the snapshot kept as a node", () => {
     const named = (text: string) =>
       treeRead(
         `- listitem [ref=e1]:\n  - generic [ref=e2]: ${text}`,
@@ -757,7 +757,7 @@ describe("renderPageObjectTreeChanges", () => {
       (elements) => [{ className: "Item", children: [elements("card", "e1")] }]
     );
 
-  /** A Page Object `Page` whose child `name` holds the elements `refs` name in the capture `lines` write. */
+  /** A Page Object `Page` whose child `name` holds the elements `refs` name in the tree `lines` write. */
   const holding = (lines: string[], refs: string | string[], name = "el") =>
     treeRead(lines.join("\n"), (elements) => [
       { className: "Page", children: [elements(name, refs)] },

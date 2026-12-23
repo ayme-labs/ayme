@@ -1,7 +1,7 @@
 /**
  * The mark of an excluded subtree: an element that carries it, and everything
- * under it, is no part of the page ayme reads and acts on. Capture leaves it
- * out, Reach looks through it, and picking lets it be. Any client sets it on
+ * under it, is no part of the page ayme reads and acts on. Reads leave it
+ * out, and Reach looks through it. Any client sets it on
  * its own DOM, as the Inspector's panel does on its host.
  */
 export const EXCLUDE_ATTRIBUTE = "data-ayme-exclude";

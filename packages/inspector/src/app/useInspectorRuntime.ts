@@ -110,7 +110,7 @@ export function useInspectorRuntime() {
      * available or not, each described as agents read it.
      */
     tools,
-    /** The POM definition of `className`, as text. Captures no page state. */
+    /** The POM definition of `className`, as text. Reads nothing of the page. */
     definitionText: (className: string) =>
       renderPomDefinitions(
         pomDefinitions.filter((definition) => definition.name === className)

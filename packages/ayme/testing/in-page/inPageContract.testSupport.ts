@@ -1,5 +1,5 @@
-import type { Page } from "@playwright/test";
-import { describe, expect, it } from "vitest";
+import type { Locator, Page } from "@playwright/test";
+import { describe, expect, it, vi } from "vitest";
 
 import type { InPage, InPageHost } from "../../src/in-page/host/inPage";
 import type {
@@ -805,6 +805,39 @@ export function inPageContract(lane: InPageLane) {
       inPageOf.refresh();
       await inPageOf.probed();
       expect(log).toEqual(["run", "run"]);
+    });
+
+    it("names what covers many roots once a run, and again in the next", async () => {
+      const page = await lane.newPage();
+      await setBody(
+        page,
+        `<button>One</button><button>Two</button>
+         <div role="dialog" aria-label="Cover" style="position:fixed;inset:0;background:white">Wait</div>`
+      );
+      const inPageOf = lane.createHost(page).inPage(page);
+      const snapshots = vi.spyOn(
+        Object.getPrototypeOf(page.locator("body")) as Locator,
+        "ariaSnapshot"
+      );
+      const named: (string | undefined)[] = [];
+      const stop = inPageOf.watch(async () => {
+        for (const name of ["One", "Two"]) {
+          const button = page.locator("button", { hasText: name });
+          named.push((await inPageOf.probe(button)).inTheWay);
+        }
+      });
+
+      await inPageOf.probed();
+      expect(named).toEqual(['dialog "Cover"', 'dialog "Cover"']);
+      expect(snapshots).toHaveBeenCalledTimes(1);
+
+      await page
+        .locator("[role=dialog]")
+        .evaluate((dialog) => dialog.setAttribute("aria-label", "Saving"));
+      await expect.poll(() => named.length).toBe(4);
+      expect(named.slice(2)).toEqual(['dialog "Saving"', 'dialog "Saving"']);
+      stop();
+      snapshots.mockRestore();
     });
 
     /** A watch whose runs a test records, each as the instants it began and ended. */

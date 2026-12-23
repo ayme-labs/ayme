@@ -598,11 +598,11 @@ it(
     const allowed: [path: string, code: string][] = [
       [
         "src/tools/domain/misplaced.ts",
-        'export type { PageStateCapture } from "../../page-state/domain";\nexport { callers } from "../../shared";',
+        'export type { ToolAvailability } from "../../page-state/domain";\nexport { callers } from "../../shared";',
       ],
       [
         "src/tools/application/misplaced.ts",
-        'export { createPageObjectIdSource } from "../../page-objects/application";\nexport type Capture = import("../../page-state/domain").PageStateCapture;',
+        'export { createPageObjectIdSource } from "../../page-objects/application";\nexport type Availability = import("../../page-state/domain").ToolAvailability;',
       ],
       [
         "src/tools/infrastructure/misplaced.ts",

@@ -63,7 +63,7 @@ export function usePageLook({
   onLook,
   client = inspectorClient(),
 }: {
-  /** Called with each new look, before the page state it gives shows. */
+  /** Called with each new look, before what it gives shows. */
   onLook: (look: Look) => void;
   /** The Inspector's client of the contract; the document's own unless given. */
   client?: InspectorClient;
@@ -153,7 +153,7 @@ export function usePageLook({
       characterData: true,
       subtree: true,
     });
-    // Typing, checking and focus change the page state without mutating the
+    // Typing, checking and focus change what a look finds without mutating the
     // DOM. Events from inside the Inspector reach here from its host.
     const onPageEvent = (event: Event) => {
       if (!isFromInspector(event)) scheduler.request();
@@ -184,9 +184,9 @@ export function usePageLook({
 /** One look at the page, and what the Inspector reads from it. */
 export type Look = {
   state: InspectorLook;
-  /** The registry's targets, each with its ref when the page state holds its element. */
+  /** The registry's targets, each with its ref when the look holds its element. */
   targets: readonly InspectorTarget[];
-  /** The refs of the page state: only these can be highlighted. */
+  /** The refs of the elements in the look: only these can be highlighted. */
   refs: ReadonlySet<string>;
   targetsByRef: ReadonlyMap<string, readonly string[]>;
 };

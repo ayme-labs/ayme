@@ -116,7 +116,7 @@ function wantedRefs(
 
 /**
  * A target's refs in a look: the refs of the registry targets a path stands
- * for, each target's element named by its one ref in the page state, or the
+ * for, each target's element named by its one ref in the look, or the
  * ref a recorded element has now, while it is in the document.
  */
 function targetRefs(

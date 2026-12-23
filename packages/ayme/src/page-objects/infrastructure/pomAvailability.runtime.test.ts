@@ -26,7 +26,7 @@ import {
 } from "../../../testing/nodeHost.testSupport";
 
 // Which Page Objects a Node Host finds on a real page as its layout changes,
-// and what its tool list and the page state an agent reads say about them.
+// and what its tool list and its Inspector's look say about them.
 
 useChromium();
 

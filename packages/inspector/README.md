@@ -1,6 +1,6 @@
 # @ayme-dev/inspector
 
-The Inspector of [ayme](https://github.com/ayme-labs/ayme): the panel that shows a page's Page Objects, its Structural Page State and its tools, and runs those tools by hand. It is a private part of ayme and is not published.
+The Inspector of [ayme](https://github.com/ayme-labs/ayme): the panel that shows a page's Page Objects and its tools, and runs those tools by hand. It is a private part of ayme and is not published.
 
 It has two builds:
 

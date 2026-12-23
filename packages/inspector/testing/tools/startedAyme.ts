@@ -200,7 +200,7 @@ export function lookOf({
   };
 }
 
-/** The look a fresh stand-in gives: the page state of nothing. */
+/** The look a fresh stand-in gives: one that finds nothing. */
 const EMPTY_LOOK: PageLook = Object.freeze({
   elements: [],
   targets: [],
@@ -222,7 +222,7 @@ export const startedAyme = {
   },
   /**
    * What one look at the page gives, as the contract's `look` does: tests
-   * set it to the page state they stand in.
+   * set it to the elements they stand in.
    */
   look: (async () => EMPTY_LOOK) as () => Promise<PageLook>,
   /**

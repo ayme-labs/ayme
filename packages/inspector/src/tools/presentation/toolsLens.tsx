@@ -37,7 +37,7 @@ export function toolsLens({
 }: {
   tools: readonly LiveTool[];
   /**
-   * A Page Object Model's definition as text. Reading it must not capture
+   * A Page Object Model's definition as text. Reading it must not read
    * the page.
    */
   definitionText: (className: string) => string;

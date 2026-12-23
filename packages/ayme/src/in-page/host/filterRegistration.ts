@@ -2,7 +2,7 @@
 // where the module matches it, asked through the slot's `check`, and kept as
 // data. A function is called once, with the session's Page, where the session
 // runs, and the Locator it returns is kept, for the host to resolve before
-// each capture.
+// each read.
 import type { Locator, Page } from "@playwright/test";
 
 import {

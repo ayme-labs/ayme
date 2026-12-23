@@ -1,7 +1,7 @@
-// A declared element child's text in the Page Object Tree, read from a
-// capture of the page by the element's Structural Ref, and how it changed,
-// read from the Change Tree of two captures, which lists how each node
-// changed itself: the notation `snapshot` uses, without refs or marks.
+// A declared element child's text in the Page Object Tree, read by the
+// element's Structural Ref from the tree of what the children hold, and how it
+// changed, read from the Change Tree of two such trees, which lists how each
+// node changed itself: the notation of Playwright's snapshot, without refs.
 import {
   isSyntheticRef,
   projectStructuralNodeForest,

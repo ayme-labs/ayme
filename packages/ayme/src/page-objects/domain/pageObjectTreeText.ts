@@ -25,10 +25,10 @@ export type PageObjectTreeNode = {
 
 /**
  * A declared child of a Page Object: elements, each by its ref in the
- * capture the tree was read from and its text there, or the Page Objects it
+ * read's tree and its text there, or the Page Objects it
  * holds.
  */
-/** A Page Object Tree and the capture of the page it was read from. */
+/** A Page Object Tree and the tree of the elements its children hold. */
 export type PageObjectTreeRead = {
   objects: readonly PageObjectTreeNode[];
   tree: StructuralTree;
@@ -102,10 +102,7 @@ const shortLine = (line: string) =>
 const indent = (lines: readonly string[], by: number) =>
   lines.map((line) => " ".repeat(by) + line);
 
-/**
- * A Page Object's label: its class and, when it has one, its id, as a
- * Structural Page State shows them on its root.
- */
+/** A Page Object's label: its class and, when it has one, its id. */
 const label = (node: PageObjectTreeNode) =>
   node.id ? `${node.className} ${node.id}` : node.className;
 

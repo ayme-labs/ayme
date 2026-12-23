@@ -512,4 +512,41 @@ describe("a declared element the action renamed in place", () => {
       ].join("\n"),
     });
   });
+
+  it("reads old → new for the text of an element that takes no pointer events", async () => {
+    const page = await pageShowing(
+      '<p style="pointer-events: none">3 saved</p><button>Save</button>'
+    );
+    class DraftPage {
+      constructor(readonly page: Page) {}
+      get status() {
+        return this.page.locator("p");
+      }
+      async save() {
+        await this.page.evaluate(() => {
+          document.querySelector("p")!.textContent = "4 saved";
+        });
+      }
+    }
+    compiled(DraftPage, {
+      className: "DraftPage",
+      tools: [action("DraftPage.save")],
+      members: [
+        {
+          memberName: "status",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
+      ],
+      components: [],
+    });
+    const ayme = await hostOn(page, [DraftPage]);
+    await observePageObjects(ayme);
+
+    expect(await agentCall(ayme, "DraftPage.save", {})).toEqual({
+      settled: true,
+      changes: "DraftPage\n  status: paragraph: 3 saved → 4 saved",
+    });
+  });
 });

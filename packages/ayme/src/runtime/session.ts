@@ -143,7 +143,7 @@ export type AymeOptions = {
   /**
    * The elements an agent does not see, and everything under them: a CSS
    * selector, or a function `start()` calls once with the session's Page,
-   * returning the Locator of them, which each capture resolves again. A
+   * returning the Locator of them, which each read resolves again. A
    * function that throws or returns no Locator makes `start()` throw a
    * `ToolInputError`.
    */
@@ -309,7 +309,7 @@ export type SessionTarget = {
    * built on and the Runs act on, before the Runs' instrumentation.
    */
   readonly page: Page;
-  /** The Page State Session and captures of the key's page. */
+  /** The Page State Session of the key's page. */
   pageStateSession(): PageStateSession;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;

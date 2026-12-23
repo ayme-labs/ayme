@@ -11,7 +11,7 @@ import {
   lookAtPage,
 } from "../../../testing/nodeHost.testSupport";
 
-// The Page Object Root Marks a Node Host's page state shows: one for each
+// The Page Object Roots a Node Host's look labels: one for each
 // declared root that matches exactly one element.
 
 useChromium();

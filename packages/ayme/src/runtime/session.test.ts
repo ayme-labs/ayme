@@ -69,7 +69,7 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop();
 });
 
-it("threads ignore to page state capture for the session lifetime", async () => {
+it("threads ignore to the page's reads for the session lifetime", async () => {
   const configureIgnore = vi.spyOn(pageState, "configurePageStateIgnoreOf");
   try {
     // What a Locator can do, as the session tells one: nothing here runs it.

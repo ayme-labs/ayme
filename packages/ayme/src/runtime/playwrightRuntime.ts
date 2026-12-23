@@ -28,7 +28,7 @@ export type PlaywrightAymeOptions = {
   /**
    * The elements an agent does not see, and everything under them: a CSS
    * selector, or a function called once with `page` when the session starts,
-   * returning the Locator of them, which each capture resolves again.
+   * returning the Locator of them, which each read resolves again.
    */
   ignore?: ElementFilter;
   /** Page Objects registered for the session's lifetime. */

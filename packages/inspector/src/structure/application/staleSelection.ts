@@ -5,7 +5,7 @@ import type { Selection } from "../../navigation/domain";
 /**
  * Whether a selection is stale, so the app sends it back to the page.
  * - The page is never stale.
- * - A member, judged only once the page state has been read, is stale when
+ * - A member, judged only once the page has been looked at, is stale when
  *   the page model doesn't know it and its path no longer resolves on the
  *   page. A known one stays, on the page or not, but for a model's child an
  *   earlier Inspector stored without its model: no lens shows it. No lens

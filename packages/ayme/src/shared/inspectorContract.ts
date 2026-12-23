@@ -105,7 +105,7 @@ export type InspectorPageObject = Readonly<{
 
 /**
  * A Page Object Root or member's locator, at its path, with the Structural Ref
- * of its element in the look when the page state holds it.
+ * of its element when the look holds it.
  */
 export type InspectorTarget = Readonly<{
   path: string;
@@ -216,13 +216,13 @@ export type InspectorContract = Readonly<{
     refs: readonly string[];
   }): Promise<InspectorCommandResult>;
   /**
-   * One look at the page: the Structural Page State and what the Model and
-   * Page lenses map onto it.
+   * One look at the page: the elements Page Objects hold, and what the Model
+   * and Page lenses map onto them.
    */
   look(): Promise<InspectorLook>;
   /**
    * The Page Object Model definitions for `names` (every known one when none
-   * are given), as text. Captures no page state.
+   * are given), as text. Reads nothing of the page.
    */
   pomDefinitionText(request: { names?: readonly string[] }): Promise<string>;
 }>;

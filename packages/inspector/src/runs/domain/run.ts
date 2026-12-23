@@ -18,7 +18,7 @@ export type CollectionItem = {
   pathBelowPage: string;
   /** Its Page Object id, which a rooted action takes. */
   id: string;
-  /** The Structural Ref of its root, which names it in the page state. */
+  /** The Structural Ref of its root, which names it in the look. */
   ref: string;
   /** What it shows, e.g. "Milk". */
   label: string;

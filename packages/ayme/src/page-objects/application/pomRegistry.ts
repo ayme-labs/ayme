@@ -524,8 +524,7 @@ export function createPomRegistry(
 
   /**
    * Package-internal: the present instances each rooted tool acts on, by
-   * tool name, marked as the page state marks them, each with whether
-   * the tool would run on it now and why not. Root-less tools have no items.
+   * tool name, each with whether the tool would run on it now and why not. Root-less tools have no items.
    * Reads the page once the probe the page's changes made due has run, and
    * names each root by its Page Object id and the ref its element has now.
    */

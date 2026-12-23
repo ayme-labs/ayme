@@ -19,7 +19,7 @@ import {
 
 // A Page Object Model that names its root on the decorator, observed on a
 // real page by a Node Host, and what its tool list, its Page Object Tree and
-// the page state its Inspector looks at say about it.
+// its Inspector's look say about it.
 
 useChromium();
 
