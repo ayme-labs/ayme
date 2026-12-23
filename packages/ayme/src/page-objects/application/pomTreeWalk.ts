@@ -299,7 +299,7 @@ async function passed(
   let elements = root ? root.ref : around?.elements;
   // A root that matches several elements has no ref of its own.
   if (root && !elements && rootCount && rootLocator)
-    elements = (await driver.refs(rootLocator)).join(" ");
+    elements = (await driver.refs(rootLocator)).join();
   return { instance, className, elements };
 }
 
