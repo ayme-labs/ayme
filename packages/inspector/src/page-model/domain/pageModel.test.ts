@@ -179,7 +179,9 @@ const definitions: PomDefinition[] = [
     actions: [
       {
         name: "addItem",
+        toolName: "TodoPage.addItem",
         description: "Add an item.",
+        agentDescription: "Add an item.",
         inputSchema: textArgument,
         parameters: [
           { name: "text", optional: false, schema: { type: "string" } },
@@ -194,7 +196,9 @@ const definitions: PomDefinition[] = [
     actions: [
       {
         name: "archive",
+        toolName: "TodoItem.archive",
         description: "Archive this item.",
+        agentDescription: "Archive this item.",
         inputSchema: noArguments,
         parameters: [],
         returnPoms: [],
@@ -207,6 +211,7 @@ const definitions: PomDefinition[] = [
     actions: [
       {
         name: "confirm",
+        toolName: "ArchiveDialog.confirm",
         inputSchema: noArguments,
         parameters: [],
         returnPoms: [],
@@ -652,29 +657,52 @@ describe("the page model", () => {
     ]);
   });
 
-  it.each([true, false])(
-    "describes an action as agents read it, in the object and its model, live: %s",
-    (onPage) => {
-      // The registration's tool carries its Agent Description; the manifest
-      // and the definition carry only what the author wrote.
-      const opener = tool(
-        "ArchiveDialog.confirm",
-        "confirm",
-        { className: "ArchiveDialog", path: "archiveDialog" },
-        "Shows SettingsPage."
-      );
-      const registered: InspectorPageObject = {
-        ...registration(
-          probed,
-          onPage ? [...present, "archiveDialog"] : present
-        ),
-        tools: [tools[0]!, tools[1]!, opener],
+  it.each([
+    { registered: true, onPage: true },
+    { registered: true, onPage: false },
+    { registered: false, onPage: false },
+  ])(
+    "describes an action as agents read it, in the object and its model: %o",
+    ({ registered, onPage }) => {
+      const [item, dialog] = manifest.components;
+      const shown: PomManifest = {
+        ...manifest,
+        components: [
+          item!,
+          {
+            ...dialog!,
+            tools: dialog!.tools.map((action) => ({
+              ...action,
+              description: " ",
+              returnPoms: ["ArchiveDialog", "SettingsPage"],
+            })),
+          },
+        ],
       };
-
       const { objects, models } = buildPageModel(
-        [registered],
+        [
+          {
+            ...registration(
+              probed,
+              onPage ? [...present, "archiveDialog"] : present
+            ),
+            manifest: shown,
+            tools: registered ? tools : [],
+          },
+        ],
         onPage ? new Set([...live, "ArchiveDialog.confirm"]) : live,
-        definitions,
+        definitions.map((definition) =>
+          definition.name === "ArchiveDialog"
+            ? {
+                ...definition,
+                actions: definition.actions.map((action) => ({
+                  ...action,
+                  agentDescription: "Shows SettingsPage.",
+                  returnPoms: ["SettingsPage"],
+                })),
+              }
+            : definition
+        ),
         actionSignature
       );
 
@@ -693,20 +721,38 @@ describe("the page model", () => {
     }
   );
 
-  it("describes an action with no registered tool by what its author wrote", () => {
-    const { objects, models } = buildPageModel(
-      [{ ...registration(), tools: [] }],
-      live,
-      definitions,
+  it("takes a model action's tool name and description from its definition", () => {
+    // No class, method or author's text here makes this name or description,
+    // so a Page Model that worked them out itself would differ.
+    const [action] = definitions[2]!.actions;
+    const { models } = buildPageModel(
+      [registration()],
+      new Set(["given-tool"]),
+      [
+        {
+          ...definitions[2]!,
+          actions: [
+            {
+              ...action!,
+              toolName: "given-tool",
+              description: "The author's text.",
+              agentDescription: "The given text.",
+            },
+          ],
+        },
+      ],
       actionSignature
     );
 
-    expect(objectAt(objects, "TodoPage").actions[0]?.description).toBe(
-      "Add an item."
-    );
-    expect(modelNamed(models, "TodoPage").actions[0]?.description).toBe(
-      "Add an item."
-    );
+    expect(modelNamed(models, "ArchiveDialog").actions).toEqual([
+      {
+        name: "confirm",
+        description: "The given text.",
+        signature: "()",
+        toolName: "given-tool",
+        live: true,
+      },
+    ]);
   });
 
   it("gives a declared child its description, on the object and on its model, and keeps its live state", () => {

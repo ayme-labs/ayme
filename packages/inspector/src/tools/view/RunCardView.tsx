@@ -27,6 +27,7 @@ import {
   QualifiedName,
   rowFocusRing,
   rowPress,
+  RunNote,
 } from "../../shared/view";
 import {
   formatDuration,
@@ -451,6 +452,7 @@ function RunResult({
           {run.error}
         </p>
       )}
+      <RunNote note={run.note} className="m-0" />
     </div>
   );
 }
@@ -466,6 +468,10 @@ function RunButton({ look }: { look: RunCardLook }) {
       disabled={look.runDisabled}
       loading={busy}
       title={look.runTitle}
+      // It keeps the focus, so a held Enter would press it again after each run.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === "Enter") event.preventDefault();
+      }}
     >
       {busy ? (
         <LoaderCircleIcon

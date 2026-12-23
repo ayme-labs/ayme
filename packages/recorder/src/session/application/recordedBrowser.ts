@@ -25,12 +25,16 @@ export class RecordedBrowser extends Context.Service<
      * out is answered by "requestFailed", with the request. One may go
      * unanswered only when its page is gone, as the page's closing was
      * told, or when it has no answer by design: letting inputs through,
-     * clearing the highlight, and a picking mode Playwright is in already.
+     * clearing the highlight, closing the pages, and a picking mode
+     * Playwright is in already.
      */
     readonly ask: (request: BrowserRequest) => Effect.Effect<void>;
     /** The browser was given a file to save its storage state to
      * (`--save-storage`): the recorder asks for that save as it ends. */
     readonly savesStorage: boolean;
+    /** Resolves once the recorder window the browser opened is closed, or
+     * could not be opened. Absent when it opens none. Never rejects. */
+    readonly windowClosed?: Promise<void>;
     /** The project's Playwright, when it is newer than the versions the
      * recorder is verified on. Absent when it is within them. */
     readonly playwright?: UnverifiedPlaywright;

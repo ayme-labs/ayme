@@ -132,7 +132,7 @@ export class ProjectsPage extends AppPage {
 `@ayme.action` marks a method as a Page Object Action, which becomes a tool named after its class and method, such as `ProjectsPage.openNewProjectDialog`.
 Leave helper methods that only read the page unmarked, such as ones that return a heading's text or count rows; your tests can still call them.
 
-An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
+An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed. The returned Page Object is not in the answer's `result` either: a declared one that appeared shows in the answer's `changes`, with its id when it has a root.
 
 The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
 
@@ -173,6 +173,8 @@ export class ProjectRow extends AppComponent {
   }
 }
 ```
+
+`archive()` is a single click, and an action because it carries something for the agent: its description. Mark a single click as an action when it has a `description`, an `available` or a `destructive` to carry, or when it takes the user to another Page Object, as `openNewProjectDialog` does. Otherwise declare its Locator as [`@ayme.child`](#aymechild): the agent sees it in the Page Object Tree and clicks it with its own browser automation.
 
 **`available`** declares when an action can run, for an action whose control shows only in some states or to some users. It is a function that gets the live Page Object and answers `true`, `false`, or a string that says why not. Say a row shows its Remove button only to an admin of that project:
 

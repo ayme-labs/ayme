@@ -61,7 +61,15 @@ export function ItemPicker({
           No items are on the page.
         </p>
       )}
-      <GoneItem item={goneItem} items={items} />
+      {/* Always there, since a screen reader can miss what a live region says
+      as it appears. */}
+      <div
+        role="status"
+        aria-label="Picked instance"
+        className={cn(!goneItem && "sr-only")}
+      >
+        <GoneItem item={goneItem} items={items} />
+      </div>
     </div>
   );
 }
@@ -129,11 +137,7 @@ function GoneItem({
     item.label ? listed.label === item.label : listed.name === item.name
   );
   return (
-    <p
-      role="status"
-      aria-label="Picked instance"
-      className="m-0 text-xs wrap-anywhere text-muted-foreground"
-    >
+    <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
       {lookalike
         ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
         : `${name} is no longer on the page. Pick another instance.`}

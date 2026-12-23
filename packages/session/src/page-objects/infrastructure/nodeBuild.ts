@@ -76,6 +76,65 @@ const typeScriptAdvice = (cause: unknown) =>
  * project's own source. */
 const installed = (file: string) => file.split(sep).includes("node_modules");
 
+/** What a file calls its own place on disk, and the variable that holds it in
+ * the bundle, where every file would otherwise have the bundle's: none, or a
+ * temporary one. */
+const OWN_PLACE = {
+  __filename: "__ayme_filename",
+  __dirname: "__ayme_dirname",
+  "import.meta.filename": "__ayme_filename",
+  "import.meta.dirname": "__ayme_dirname",
+  "import.meta.url": "__ayme_url",
+  "require.resolve": "__ayme_resolve",
+};
+
+/** `code` of the file at `path`, with the variables {@link OWN_PLACE} names
+ * set for it, or undefined when it asks for none. They go before its first
+ * statement, on the same line, so every line keeps its number. A name can be
+ * written in many ways, as `require?.resolve`, so a file that only might hold
+ * one gets them too: a variable nobody reads does no harm, and one nobody sets
+ * breaks the file. */
+function withOwnPlace(path: string, code: string): string | undefined {
+  if (!/__(?:file|dir)name|meta|resolve/.test(code)) return undefined;
+  const file = JSON.stringify(path);
+  const variables = [
+    `var __ayme_filename = ${file}`,
+    `__ayme_dirname = ${JSON.stringify(dirname(path))}`,
+    `__ayme_url = ${JSON.stringify(pathToFileURL(path).href)}`,
+    `__ayme_resolve = __ayme_createRequire(${file}).resolve; `,
+  ].join(", ");
+  return code.replace(/(?:#!.*\r?\n)?/, (hashbang) => hashbang + variables);
+}
+
+/** An error, or a note of one, at its place in the file as written: without
+ * the variables of {@link withOwnPlace} in the line it quotes. */
+function asWritten<M extends Pick<esbuild.Note, "location">>(message: M): M {
+  const { location } = message;
+  const [added] =
+    /var __ayme_filename = .*?\.resolve; /.exec(location?.lineText ?? "") ?? [];
+  if (!location || !added) return message;
+  return {
+    ...message,
+    location: {
+      ...location,
+      column: location.column - Buffer.byteLength(added),
+      lineText: location.lineText.replace(added, ""),
+    },
+  };
+}
+
+/** Gives each source file of the build that asks for it its own place. */
+const ownPlaces = (): esbuild.Plugin => ({
+  name: "ayme-own-places",
+  setup(build) {
+    // Without contents, esbuild reads the file itself.
+    build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => ({
+      contents: withOwnPlace(path, await readFile(path, "utf8")),
+      loader: "default",
+    }));
+  },
+});
+
 /**
  * Compiles each Page Object Model outside `node_modules` with the
  * project's compiler; every other module builds as esbuild builds it.
@@ -100,7 +159,12 @@ const pageObjectModels = (
             for (const file of dependencies) if (!installed(file)) reads(file);
           },
         });
-        return pom === null ? undefined : { contents: pom.code, loader: "js" };
+        return pom === null
+          ? undefined
+          : {
+              contents: withOwnPlace(path, pom.code) ?? pom.code,
+              loader: "js",
+            };
       } catch (error) {
         if (!(error instanceof PomCompileError)) throw error;
         return { errors: compileErrors(error.diagnostics, path) };
@@ -198,7 +262,13 @@ const projectPackages = (projectDir: string): esbuild.Plugin => ({
       if (resolved.errors.length > 0) return { errors: resolved.errors };
       if (!installedPackage(args.path, resolveDir))
         return { path: resolved.path };
-      return { path: pathToFileURL(resolved.path).href, external: true };
+      // An import takes an absolute path on Windows only as a URL, and a
+      // require takes no URL.
+      const required = args.kind.startsWith("require-");
+      return {
+        path: required ? resolved.path : pathToFileURL(resolved.path).href,
+        external: true,
+      };
     });
   },
 });
@@ -259,6 +329,12 @@ const bundle = (
         // where a source map's relative paths would point into that one.
         sourcemap: "inline",
         sourceRoot: `${pathToFileURL(projectDir).href}/`,
+        define: OWN_PLACE,
+        // For what the build leaves to run time, such as a package, which
+        // esbuild requires with the `require` it finds: an ES module has none.
+        banner: {
+          js: `import { createRequire as __ayme_createRequire } from "node:module"; const require = __ayme_createRequire(${JSON.stringify(entry)});`,
+        },
         // A class keeps the name it is declared with, which the entry check
         // compares, where two of one name would otherwise be renamed apart.
         keepNames: true,
@@ -268,23 +344,28 @@ const bundle = (
           bundleRegistration(),
           projectPackages(projectDir),
           pageObjectModels(compiler, reads),
+          ownPlaces(),
         ],
       }),
     catch: (failure) => failure as esbuild.BuildFailure,
   }).pipe(
     Effect.map(({ outputFiles }) => outputFiles[0]!.text),
-    Effect.catch((failure) =>
-      Effect.promise(() =>
-        esbuild.formatMessages(failure.errors ?? [{ text: String(failure) }], {
+    Effect.catch((failure) => {
+      const errors = failure.errors?.map((error) => ({
+        ...asWritten(error),
+        notes: error.notes.map(asWritten),
+      }));
+      return Effect.promise(() =>
+        esbuild.formatMessages(errors ?? [{ text: String(failure) }], {
           kind: "error",
           color: false,
         })
       ).pipe(
         Effect.flatMap((messages) =>
-          Effect.fail(buildFailed(entry, messages, failure.errors ?? []))
+          Effect.fail(buildFailed(entry, messages, errors ?? []))
         )
-      )
-    )
+      );
+    })
   );
 };
 

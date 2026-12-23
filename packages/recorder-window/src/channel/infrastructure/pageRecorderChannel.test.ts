@@ -1,5 +1,6 @@
 import type {
   RecorderUpdate,
+  ThemePreference,
   ToolbarMessage,
 } from "@ayme-dev/recorder/contract";
 import { describe, expect, it } from "vitest";
@@ -62,6 +63,26 @@ describe("the toolbar's channel through the page", () => {
     const page = pageFunction([update(3), update(2), update(4)]);
 
     expect(await heard(page)).toEqual([3, 4]);
+  });
+
+  it("asks for a theme other than the one it heard last, the system's at first, until the recorder has ended", async () => {
+    const answers: (ThemePreference | null)[] = ["dark", "system", null];
+    const asked: ToolbarMessage[] = [];
+    const told: ThemePreference[] = [];
+
+    openPageRecorderChannel(async (message) => {
+      asked.push(message);
+      return answers.shift();
+    }).subscribeToTheme((theme) => told.push(theme));
+
+    await expect.poll(() => asked).toHaveLength(3);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(told).toEqual(["dark", "system"]);
+    expect(asked).toEqual([
+      { kind: "theme", after: "system" },
+      { kind: "theme", after: "dark" },
+      { kind: "theme", after: "system" },
+    ]);
   });
 
   it("sends a command and gives its answer", async () => {

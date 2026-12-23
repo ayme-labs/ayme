@@ -8,6 +8,7 @@ import type {
   KeyRoute,
   MouseRoute,
   PressByPage,
+  SelectionFacts,
 } from "../pageRules";
 import type { elementAbove, pathFacts } from "./watches";
 
@@ -185,6 +186,11 @@ export function gateIn(held: string, rules: GateWith): void {
   let pressing: number | undefined;
   /** The element that press was made on. */
   let pressedOn: Element | null = null;
+  /** What was selected as the latest press began. */
+  let selectedAtPress: SelectionFacts | null = null;
+  /** The latest double click, or a click after it at the same place,
+   * selected text. */
+  let selectedText = false;
   /** The codes of held keys whose release is the gate's too. */
   const swallowKeyUp = new Set<string>();
   /** The events of the clicks told of that reached the page, with the
@@ -294,7 +300,11 @@ export function gateIn(held: string, rules: GateWith): void {
     return target instanceof Element ? target : null;
   };
   const heard = () =>
-    rules.reachesPlaywright((value) => JSON.stringify(value), parse);
+    rules.reachesPlaywright(
+      (value) => JSON.stringify(value),
+      parse,
+      (window as unknown as Record<string, unknown>)[held]
+    );
   // Said of every input it leaves to the page, not once: a Visit begun later
   // in this document, after Clear or a new address, hears of it too.
   const unheard = () => note(held, location.href);
@@ -319,6 +329,39 @@ export function gateIn(held: string, rules: GateWith): void {
     else passingOn!.done = true;
     arrived();
   };
+  /** The selection where an event went: its document's, or that of the open
+   * shadow root it went into, since the document's says nothing of text
+   * selected inside one. Null when it cannot be read: a page can put its
+   * own in the place of any of this, and an error here would lose the
+   * click. */
+  const selectionAt = (event: MouseEvent): SelectionFacts | null => {
+    const target = elementOf(event);
+    if (!target) return null;
+    try {
+      const selection = (target.getRootNode() as Document).getSelection()!;
+      return {
+        collapsed: selection.isCollapsed,
+        inTarget: selection.containsNode(target, true),
+      };
+    } catch {
+      return null;
+    }
+  };
+  /** Notes what is selected as a press begins. */
+  const noteSelection = (event: MouseEvent) => {
+    if (event.type !== "mousedown") return;
+    if (event.detail === 1) selectedText = false;
+    selectedAtPress = selectionAt(event);
+  };
+  /** Whether a click, or one before it of the same double click, selected
+   * text: read as it is told of, since the page can change the selection
+   * while the click is held. */
+  const selectsText = (event: MouseEvent) =>
+    (selectedText ||= rules.clickSelectsText({
+      count: event.detail,
+      atPress: selectedAtPress,
+      atClick: selectionAt(event),
+    }));
   /** Whether the person holds a mouse button down. */
   const notePress = (event: MouseEvent) => {
     if (event.type === "pointerdown") pressed = true;
@@ -354,6 +397,7 @@ export function gateIn(held: string, rules: GateWith): void {
       y: event.clientY,
       detail: button ? 1 : event.detail,
       ...(button ? { button } : {}),
+      ...(selectsText(event) ? { selectedText: true } : {}),
       modifiers: rules.modifiersOf(event),
       document: thisDocument,
       untouched,
@@ -536,7 +580,10 @@ export function gateIn(held: string, rules: GateWith): void {
       picking = false;
     },
     passOn: passOnEvent,
-    noteOnly: notePress,
+    noteOnly: (event) => {
+      notePress(event);
+      noteSelection(event);
+    },
     press: onPress,
     release: onRelease,
     doubleClick: onDoubleClick,

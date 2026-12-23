@@ -269,11 +269,13 @@ export const stockBrowser = (
       // it was found: it stays open, in someone else's hands.
       if (attach)
         yield* Effect.addFinalizer(() => Effect.promise(recorded.letGo));
-      else if ((options as Launch).windowUrl)
-        openWindow(browser, (options as Launch).windowUrl!);
+      const windowClosed = launch?.windowUrl
+        ? openWindow(browser, launch.windowUrl)
+        : undefined;
       return RecordedBrowser.of({
         signals,
         savesStorage: launch?.saveStorage !== undefined,
+        ...(windowClosed ? { windowClosed } : {}),
         ...(placeInRange(version) === "above"
           ? {
               playwright: {
@@ -307,13 +309,19 @@ export const stockBrowser = (
  * window is never recorded, snapshotted or traced, and its closing is no
  * page of the recording closing. It is a convenience: the address is
  * printed all the same, so a window that cannot open is no reason to stop.
+ * Resolves once the window is closed, or could not be opened.
  */
-function openWindow(browser: Browser, url: string): void {
-  void browser
-    .newContext({ viewport: null })
-    .then((context) => context.newPage())
-    .then((page) => page.goto(url))
-    .catch(() => {});
+async function openWindow(browser: Browser, url: string): Promise<void> {
+  try {
+    const page = await (await browser.newContext({ viewport: null })).newPage();
+    const closed = new Promise<void>((resolve) =>
+      page.once("close", () => resolve())
+    );
+    await page.goto(url);
+    await closed;
+  } catch {
+    // It is not there to be read.
+  }
 }
 
 /** Removes a folder of the adapter's own, with all in it. One that cannot
@@ -725,6 +733,7 @@ async function openPage(
       seq: sent.seq,
       count: Math.max(1, sent.detail),
       button: sent.button ?? "left",
+      ...(sent.selectedText ? { selectedText: true } : {}),
       ...(untouched ? { untouched } : {}),
     };
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
@@ -985,8 +994,9 @@ async function openPage(
     const page = await context.newPage();
     if (start.afterRecord) opening = { page, url: start.url };
     // A page that does not load is no reason to stop: the browser shows the
-    // error, and the person can go elsewhere or close it.
-    else await page.goto(start.url).catch(() => {});
+    // error, and the person can go elsewhere or close it. Nor is one that
+    // loads slowly a reason to keep them waiting for the recorder.
+    else void page.goto(start.url).catch(() => {});
   } else {
     // Scripts for new documents never run in one that is loaded already:
     // the attached page's documents get them now, the same way.
@@ -1108,6 +1118,8 @@ async function openPage(
         return stopTrace(request.keep);
       case "saveStorage":
         return saveStorage();
+      case "closePages":
+        return closePages();
       // Assert visibility.
       case "pick":
         return pick(request.on);
@@ -1126,6 +1138,13 @@ async function openPage(
   async function saveStorage() {
     await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
+  }
+
+  /** The recorded pages are all of the recorded context, popups included,
+   * and the recorder window is in a context of its own. An attached
+   * browser's context is someone else's: nothing in it is closed. */
+  async function closePages() {
+    if ("url" in start) await context.close();
   }
 
   async function holdInputs(on: boolean) {

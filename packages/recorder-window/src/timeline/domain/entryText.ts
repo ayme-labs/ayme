@@ -4,13 +4,15 @@ import type {
 } from "@ayme-dev/recorder/contract";
 
 /** What an Interaction is called in the window, such as "Press Enter",
- * "Right-click", "Middle-click", or "Pressed" for a press the page acted on
- * that no click followed. */
+ * "Right-click", "Middle-click", "Pressed" for a press the page acted on
+ * that no click followed, or "Click (selected text)" for a double click that
+ * selected a word. */
 export function interactionTitle(interaction: InteractionDetails): string {
-  const { type, key, text, button, pressOnly } = interaction;
+  const { type, key, text, button, pressOnly, selectedText } = interaction;
   if (type === "click" && pressOnly === true) return "Pressed";
   if (type === "click" && button === "right") return "Right-click";
   if (type === "click" && button === "middle") return "Middle-click";
+  if (selectedText === true) return "Click (selected text)";
   if (type === "press" && typeof key === "string") return `Press ${key}`;
   if (type === "fill" && typeof text === "string") return `Fill '${text}'`;
   if (type === "assertVisible") return "Assert";

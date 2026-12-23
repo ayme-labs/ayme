@@ -65,14 +65,23 @@ export function importsPomModule(
   options: PomProjectOptions = {}
 ) {
   const absoluteFileName = path.resolve(fileName);
-  const compilerOptions = projectConfigPath(absoluteFileName, options)
-    ? projectConfigFor(absoluteFileName, options).options
-    : {};
+  const compilerOptions = projectCompilerOptions(absoluteFileName, options);
   let found = false;
   walkImportedModules(absoluteFileName, compilerOptions, (_, source) => {
     found ||= source !== undefined && carriesPomMarker(source);
   });
   return found;
+}
+
+/** The compiler options of the module's project, none without a tsconfig. */
+export function projectCompilerOptions(
+  fileName: string,
+  options: PomProjectOptions
+): TypeScript.CompilerOptions {
+  const absoluteFileName = path.resolve(fileName);
+  return projectConfigPath(absoluteFileName, options)
+    ? projectConfigFor(absoluteFileName, options).options
+    : {};
 }
 
 /** Calls `onImport` once per transitive local import, with its text if readable. */

@@ -21,7 +21,10 @@ const page = createPage();
 const navigator = new Navigator(
   page.getByRole("navigation", { name: "Navigator" })
 );
-const detail = new DetailPane(page.getByRole("region", { name: "Selected" }));
+const detail = new DetailPane(
+  page.getByRole("region", { name: "Selected" }),
+  page.locator("[data-ayme-inspector-portal]")
+);
 const unmounts: (() => void)[] = [];
 
 afterEach(() => {
