@@ -18,6 +18,7 @@ import {
   type SessionTarget,
 } from "./session";
 import { checkedIgnore } from "./checkedFilters";
+import { refuseAnotherPlaywright } from "./supportedPlaywright";
 
 export type { Ayme } from "./session";
 
@@ -94,6 +95,7 @@ function createPlaywrightAyme(
     ...core,
     async start() {
       await registerSelectors();
+      await refuseAnotherPlaywright(page);
       prepared = await prepare(page, options);
       return core.start();
     },

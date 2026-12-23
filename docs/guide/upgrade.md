@@ -12,7 +12,7 @@ ayme now reads your page with Playwright's own accessibility snapshots, those of
    npm install -D "@playwright/test@>=1.62 <1.67"
    ```
 
-   On an older one `createAyme` throws `ayme does not support Playwright <version>.`, with the command that updates it.
+   On an older one `createAyme` throws `ayme does not support Playwright <version>.`, with the command that updates it. `start()` also throws when a second copy of Playwright in your project opened the Page: install one version, and open the Page with it.
 
 2. If a test of yours compares the text of `page_objects` or of a Page Object Tool's `changes`, run it and update what it expects. These read differently:
    - A child that is a plain wrapper, such as a `div` around a heading and a button, or a custom element with a shadow root, now shows what it holds. It showed nothing, or less, before.
