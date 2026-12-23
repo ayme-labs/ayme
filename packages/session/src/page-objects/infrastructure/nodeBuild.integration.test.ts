@@ -163,6 +163,14 @@ const registeredWith = async (installed: string) =>
 
 const BASKET = "@pom\nexport class Basket {}\n";
 
+/** Code that reads the text of the built module it runs in, with `node:fs`. The
+ * module is there only while it loads, in a temporary folder, here the test's
+ * own. */
+async function readBuiltModule() {
+  vi.stubEnv("TMPDIR", await folder("tmp"));
+  return `readFileSync(globSync(process.env.TMPDIR + "/*/*.mjs")[0], "utf8")`;
+}
+
 it("builds the entry with the project's compiler, and loads the classes it lists, registered with the project's @ayme-dev/ayme", async () => {
   const { dir, installed } = await project({
     "ayme/page-objects.ts":
@@ -231,10 +239,10 @@ export class Basket extends Shelf {
 `,
     // The built module's own text, read as it loads: the build removes its
     // file once it has.
-    "ayme/pom/Shelf.ts": `import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+    "ayme/pom/Shelf.ts": `import { globSync, readFileSync } from "node:fs";
 export class Shelf {
-  static text = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  static text = ${await readBuiltModule()};
+  static folder = __dirname;
   read() {
     throw new Error("The shelf threw.");
   }
@@ -275,10 +283,9 @@ it("names each source of its map as the URL of the file, whatever characters its
   const { dir } = await project({
     "ayme/page-objects.ts":
       'import { Odd } from "./pom/100% #1?/Odd #2?.ts";\nexport default [Odd];\n',
-    "ayme/pom/100% #1?/Odd #2?.ts": `import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+    "ayme/pom/100% #1?/Odd #2?.ts": `import { globSync, readFileSync } from "node:fs";
 export class Odd {
-  static text = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  static text = ${await readBuiltModule()};
 }
 `,
   });
@@ -472,6 +479,72 @@ it("a path alias under the scope of an installed package names the project's own
   const built = await build(dir);
 
   expect(await registeredWith(installed)).toEqual(built.classes);
+});
+
+it("gives each file, a compiled model or a plain one, its own place on disk by every name for it, unless it declares the name itself", async () => {
+  const names =
+    "[__filename, __dirname, import.meta.filename, import.meta.dirname, import.meta.url]";
+  const { dir } = await project({
+    "ayme/page-objects.ts": `import { Basket } from "./pom/Basket";
+import { helper, own } from "./lib/helper";
+Basket.helper = helper;
+Basket.own = own;
+export default [Basket];
+`,
+    "ayme/pom/Basket.ts": `@pom
+export class Basket {
+  static model = ${names};
+}
+`,
+    "ayme/lib/helper.ts": `#!/usr/bin/env node
+export { own } from "./own";
+export const helper = ${names};
+`,
+    "ayme/lib/own.ts": `const __dirname = "declared";
+export const own = __dirname;
+`,
+  });
+
+  const [Basket] = (await build(dir)).classes as Record<string, unknown>[];
+
+  const placeOf = (file: string) => {
+    const [path, folder] = [join(dir, file), join(dir, file, "..")];
+    return [path, folder, path, folder, pathToFileURL(path).href];
+  };
+  expect({ ...Basket }).toMatchObject({
+    model: placeOf("ayme/pom/Basket.ts"),
+    helper: placeOf("ayme/lib/helper.ts"),
+    own: "declared",
+  });
+});
+
+it("requires a file, a package and a Node builtin, and resolves the path of each, as CommonJS does", async () => {
+  const { dir } = await project({
+    "node_modules/tiny/package.json": JSON.stringify({ main: "tiny.js" }),
+    "node_modules/tiny/tiny.js": 'module.exports = "a package";',
+    "ayme/page-objects.ts":
+      'import { Basket } from "./pom/Basket";\nexport default [Basket];\n',
+    "ayme/pom/Basket.ts": `const { basename } = require("node:path");
+@pom
+export class Basket {
+  static required = [basename("a/b"), require("tiny"), require("../data.json")];
+  static later = require(["ti", "ny"].join(""));
+  static resolved = [require.resolve("tiny"), require.resolve("../data.json")];
+}
+`,
+    "ayme/data.json": '"a file"',
+  });
+
+  const [Basket] = (await build(dir)).classes as object[];
+
+  expect({ ...Basket }).toMatchObject({
+    required: ["b", "a package", "a file"],
+    later: "a package",
+    resolved: [
+      join(dir, "node_modules/tiny/tiny.js"),
+      join(dir, "ayme/data.json"),
+    ],
+  });
 });
 
 it("an import of a package that is not installed fails the build, naming it", async () => {
