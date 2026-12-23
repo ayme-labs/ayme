@@ -116,6 +116,8 @@ export function instrumentedPage(
       },
     });
   };
+  // What each wrapper stands in for.
+  const targets = new WeakMap<object, unknown>();
   const devices = new Map<string | symbol, object>();
   const device = (property: string | symbol) => {
     let bound = devices.get(property);
@@ -163,6 +165,13 @@ export function instrumentedPage(
         );
       return gatedResult(result);
     };
+    // Playwright makes `item.within(container)` by calling the container it is
+    // handed. A wrapped one would answer a wrapped Locator, which is wrapped
+    // again here, and each wrapper would tell of the Locator's calls.
+    const handed = (property: string | symbol, args: unknown[]) =>
+      property === "within"
+        ? args.map((arg) => targets.get(arg as object) ?? arg)
+        : listening(property, args);
     const proxy: T = new Proxy(target, {
       get(_, property) {
         const member: unknown = Reflect.get(target, property);
@@ -189,7 +198,7 @@ export function instrumentedPage(
         const perform = (args: unknown[]) => {
           const run = () =>
             bindResult(
-              call(target, property, listening(property, args)),
+              call(target, property, handed(property, args)),
               property,
               args
             );
@@ -222,6 +231,7 @@ export function instrumentedPage(
         return (...args: unknown[]) => asked(() => perform(args));
       },
     });
+    targets.set(proxy, target);
     return proxy;
   }
 

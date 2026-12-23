@@ -80,6 +80,55 @@ compiled(ListPage, {
   components: [],
 });
 
+const GRID = `
+  <table><tbody><tr id="launch"><td>A</td><td>B</td></tr></tbody></table>
+  <input id="name">
+`;
+
+/** A Page Object whose tools each make one call, most through `within()`. */
+class GridPage {
+  constructor(readonly page: Page) {}
+  get cells() {
+    return this.page.locator("td");
+  }
+  get row() {
+    return this.page.locator("#launch");
+  }
+  async openCell() {
+    await this.cells.nth(1).click();
+  }
+  async openNested() {
+    await this.row.locator(this.cells).nth(1).click();
+  }
+  async openWithin() {
+    await this.cells.nth(1).within(this.row).click();
+  }
+  async openWithinTwice() {
+    const table = this.page.locator("table");
+    await this.cells.nth(1).within(this.row).within(table).click();
+  }
+  async fillWithin() {
+    await this.page
+      .locator("#name")
+      .within(this.page.locator("body"))
+      .fill("Ada");
+  }
+}
+const gridCalls = [
+  "openCell",
+  "openNested",
+  "openWithin",
+  "openWithinTwice",
+  "fillWithin",
+] as const;
+
+compiled(GridPage, {
+  className: "GridPage",
+  members: [],
+  tools: gridCalls.map((call) => tool(call, `GridPage.${call}`)),
+  components: [],
+});
+
 const ITEM = "locator('#item')";
 const ADD = "locator('#add')";
 const SAVE = "locator('#save')";
@@ -169,6 +218,35 @@ describe("a Run's Interactions", () => {
         interactions: [{ operation: "click", locator: SAVE }],
       }),
     ]);
+  });
+
+  it("lists a call on item.within(container) once, however often it is taken within another", async ({
+    skip,
+  }) => {
+    const page = await pageShowing(GRID);
+    skip(
+      !("within" in page.locator("td")),
+      "Playwright before 1.64 has no Locator.within()"
+    );
+    ayme = await hostOn(page, [GridPage]);
+    await observePageObjects(ayme);
+
+    const recorded: Record<string, string[]> = {};
+    for (const call of gridCalls) {
+      const before = ayme.runs.list();
+      await ayme.tools.run(`GridPage.${call}`, {});
+      recorded[call] = runsSince(before).flatMap((run) =>
+        run.interactions.map(({ operation }) => operation)
+      );
+    }
+
+    expect(recorded).toEqual({
+      openCell: ["click"],
+      openNested: ["click"],
+      openWithin: ["click"],
+      openWithinTwice: ["click"],
+      fillWithin: ["fill"],
+    });
   });
 
   it("tells subscribers each time a Run gains an Interaction", async () => {
