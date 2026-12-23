@@ -94,9 +94,15 @@ export function boxesIn(
 }
 
 /** Switches the gate, the activity watch and the target watch off, for a
- * browser the adapter lets go of. */
+ * browser the adapter lets go of. The gate stays in the document, and the
+ * next recording of it takes it over: one left to a pick that never came
+ * would hold no click. */
 export function stopGateAndWatch(): void {
-  window.__aymeRecorderGate?.set(false);
+  const gate = window.__aymeRecorderGate;
+  if (gate) {
+    gate.set(false);
+    gate.pick(false);
+  }
   window.__aymeRecorderActivity?.watch(false);
   window.__aymeRecorderTargetWatch?.stop();
 }

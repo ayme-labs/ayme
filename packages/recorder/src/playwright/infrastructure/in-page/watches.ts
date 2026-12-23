@@ -154,6 +154,8 @@ export function targetWatchIn(tell: string, rules: TargetRules): void {
       waiting.disconnect();
       for (const type of types)
         document.documentElement?.removeEventListener(type, read, true);
+      // The next recording of this document installs its own.
+      delete window.__aymeRecorderTargetWatch;
     },
   };
 }

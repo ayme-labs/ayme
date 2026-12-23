@@ -103,6 +103,8 @@ type Harness = {
   ): Promise<void>;
   /** Closes the layer's scope, as the end of a recorder does. */
   letGo(): Promise<void>;
+  /** Another recorder on the same browser, whose page was not reloaded. */
+  again(): Promise<Harness>;
 };
 
 const ends: (() => Promise<unknown>)[] = [];
@@ -161,31 +163,35 @@ async function onStockPlaywright(
     ends.push(() => open.close());
     await open.pages()[0]!.goto(url);
   }
-  const runtime = ManagedRuntime.make(
-    attaching
-      ? stockBrowser({
-          projectDir,
-          cdpEndpoint: `http://127.0.0.1:${debugPort}`,
-        })
-      : stockBrowser({
-          projectDir,
-          url,
-          headless: true,
-          debugPort,
-          ...(startRecording ? { startRecording } : {}),
-          ...storageFiles,
-        })
-  );
-  ends.push(() => runtime.dispose());
-  const browser = await runtime.runPromise(RecordedBrowser);
-  const told: BrowserSignal[] = [];
-  runtime.runFork(
-    Effect.forever(
-      Queue.take(browser.signals).pipe(
-        Effect.map((signal) => told.push(signal))
+  const record = async () => {
+    const runtime = ManagedRuntime.make(
+      attaching
+        ? stockBrowser({
+            projectDir,
+            cdpEndpoint: `http://127.0.0.1:${debugPort}`,
+          })
+        : stockBrowser({
+            projectDir,
+            url,
+            headless: true,
+            debugPort,
+            ...(startRecording ? { startRecording } : {}),
+            ...storageFiles,
+          })
+    );
+    ends.push(() => runtime.dispose());
+    const browser = await runtime.runPromise(RecordedBrowser);
+    const told: BrowserSignal[] = [];
+    runtime.runFork(
+      Effect.forever(
+        Queue.take(browser.signals).pipe(
+          Effect.map((signal) => told.push(signal))
+        )
       )
-    )
-  );
+    );
+    return { runtime, browser, told };
+  };
+  const first = await record();
 
   let contexts: BrowserContext[];
   if (running) contexts = [running];
@@ -219,7 +225,11 @@ async function onStockPlaywright(
       pointerType: "mouse",
     });
 
-  return {
+  const harness = ({
+    runtime,
+    browser,
+    told,
+  }: Awaited<ReturnType<typeof record>>): Harness => ({
     ask: (request) =>
       runtime.runPromise(browser.ask(request as BrowserRequest)),
     told,
@@ -243,7 +253,9 @@ async function onStockPlaywright(
       await mouse("mouseReleased", at, 0, button, count);
     },
     letGo: () => runtime.dispose(),
-  };
+    again: async () => harness(await record()),
+  });
+  return harness(first);
 }
 
 const BUTTONS = `
@@ -1259,6 +1271,54 @@ it.runIf(attaching)(
         document.body.getAttribute("data-pw-cursor")
       )
     ).toBeNull();
+  }
+);
+
+/** Two recordings of one page, one after the other, with no reload between
+ * them: the second starts as the first did, however the first ended. */
+async function recordedAgain(
+  html: string,
+  end: (first: Harness) => Promise<unknown> = async () => {}
+) {
+  const first = await onStockPlaywright(html);
+  await holding(first);
+  await end(first);
+  await first.letGo();
+  // Playwright's recorder asks for its state once a second: asked later
+  // than that, a page left by the first recording hears of no other.
+  await new Promise((resolve) => setTimeout(resolve, 1_500));
+  const second = await first.again();
+  await holding(second);
+  return second;
+}
+
+it.runIf(attaching)(
+  "names a click the page removes the element of by that element when the page is recorded again without a reload",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await recordedAgain(REMOVED_LINK);
+
+    await browser.click(browser.page.locator("#inner"));
+    const { input } = await browser.toldOf("inputHeld");
+    await browser.ask({ kind: "passOn", input });
+
+    const { report } = await browser.toldOf("interactionReported");
+    expect(namedLine(report)).toContain(`link "Pull requests"`);
+  }
+);
+
+it.runIf(attaching)(
+  "holds the first click when the page is recorded again without a reload after a recording that ended while it picked",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await recordedAgain(BUTTONS, async (first) => {
+      await first.ask({ kind: "pick", on: true });
+      await first.toldOf("picking", ({ on }) => on);
+    });
+
+    await browser.click(browser.page.locator("#first"));
+
+    await browser.toldOf("inputHeld");
   }
 );
 
