@@ -81,8 +81,8 @@ it("finds the Playwright installed above the project folder, as in a monorepo", 
 
 describe("in a project that reaches more than one Playwright", () => {
   /** Writes the package.json of `root`, which names the packages. */
-  const declare = (root: string, dependencies: object) =>
-    writeFile(join(root, "package.json"), JSON.stringify(dependencies));
+  const declare = (root: string, manifest: object) =>
+    writeFile(join(root, "package.json"), JSON.stringify(manifest));
 
   /** A package of a monorepo at `folder`. */
   async function monorepoPackage() {
@@ -95,8 +95,10 @@ describe("in a project that reaches more than one Playwright", () => {
     const projectFolder = await monorepoPackage();
     await installPlaywright(folder, "@playwright/test");
     await installPlaywright(folder, "playwright");
+    await declare(folder, { devDependencies: { playwright: "1" } });
 
     await declare(projectFolder, {
+      dependencies: { playwright: "1" },
       devDependencies: { "@playwright/test": "1" },
     });
     expect(await found(projectFolder)).toMatchObject({
@@ -122,7 +124,7 @@ describe("in a project that reaches more than one Playwright", () => {
   });
 
   it("prefers @playwright/test, then playwright, then playwright-core when no package.json names one that is installed", async () => {
-    await writeFile(join(folder, "package.json"), "{");
+    await declare(folder, { devDependencies: { "@playwright/test": "1" } });
     await installPlaywright(folder, "playwright-core");
     await installPlaywright(folder, "playwright");
     expect(await found(folder)).toMatchObject({

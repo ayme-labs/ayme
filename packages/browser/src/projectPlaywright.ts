@@ -41,7 +41,7 @@ function installedIn(projectDir: string, name: string): string | undefined {
     .find((folder) => existsSync(folder));
 }
 
-/** The project folder and each folder above it, the nearest first. */
+/** The nearest first. */
 function foldersUp(projectDir: string): string[] {
   const dir = resolve(projectDir);
   return dirname(dir) === dir ? [dir] : [dir, ...foldersUp(dirname(dir))];
@@ -61,9 +61,12 @@ function namedIn(dir: string): string[] {
   }
 }
 
-/** The folder of the Playwright installed in the project: the one its
- * package.json names, or else the nearest package.json above it that names
- * one, as a monorepo's root may for its packages. */
+/**
+ * The folder of the Playwright installed in the project. The nearest
+ * package.json that names one decides, since a monorepo's root may name it
+ * for its packages. A name nothing is installed under is passed over, and
+ * without any the order above decides.
+ */
 function installedPlaywright(projectDir: string): string | undefined {
   const named = foldersUp(projectDir).flatMap(namedIn);
   for (const name of [...named, ...PLAYWRIGHT_PACKAGES]) {
