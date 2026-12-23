@@ -15,8 +15,10 @@ import {
   type ActionOutcome,
   type DocumentToken,
   type FilterCheck,
+  type FilterData,
   type ReachMeasurement,
   type RootState,
+  type SessionFilter,
 } from "../../shared";
 import type { CallName, CallResult } from "../page/call";
 import type { CallOnName, CallOnResult } from "../page/callOn";
@@ -113,14 +115,17 @@ export type InPage = {
    * Object Root the latest probe run of `watch` found not to be on the page.
    * An element in one of those is no part of the answer.
    */
-  snapshots(target: Locator, ignored?: Locator): Promise<ElementSnapshot[]>;
+  snapshots(
+    target: Locator,
+    ignored?: SessionFilter
+  ): Promise<ElementSnapshot[]>;
   /**
    * The label of the element each of `refs` names, for the Inspector: none
    * for one the page does not render, or that an agent does not see.
    */
   labels(
     refs: readonly string[],
-    ignored?: Locator
+    ignored?: SessionFilter
   ): Promise<(string | undefined)[]>;
   /**
    * The key of the element each of `refs`, now or before, names, and the ref
@@ -427,11 +432,14 @@ export function createInPageHost(version = packageVersion): InPageHost {
       return rest;
     }
 
-    /** The filter of the elements `ignored` matches now, handed to the module. */
-    async function leavingOut(ignored: Locator | undefined) {
+    /** `ignored` as the module takes it: a selector as it is, a Locator by the matches it has now. */
+    async function leavingOut(
+      ignored: SessionFilter | undefined
+    ): Promise<FilterData[]> {
       if (!ignored) return [];
+      if ("selector" in ignored) return [ignored];
       const key = "ignored";
-      await inPage.match(ignored, key);
+      await inPage.match(ignored.locator, key);
       return [{ matches: key }];
     }
 

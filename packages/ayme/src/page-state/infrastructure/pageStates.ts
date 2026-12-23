@@ -3,7 +3,7 @@
 // keys them by the Page it was handed, so two pages in one process share
 // nothing. No store lives on `globalThis`; the document's one shared state is
 // the in-page module's slot.
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { inPage } from "../../in-page";
 import type { SessionFilter } from "../../shared";
 import { PageStateSession } from "../application/pageStateSession";
@@ -19,13 +19,9 @@ export function configurePageStateIgnoreOf(
   else ignored.delete(page);
 }
 
-/** Package-internal: the elements the session on `page` leaves out, as a Locator of them. */
-export function ignoredOn(page: Page): Locator | undefined {
-  const ignore = ignored.get(page);
-  if (!ignore) return undefined;
-  return "locator" in ignore
-    ? ignore.locator
-    : page.locator(`css=${ignore.selector}`);
+/** Package-internal: the filter of the elements the session on `page` leaves out. */
+export function ignoredOn(page: Page): SessionFilter | undefined {
+  return ignored.get(page);
 }
 
 const sessions = new WeakMap<Page, PageStateSession>();

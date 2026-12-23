@@ -222,7 +222,9 @@ export function inPageContract(lane: InPageLane) {
     const items = page.locator("li");
     const refs = await inPageOf.mint(items);
 
-    const snapshots = await inPageOf.snapshots(items, page.locator("aside"));
+    const snapshots = await inPageOf.snapshots(items, {
+      locator: page.locator("aside"),
+    });
 
     expect(snapshots).toEqual([
       {
@@ -249,7 +251,7 @@ export function inPageContract(lane: InPageLane) {
     const inPageOf = lane.createHost(page).inPage(page);
     const refs = await inPageOf.mint(page.locator("button, aside"));
 
-    expect(await inPageOf.labels(refs, page.locator("aside"))).toEqual([
+    expect(await inPageOf.labels(refs, { selector: "aside" })).toEqual([
       expect.stringContaining("Save"),
       undefined,
       undefined,

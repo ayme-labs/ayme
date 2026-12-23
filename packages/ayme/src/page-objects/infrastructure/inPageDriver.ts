@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import type { InPage } from "../../in-page";
+import type { SessionFilter } from "../../shared";
 import type { PageDriver } from "../application/pageDriver";
 
 /** What every Playwright Locator, over Playwright Lite or Playwright, can do. */
@@ -12,7 +13,7 @@ const locatorMethods = ["evaluateAll", "count", "nth", "last", "locator"];
  */
 export function inPageDriver(
   inPageOf: () => InPage,
-  ignored: () => Locator | undefined = () => undefined
+  ignored: () => SessionFilter | undefined = () => undefined
 ): PageDriver {
   return {
     isLocator(value): value is Locator {

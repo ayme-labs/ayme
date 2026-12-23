@@ -2,8 +2,9 @@
 // of the Page it was handed, so two pages in one process register, probe and
 // list Page Objects apart. Each reads its page through the driver over the
 // document's in-page module.
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { inPage } from "../../in-page";
+import type { SessionFilter } from "../../shared";
 import {
   createPomRegistry,
   type PomRegistry,
@@ -14,7 +15,7 @@ import { inPageDriver } from "./inPageDriver";
 /** What a runtime session adds to its page's registry. */
 export type PomRegistryHost = {
   /** The elements an agent does not see, and everything under them. */
-  ignored?: () => Locator | undefined;
+  ignored?: () => SessionFilter | undefined;
   /** Where the page's Page Object ids come from; the page's own when absent. */
   pageObjectIds?: PageObjectIdSource;
   projectDir?: string;

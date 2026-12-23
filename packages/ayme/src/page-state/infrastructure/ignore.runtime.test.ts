@@ -77,13 +77,18 @@ describe("the ignore filter", () => {
     expect(await shown({ ignore: "#assistant" })).toBe("");
   });
 
-  it.each(["", "pointer-events: none"])(
-    "leaves an ignored element out of a declared one around it (%s)",
-    async (style) => {
+  it.each([
+    ["a Locator", byAssistant, ""],
+    ["a Locator", byAssistant, "pointer-events: none"],
+    // Valid CSS that Playwright's own selector parser refuses.
+    ["a selector", "*|*#assistant", ""],
+  ])(
+    "leaves an element that %s ignores out of a declared one around it (%#)",
+    async (_filter, ignore, style) => {
       const page = await pageShowing(
         `<main><p>App</p><div id="assistant" style="${style}"><b>Help</b><button>Ask</button></div></main>`
       );
-      const ayme = await hostOn(page, [shellModel()], { ignore: byAssistant });
+      const ayme = await hostOn(page, [shellModel()], { ignore });
       await observePageObjects(ayme);
 
       expect(await pageObjectTree(ayme)).toBe(
