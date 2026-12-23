@@ -317,9 +317,10 @@ describe("createPomCompiler", () => {
       "in the constructor with %s",
       async (_, compilerOptions, base?: object) => {
         for (const model of [true, false])
-          expect(await fieldOf(compilerOptions, { base, model })).toBe(
-            "the page"
-          );
+          expect(
+            await fieldOf(compilerOptions, { base, model }),
+            model ? "a Page Object Model" : "a plain module"
+          ).toBe("the page");
       }
     );
 
@@ -333,7 +334,10 @@ describe("createPomCompiler", () => {
       ],
     ])("before the constructor with %s", async (_, compilerOptions) => {
       for (const model of [true, false])
-        expect(await fieldOf(compilerOptions, { model })).toBeUndefined();
+        expect(
+          await fieldOf(compilerOptions, { model }),
+          model ? "a Page Object Model" : "a plain module"
+        ).toBeUndefined();
     });
   });
 

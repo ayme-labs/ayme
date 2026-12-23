@@ -21,8 +21,9 @@ export function transpilePomModule(
   before?: TypeScript.TransformerFactory<TypeScript.SourceFile>
 ) {
   const { ES2022 } = ts.ScriptTarget;
-  // `tsc`'s rule. Without a target, that of esbuild, which builds the rest of
-  // a Session's modules, and of Playwright Test: a field the class defines.
+  // As esbuild, which builds the rest of a Session's modules, and Playwright
+  // Test choose. `tsc` differs without a target before TypeScript 6, and in
+  // when a field runs that an older target defines.
   const { target = ES2022, useDefineForClassFields = target >= ES2022 } =
     projectOptions;
   const result = ts.transpileModule(code.replace(/^\uFEFF/, ""), {
