@@ -66,6 +66,30 @@ describe("createPomCompiler", () => {
     expect(compiled?.code).not.toMatch(/^\s*@ayme/m);
   });
 
+  it("imports no name used only as a type, though not marked as one, and keeps an import for its side effects", () => {
+    const fileName = fixture("listPagePom");
+    const text = [
+      'import "./polyfill";',
+      source(fileName)
+        .replace("import type { Locator, Page }", "import { Locator, Page }")
+        .replace("{ fieldLabel, listName }", "{ fieldLabel, Label, listName }"),
+      "export const labelled = (label: Label) => label;",
+    ].join("\n");
+
+    const { code } = createPomCompiler({ tsconfigPath }).compile(
+      fileName,
+      text,
+      { emit: "js" }
+    )!;
+
+    expect(code.split("\n").filter((line) => /^import\b/.test(line))).toEqual([
+      'import { registerCompiledPom } from "@ayme-dev/ayme/internal";',
+      'import "./polyfill";',
+      'import { ayme } from "@ayme-dev/ayme";',
+      'import { fieldLabel, listName } from "./listPagePomLabels";',
+    ]);
+  });
+
   describe("the JavaScript it emits maps a throw back to the line it is written on", () => {
     const THROW = "throw new";
     const lineOfThrow = (fileName: string) =>

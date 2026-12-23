@@ -48,31 +48,6 @@ describe("transpilePomModule", () => {
     ]);
   });
 
-  it("leaves out imported names used only as types, and keeps a side-effect import and a decorator's", () => {
-    const code = [
-      'import "./polyfill";',
-      'import { ayme } from "@ayme-dev/ayme";',
-      'import { Locator, Page } from "@playwright/test";',
-      'import { Row, RowData } from "./Row";',
-      "@ayme",
-      "export class OrdersPage {",
-      "  constructor(readonly page: Page) {}",
-      "  row(root: Locator): Row { return new Row(root); }",
-      "  read(): RowData { return this.row(this.page.locator('li')).read(); }",
-      "}",
-    ].join("\n");
-
-    const imports = transpilePomModule(code, "/work/ayme/pom/OrdersPage.ts")
-      .split("\n")
-      .filter((line) => line.startsWith("import "));
-
-    expect(imports).toEqual([
-      'import "./polyfill";',
-      'import { ayme } from "@ayme-dev/ayme";',
-      'import { Row } from "./Row";',
-    ]);
-  });
-
   it("ends with an inline source map of the lines as written, only when it is given a transformer to run first", () => {
     const fileName = "/work/ayme/pom/PlainPage.ts";
     const code = "const first = 1;\nconst second = 2;\n";
