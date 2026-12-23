@@ -15,13 +15,25 @@ class Money {
   ) {}
 }
 
-/** Stands for a Playwright Page: Node prints pages of its insides. */
+/** Stands for a Playwright Page, whose bundle renames the class. */
 class _Page {
-  readonly channels = Array.from({ length: 90 }, (_, id) => ({
-    id,
-    kind: "channel",
-  }));
+  readonly _type = "Page";
+  readonly _guid = "page@1";
 }
+
+/** Data of the project's own, whose text is over 1,000 characters. */
+class Report {
+  constructor(readonly rows: readonly object[]) {}
+}
+
+const rows = Array.from({ length: 30 }, (_, id) => ({
+  id,
+  customer: "Ada Lovelace",
+}));
+
+class LineItems extends Array<bigint> {}
+class Totals extends Map<string, bigint> {}
+class Tags extends Set<bigint> {}
 
 class Dialog {
   constructor(readonly page: _Page) {}
@@ -96,6 +108,16 @@ describe("a result JSON has no form for", () => {
     [mapInItself, "<ref *1> Map(1) { 'self' => [Circular *1] }"],
     [setInItself, "<ref *1> Set(1) { [Circular *1] }"],
     [{ id: 1n, parent: null }, "{ id: 1n, parent: null }"],
+    [LineItems.of(1n, 2n), "LineItems(2) [ 1n, 2n ]"],
+    [new Totals([["a", 1n]]), "Totals(1) [Map] { 'a' => 1n }"],
+    [new Tags([1n]), "Tags(1) [Set] { 1n }"],
+    [
+      Object.defineProperty({ id: 1n }, "__proto__", {
+        value: 2,
+        enumerable: true,
+      }),
+      "{ id: 1n, ['__proto__']: 2 }",
+    ],
   ])("is text, as Node prints the value: %o", (value, resultText) => {
     expect(shown(value)).toStrictEqual({ resultText });
   });
@@ -106,9 +128,31 @@ describe("a result JSON has no form for", () => {
     expect(shown({ url })).toStrictEqual({ resultText: inspect({ url }) });
   });
 
+  it("prints an instance of the project's own whole, however long, up to where any text is cut", () => {
+    const { resultText } = shown({ report: new Report(rows) });
+
+    expect(resultText!.length).toBeGreaterThan(1_000);
+    expect(resultText).toContain("{ id: 29, customer: 'Ada Lovelace' }");
+  });
+
+  it.each([
+    [new Error("The name is taken."), "[Error: The name is taken.]"],
+    [new RangeError("Too many."), "[RangeError: Too many.]"],
+    [
+      Object.assign(new Error("Late."), { name: "TimeoutError" }),
+      "[TimeoutError: Late.]",
+    ],
+    [new Error(""), "[Error]"],
+  ])("prints an error's message without its stack: %o", (error, text) => {
+    expect(shown({ saved: false, error }).resultText).toBe(
+      `{ saved: false, error: ${text} }`
+    );
+  });
+
   it.each([
     [dialog, "[Dialog]"],
     [new _Page(), "[Page]"],
+    [{ steps: [{ dialog }] }, "{ steps: [ { dialog: [Dialog] } ] }"],
     [{ name: "a", dialog }, "{ name: 'a', dialog: [Dialog] }"],
     [
       new Map([["open", { dialogs: [dialog] }]]),
@@ -117,22 +161,18 @@ describe("a result JSON has no form for", () => {
     [new Map([[dialog, 1]]), "Map(1) { [Dialog] => 1 }"],
     [new Set([dialog]), "Set(1) { [Dialog] }"],
   ])(
-    "names the class of an instance whose insides are long: %#",
+    "names the class of Playwright's own object, and of an instance that holds one: %#",
     (value, resultText) => {
       expect(shown(value)).toStrictEqual({ resultText });
     }
   );
 
-  it("prints an instance of 1,000 characters, and names the class of a longer one", () => {
-    class Due_Date {
-      constructor(readonly length: number) {}
-      [inspect.custom]() {
-        return "x".repeat(this.length);
-      }
-    }
+  it("names a class of the project's own as the project does", () => {
+    class _Row2 extends Dialog {}
 
-    expect(shown(new Due_Date(1_000)).resultText).toBe("x".repeat(1_000));
-    expect(shown(new Due_Date(1_001)).resultText).toBe("[Due_Date]");
+    expect(shown(new _Row2(new _Page()))).toStrictEqual({
+      resultText: "[_Row2]",
+    });
   });
 
   it("names the class of an instance whose own printing throws, beside the rest of the value", () => {
@@ -152,7 +192,7 @@ describe("a result JSON has no form for", () => {
     new (class {})(),
     Object.create({ constructor: { name: 5 } }) as object,
   ])("calls an instance without a class name an object: %#", (value) => {
-    Object.assign(value, { page: new _Page().channels });
+    Object.assign(value, { page: new _Page() });
 
     expect(shown(value)).toStrictEqual({ resultText: "[object]" });
   });
@@ -169,14 +209,14 @@ describe("a result JSON has no form for", () => {
   });
 
   it("keeps a text of the length it cuts at whole", () => {
-    const around = inspect({ at: 1n, note: "" }).length;
-    const whole = (length: number) =>
-      shown({ at: 1n, note: "x".repeat(length) }).resultText;
+    // Node prints it as "Symbol(…)", 8 characters around the description.
+    const text = (length: number) =>
+      shown(Symbol("x".repeat(length - 8))).resultText;
 
-    expect(around).toBeLessThan(4_000);
-    const broken = whole(3_000)!.length - 3_000;
-    expect(whole(4_000 - broken)).not.toContain("cut:");
-    expect(whole(4_001 - broken)).toContain("(cut: 4000 of 4001 characters)");
+    expect(text(4_000)).toBe(`Symbol(${"x".repeat(3_992)})`);
+    expect(text(4_001)).toBe(
+      `Symbol(${"x".repeat(3_993)}… (cut: 4000 of 4001 characters)`
+    );
   });
 
   it("prints what a value with very many instances shows without reading the rest", () => {
@@ -209,8 +249,11 @@ describe("a result that cannot be read, of an action that ran", () => {
   });
 
   it.each([
-    ["a field that throws", throwing, "[Object]"],
-    ["one inside a Map", new Map([["a", throwing]]), "[Map]"],
+    [
+      "a field that throws",
+      { name: "Ada", order: throwing },
+      "{ name: 'Ada', order: { total: [Getter] } }",
+    ],
     ["a list too deep to walk", deep, "[Array]"],
     ["a value that writes itself as nothing", unwritten, "{ a: 1 }"],
   ])("still answers, for %s", (_, value, resultText) => {

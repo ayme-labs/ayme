@@ -6,6 +6,7 @@ import {
   compiled,
   hostOn,
   pageShowing,
+  testOrigin,
   useChromium,
 } from "../../../testing/nodeHost.testSupport";
 
@@ -106,6 +107,61 @@ describe("Page Object Action results", () => {
     ).toEqual({
       settled: true,
       resultText: "{ name: 'Ada', page: [Page], dialog: [SavedDialog] }",
+    });
+  });
+
+  it("names each of Playwright's own objects by its class alone, however deep it is, so none shows a header or a cookie", async () => {
+    class Visit {
+      constructor(readonly seen: object) {}
+    }
+    const { resultText } = await answerOf(
+      returning("VisitPage", async (page) => {
+        await page
+          .context()
+          .addCookies([{ name: "sid", value: "SECRET", url: testOrigin }]);
+        await page.route(testOrigin, (route) =>
+          route.fulfill({ headers: { "Set-Cookie": "sid=SECRET" } })
+        );
+        const response = (await page.goto(testOrigin))!;
+        return {
+          response,
+          list: [response.request(), page.request],
+          context: page.context(),
+          browser: page.context().browser(),
+          visit: new Visit({ response }),
+        };
+      })
+    );
+
+    expect(resultText).toBe(
+      [
+        "{",
+        "  response: [Response],",
+        "  list: [ [Request], [APIRequestContext] ],",
+        "  context: [BrowserContext],",
+        "  browser: [Browser],",
+        "  visit: [Visit]",
+        "}",
+      ].join("\n")
+    );
+  });
+
+  it("prints the message of an error an action caught and returned, without its stack", async () => {
+    expect(
+      await answerOf(
+        returning("SavingPage", async (page) => {
+          const error: unknown = await page
+            .locator("button")
+            .click({ timeout: 1 })
+            .catch((error: unknown) => error);
+          return { saved: false, error };
+        })
+      )
+    ).toEqual({
+      settled: true,
+      resultText: expect.stringMatching(
+        /^\{\n {2}saved: false,\n {2}error: \[TimeoutError: locator\.click: Timeout 1ms exceeded\.(?!.*\n\s+at )/s
+      ),
     });
   });
 

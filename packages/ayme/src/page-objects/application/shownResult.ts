@@ -8,11 +8,10 @@ import {
 /** Above this many characters, a text is cut: it is there for an agent to
  * read, and Node's own limits still let a list of lists print millions. */
 const MAX_TEXT = 4_000;
-/** Above this many, an instance is named by its class alone. A Playwright
- * Page, or a Page Object that holds one, prints 9,000 or more, all of it
- * Playwright's insides; a Date, a URL or a small class of the project's own
- * prints fewer than 300. */
-const MAX_INSTANCE_TEXT = 1_000;
+/** Two fields that every object of Playwright's own has, one after the other,
+ * as Node prints them: where they show, so do pages of Playwright's insides,
+ * whether of a Page returned or of a Page Object that holds one. */
+const PLAYWRIGHT_INSIDES = /\b_type: '\w+',\s+_guid: '/;
 
 /**
  * What `value`, which `tool`'s action returned, puts in its answer: the value
@@ -88,9 +87,9 @@ function isPlain(value: unknown): value is Record<string, unknown> {
 /** `value` as Node prints it, or by its class alone where Node does not. */
 function printed(value: unknown): string {
   return (
-    nodePrints(() => withShortInstances(value)) ??
+    nodePrints(() => readable(value)) ??
     (typeof value === "object" || typeof value === "function"
-      ? classNameOf(value)
+      ? classNameOf(value as object)
       : String(value))
   );
 }
@@ -112,61 +111,75 @@ function nodePrints(read: () => unknown): string | undefined {
 }
 
 /**
- * A copy of `value` whose instances print their own text, or their class name
- * alone when that text is long, so one Page in a value does not bury the rest
- * of it. Each prints only once `inspect` reaches it.
+ * A copy of `value` for `inspect`, which prints it as it would `value` but for
+ * two things that would bury the rest of it: an error is its message, without
+ * its stack, and an instance that shows Playwright's insides is its class name
+ * alone. Each instance prints only once `inspect` reaches it.
  */
-function withShortInstances(
+function readable(
   value: unknown,
   copies = new Map<unknown, unknown>()
 ): unknown {
-  if (typeof value !== "object" || value === null) return value;
+  if (
+    (typeof value !== "object" && typeof value !== "function") ||
+    value === null
+  )
+    return value;
   // A value that contains itself has a copy that does.
   if (copies.has(value)) return copies.get(value);
-  const short = (item: unknown) => withShortInstances(item, copies);
-  if (isPlain(value)) {
-    // Assigned whole first, which keeps an array's length and the fields that
-    // are named by a symbol.
-    const copy = Object.assign(
-      (Array.isArray(value)
-        ? new Array(value.length)
-        : Object.create(Object.getPrototypeOf(value))) as typeof value,
-      value
-    );
-    copies.set(value, copy);
-    for (const key of Object.keys(value)) copy[key] = short(value[key]);
-    return copy;
+  const copy = emptyLike(value);
+  if (!copy)
+    return {
+      [Symbol.for("nodejs.util.inspect.custom")]: () => {
+        // As Node writes an error without a stack.
+        if (value instanceof Error) return `[${String(value)}]`;
+        const text = nodePrints(() => value);
+        return text === undefined || PLAYWRIGHT_INSIDES.test(text)
+          ? classNameOf(value)
+          : text;
+      },
+    };
+  copies.set(value, copy);
+  const read = (item: unknown) => readable(item, copies);
+  if (value instanceof Map)
+    for (const [key, item] of value)
+      (copy as typeof value).set(read(key), read(item));
+  if (value instanceof Set)
+    for (const item of value) (copy as typeof value).add(read(item));
+  // Copied as they are defined, so that a getter is printed, not run.
+  const fields = Object.getOwnPropertyDescriptors(value) as Record<
+    PropertyKey,
+    PropertyDescriptor
+  >;
+  for (const key of Reflect.ownKeys(fields)) {
+    const field = fields[key]!;
+    if ("value" in field) field.value = read(field.value);
   }
-  if (value instanceof Map) {
-    const copy = new Map<unknown, unknown>();
-    copies.set(value, copy);
-    for (const [key, item] of value) copy.set(short(key), short(item));
-    return copy;
-  }
-  if (value instanceof Set) {
-    const copy = new Set<unknown>();
-    copies.set(value, copy);
-    for (const item of value) copy.add(short(item));
-    return copy;
-  }
-  return {
-    [Symbol.for("nodejs.util.inspect.custom")]: () => {
-      const text = nodePrints(() => value);
-      return text !== undefined && text.length <= MAX_INSTANCE_TEXT
-        ? text
-        : classNameOf(value);
-    },
-  };
+  Object.defineProperties(copy, fields);
+  // Last, since a class can have a `set` or an `add` of its own.
+  return Object.setPrototypeOf(copy, Object.getPrototypeOf(value) as object);
+}
+
+/** An empty value of the kind `value` is, or undefined when it is an instance
+ * of a class whose fields may not be all there is to it, such as a Date. */
+function emptyLike(value: object): object | undefined {
+  if (value instanceof Map) return new Map();
+  if (value instanceof Set) return new Set();
+  if (Array.isArray(value)) return [];
+  return isPlain(value) ? {} : undefined;
 }
 
 /** The class of `value` as `inspect` writes one it does not open: `[Page]`. */
-function classNameOf(value: unknown): string {
-  // Read from the prototype: the Page a Run hands an action is a proxy, which
-  // wraps the constructor it gives.
+function classNameOf(value: object): string {
   const proto = Object.getPrototypeOf(value) as {
     constructor?: { name?: unknown };
   } | null;
-  const name = proto?.constructor?.name;
-  // esbuild, which bundles Playwright, renames its Page to _Page.
-  return `[${typeof name === "string" && name ? name.replace(/^_/, "") : "object"}]`;
+  // Playwright's bundle renames its classes, to _Page or Browser2, and its
+  // objects keep the name in _type. Otherwise read from the prototype: the
+  // Page a Run hands an action is a proxy, which wraps the constructor it gives.
+  const name =
+    Object.hasOwn(value, "_guid") && "_type" in value
+      ? value._type
+      : proto?.constructor?.name;
+  return `[${typeof name === "string" && name ? name : "object"}]`;
 }
