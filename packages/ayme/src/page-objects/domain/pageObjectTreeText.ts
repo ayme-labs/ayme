@@ -196,7 +196,7 @@ export function renderPageObjectTreeChanges(
   after: PageObjectTreeRead
 ): string | undefined {
   const changes = new TreeChanges(
-    StructuralTree.reconcile(before.tree, after.tree)
+    StructuralTree.reconcile(before.tree, after.tree, { pairLoneRefless: true })
   );
   const lines: string[] = [];
   for (const old of before.objects)
