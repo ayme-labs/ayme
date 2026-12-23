@@ -132,7 +132,27 @@ ayme answers with what changed, so it needs some wait. Playwright and plain agen
 
 ayme watches [DOM mutations and transition, animation, scroll and resize events](https://github.com/ayme-labs/ayme/blob/ad4c978cdecebc54b94bab4409bd053a0b443f0a/packages/ayme/src/in-page/page/activity.ts), and [waits for 250 ms without one](https://github.com/ayme-labs/ayme/blob/ad4c978cdecebc54b94bab4409bd053a0b443f0a/packages/core/src/observation/waitForSettled.ts), [after every action](https://github.com/ayme-labs/ayme/blob/ad4c978cdecebc54b94bab4409bd053a0b443f0a/packages/ayme/src/in-page/page/actions.ts) (#1043 names this file's old path). No ADR in force sets these times: [ADR-0024](https://github.com/ayme-labs/ayme/blob/ad4c978cdecebc54b94bab4409bd053a0b443f0a/docs/adr/retired/0024-core-owns-the-meaning-of-a-settled-page.md), which gave core the rule, is retired, and gave no reason for 250 ms.
 
-**A gap I found on the way:** a transition longer than 250 ms does not keep the page unsettled. The browser sends an event when it starts and when it ends, and nothing between. On a 400 ms transition, a copy of ayme's rule went quiet at 279 ms with the transition still running. This is a copy of the rule on my page, not ayme itself. `document.getAnimations()` still listed the transition at that moment, so it could close the gap.
+**A gap I found on the way:** ayme answers `settled: true` while a CSS transition or animation longer than 250 ms still runs. The browser sends an event when it starts and when it ends, and nothing between, so the 250 ms pass in the middle.
+
+I ran this on ayme itself at `ad4c978`: a throwaway runtime test called a Page Object Tool that clicks a menu button, once per case, in headless Chromium. Every run in the first four rows answered `settled: true` after 370 to 393 ms. The page, read right after the answer, was 327 to 336 ms past the click, with the motion still running.
+
+| The click starts                                                                                        | What `changes` showed                                            | What was missing                                            |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------- |
+| a menu of three items growing from height 0, 400 ms                                                     | all three items, menu at 90 of 120 px                            | nothing                                                     |
+| the same over 1 s or 3 s, or as a 1 s animation                                                         | **one item of three**                                            | the two items still clipped                                 |
+| a menu sliding in over 400 ms or 1 s, or fading in over 1 s                                             | all three items, though off its place or see-through             | nothing                                                     |
+| a menu that gets its items on `transitionend`, 400 ms, 1 s or 3 s; or a list that is removed on it, 1 s | only the change made at the click                                | **the end state**: no items, or the closed list still there |
+| an endless spinner, 1 s a turn                                                                          | `settled: true` after 393 ms, the label the click changed        | nothing                                                     |
+| an endless spinner, 200 ms a turn                                                                       | **`settled: false` after 2,091 ms**, the label the click changed | nothing                                                     |
+
+So the agent gets a state from the middle, marked as settled. It matters when content appears, is uncovered or goes away as the motion ends. A menu whose items are all in place from the start reads right.
+
+No test or comment I found says this is on purpose. `waitForSettled` says only that work starting after the quiet window is not seen; this motion starts before it. An early test expected `settled: true` for a dialog with a 300 ms fade, but not that the fade had ended; it went away with the Browser Tools in [#1648 "feat!: remove the structural view, the Browser Tools, the Custom Tools and the Change Record"](https://github.com/ayme-labs/ayme/pull/1648).
+
+**Closing it** (inference, not built): `document.getAnimations()` listed the running motion in every one of these runs. Before it answers, ayme could wait until no animation with an end is running.
+
+- **Endless spinner:** it has no end (`getComputedTiming().endTime` is `Infinity`), so skipping those costs such a page nothing. Without that skip, every action there would take the full 2 s and answer `settled: false`. The same check could stop a fast spinner from costing 2 s, as it does today.
+- **Finite motion:** the action waits until the motion ends plus the quiet window, about 650 ms for a 400 ms menu instead of 250 ms. Motion longer than about 1.75 s would answer `settled: false` at 2 s, which is true but slower. A long finite one, such as a 10 s progress bar, would slow every action while it runs.
 
 ### The options
 
