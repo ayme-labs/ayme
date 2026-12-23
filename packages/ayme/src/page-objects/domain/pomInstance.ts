@@ -82,25 +82,33 @@ export type PomInstanceObservation = {
   /** How many elements its root locator matched; 0 when it answered none. */
   rootCount?: number;
   /**
+   * What its class's availability predicate answered, asked only while the
+   * instance is present; undefined without one.
+   */
+  classAnswer?: PredicateAnswer;
+  /**
    * What each action's availability predicate answered, by method name.
-   * Asked only while the instance is present and a click would reach its
-   * root, if it has one; actions without one are absent.
+   * Asked only while the instance is present, its class's own predicate
+   * holds and a click would reach its root, if it has one; actions without
+   * one are absent.
    */
   predicates: ReadonlyMap<string, PredicateAnswer>;
 };
 
 /**
  * Package-internal: whether the action `methodName` can run on `instance`
- * now, by ADR-0062's precedence: an absent Page Object, then a root a click
- * would not reach, then the action's predicate. It reads only the
- * observation.
+ * now, by precedence: an absent Page Object, then the class's own predicate,
+ * then a root a click would not reach, then the action's predicate. It reads
+ * only the observation.
  */
 export function availabilityOf(
   instance: PomInstanceObservation,
   methodName: string
 ): ToolAvailability {
-  const { root } = instance;
+  const { root, classAnswer } = instance;
   if (!instance.present) return { present: false, available: false };
+  if (classAnswer?.available === false)
+    return { present: true, available: false, reason: classAnswer.reason };
   if (root !== undefined && !root.available)
     return {
       present: true,
@@ -140,6 +148,8 @@ export function sameInstance(
     left.present === right.present &&
     sameSentences(left, right) &&
     sameRoot(left.root, right.root) &&
+    left.classAnswer?.available === right.classAnswer?.available &&
+    left.classAnswer?.reason === right.classAnswer?.reason &&
     left.predicates.size === right.predicates.size &&
     [...left.predicates].every(([methodName, answer]) => {
       const other = right.predicates.get(methodName);
@@ -157,6 +167,7 @@ export function failuresOf(
 ): PageObjectCodeFailure[] {
   return [
     ...(instance.threw ? [instance.threw] : []),
+    ...(instance.classAnswer?.failure ? [instance.classAnswer.failure] : []),
     ...[...instance.predicates.values()].flatMap(({ failure }) =>
       failure ? [failure] : []
     ),

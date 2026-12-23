@@ -7,6 +7,7 @@ import { isElementVisible } from "virtual:ayme-aria-snapshot";
 
 import type { ReachMeasurement, RootState } from "../../shared";
 import type { HostKey } from "./install";
+import type { ReachMode } from "./reach";
 
 export type { RootState };
 
@@ -15,6 +16,7 @@ export type ProbeRequest = {
   label: string;
   /** The probe run this probe belongs to; without one the probe labels nothing. */
   round?: number;
+  mode?: ReachMode;
 };
 
 type Entry = { label: string; element: WeakRef<Element>; present: boolean };
@@ -37,7 +39,7 @@ export type LabelledRoots = {
  * probe runs, so a capture always reads the roots of one whole run.
  */
 export function createRoots(deps: {
-  measure(element: Element): ReachMeasurement;
+  measure(element: Element, mode?: ReachMode): ReachMeasurement;
   nameOf(element: Element): string;
 }) {
   const tables = new Map<HostKey, Table>();
@@ -48,11 +50,14 @@ export function createRoots(deps: {
     return table;
   }
 
-  function observe(element: Element): Omit<RootState, "count"> {
+  function observe(
+    element: Element,
+    mode: ReachMode
+  ): Omit<RootState, "count"> {
     const ref = deps.nameOf(element);
     // `locator.isVisible()`'s visibility, then reach as the layout stands.
     const measurement = isElementVisible(element)
-      ? deps.measure(element)
+      ? deps.measure(element, mode)
       : undefined;
     if (!measurement?.present) return { present: false, available: false, ref };
     const { available, inTheWay } = measurement;
@@ -69,7 +74,7 @@ export function createRoots(deps: {
     probe(
       host: HostKey,
       elements: readonly Element[],
-      { label, round }: ProbeRequest
+      { label, round, mode }: ProbeRequest
     ): RootState {
       const [element] = elements;
       if (elements.length !== 1 || !element)
@@ -78,7 +83,7 @@ export function createRoots(deps: {
           present: false,
           available: false,
         };
-      const state = observe(element);
+      const state = observe(element, mode);
       if (round !== undefined) {
         const table = tableOf(host);
         if (table.building?.round !== round)

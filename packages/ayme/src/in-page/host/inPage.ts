@@ -42,6 +42,10 @@ export type {
   RootState,
 } from "../page/install";
 
+/** SPIKE: see `ReachMode`. Undefined in a page, which has no environment. */
+const reachMode = () =>
+  typeof process === "undefined" ? undefined : process.env.AYME_REACH;
+
 const gone: ReachMeasurement = { present: false, available: false };
 const reached: ReachMeasurement = { present: true, available: true };
 
@@ -411,7 +415,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       async measureReach(ref, { atCall = false } = {}) {
         const measure = (stage: ReachRequest["stage"]) =>
-          call<ReachAnswer>("measure", [{ ref, stage }]);
+          call<ReachAnswer>("measure", [{ ref, stage, mode: reachMode() }]);
         const answered = (answer: ReachAnswer): ReachMeasurement =>
           answer.kind === "measured" && answer.measurement !== "scroll"
             ? answer.measurement
@@ -431,7 +435,11 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       async probe(root, label) {
         const round = watcher.round;
-        const request = { label, ...(round !== undefined && { round }) };
+        const request = {
+          label,
+          mode: reachMode(),
+          ...(round !== undefined && { round }),
+        };
         return callOn<RootState>(root, "probe", request);
       },
       mint: (target) => callOn<string[]>(target, "mint"),
