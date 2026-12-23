@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   browser,
   projectPlaywright,
@@ -13,6 +10,7 @@ import { SessionBrowser } from "../../../session/application";
 import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import { devToolsAddress } from "../devToolsAddress";
+import { profileFolder } from "../profileFolder";
 import {
   projectSettings,
   type SessionPlaywrightSettings,
@@ -25,18 +23,6 @@ const startFailed = (what: string) => (cause: unknown) =>
   new SessionStartError(
     `${what} ${cause instanceof Error ? cause.message : String(cause)}`
   );
-
-/** A folder of its own for the browser's profile, removed with it. */
-const profileFolder = Effect.acquireRelease(
-  Effect.tryPromise({
-    try: () => mkdtemp(join(tmpdir(), "ayme-session-")),
-    catch: startFailed("The browser's profile folder could not be made."),
-  }),
-  (folder) =>
-    Effect.promise(() =>
-      rm(folder, { recursive: true, force: true }).catch(() => {})
-    )
-);
 
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {
