@@ -1115,6 +1115,9 @@ async function openPage(
         return highlight(request);
       case "waitForSettled":
         return settle(request);
+      default:
+        // A request with no case would go unanswered in silence.
+        return request satisfies never;
     }
   }
 

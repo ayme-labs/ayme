@@ -308,6 +308,9 @@ export async function startScriptedRecorder(
           tell({ kind: "highlighted", highlight: request.highlight, found });
         return;
       }
+      default:
+        // A request with no case would go unanswered in silence.
+        return request satisfies never;
     }
   };
 

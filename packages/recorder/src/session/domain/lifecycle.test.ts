@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import type { EntryId, RecorderPhase } from "../../contract";
 import {
@@ -20,6 +20,8 @@ import {
   STORAGE_SAVE_LIMIT_MS,
   TRACE_STOP_LIMIT_MS,
   WRAP_UP_LIMIT_MS,
+  type BrowserRequest,
+  type BrowserSignal,
   type Happening,
   type LifecycleState,
   type ArrivalId,
@@ -381,6 +383,30 @@ function run(happened: readonly Happening[], from = initialState) {
   }
   return { state: shown(state), todo, showing };
 }
+
+/** Each part of `T`, however deep, that is an `X`; never when it has none. */
+type PartsOf<T, X> = T extends X
+  ? T
+  : T extends string | number | boolean | null | undefined
+    ? never
+    : T extends readonly (infer Item)[]
+      ? PartsOf<Item, X>
+      : T extends object
+        ? { [Key in keyof T]-?: PartsOf<T[Key], X> }[keyof T]
+        : never;
+
+// Held by the type check: these fail `pnpm typecheck`, not the run.
+describe("the lifecycle's words", () => {
+  it("ask and tell of the browser in plain data: no function, and so no object of Playwright's or Effect's", () => {
+    type Code = ((...args: never) => unknown) | symbol;
+    expectTypeOf<PartsOf<BrowserRequest, Code>>().toBeNever();
+    expectTypeOf<PartsOf<BrowserSignal, Code>>().toBeNever();
+  });
+
+  it("keep no entry in the state, nor the id of one: entries are the timeline's", () => {
+    expectTypeOf<PartsOf<LifecycleState, EntryId>>().toBeNever();
+  });
+});
 
 describe("the lifecycle", () => {
   it("starts not recording", () => {

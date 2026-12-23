@@ -169,7 +169,7 @@ it(
 );
 
 it(
-  "lint keeps Effect out of the pure rules, the contract and the front door",
+  "lint keeps Effect out of the pure rules, the contract, the server and the front door",
   slow,
   async () => {
     const effectFree = [expect.stringContaining("No Effect here")];
@@ -177,6 +177,7 @@ it(
       "src/contract/misplaced.ts",
       "src/timeline/domain/misplaced.ts",
       "src/session/domain/misplaced.ts",
+      "src/server/infrastructure/misplaced.ts",
       "src/index.ts",
     ])
       expect(
@@ -318,6 +319,8 @@ const typesOnly = "may import types only";
 const quoted = "Write the module in import() as a quoted string";
 const ownDoor = "Inside a slice, import the module itself";
 const noWindow = "The engine imports nothing of the window";
+const byTheHandle = "The server reaches the recorder only through the handle";
+const noSecondProgram = "The engine starts no second program";
 
 // Each import the layout refuses, in a form beyond a static import: the file,
 // its code and the message.
@@ -457,6 +460,28 @@ const refusals: [path: string, code: string, message: string][] = [
     "testing/engine/misplaced.ts",
     'export const load = () => import("../../src/engine");',
     ownDoor,
+  ],
+  // The server, past the handle it is attached to.
+  [
+    "src/server/infrastructure/misplaced.ts",
+    'export { RecorderSession } from "../../session/application";',
+    byTheHandle,
+  ],
+  [
+    "src/server/infrastructure/misplaced.ts",
+    'export type Misplaced = import("../../session/application").RecorderSession;',
+    byTheHandle,
+  ],
+  // A second program, as the stock trace tool.
+  [
+    "src/playwright/infrastructure/misplaced.ts",
+    'export { execFile } from "node:child_process";',
+    noSecondProgram,
+  ],
+  [
+    "src/timeline/infrastructure/misplaced.ts",
+    'export const load = () => import("child_process");',
+    noSecondProgram,
   ],
   // Plain logic in any folder of the playwright slice's infrastructure, by
   // any relative path.
