@@ -35,6 +35,7 @@ function timeLeft(animation: Animation): number[] {
   // One a scroll drives has no time of its own, and the scroll is activity.
   if (
     playState !== "running" ||
+    playbackRate === 0 ||
     typeof end !== "number" ||
     typeof currentTime !== "number"
   )

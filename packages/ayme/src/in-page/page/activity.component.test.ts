@@ -54,7 +54,24 @@ const quarterLater = { delay: 250, duration: 750 };
 it.each([
   ["one that plays, its delay included", quarterLater, () => {}, [1_000]],
   ["one at twice the speed", 1_000, (it) => (it.playbackRate = 2), [500]],
-  ["one that plays backwards", 1_000, (it) => it.reverse(), [1_000]],
+  [
+    "one that plays backwards",
+    1_000,
+    (it) => {
+      it.currentTime = 600;
+      it.playbackRate = -1;
+    },
+    [600],
+  ],
+  [
+    "one at no speed that holds its last state",
+    { duration: 1_000, fill: "forwards" },
+    (it) => {
+      it.playbackRate = 0;
+      it.currentTime = 1_500;
+    },
+    [],
+  ],
   [
     "one without an end",
     { duration: 1_000, iterations: Infinity },
@@ -86,7 +103,7 @@ it.each([
 
     expect(underWay).toHaveLength(left.length);
     underWay.forEach((ms, index) => {
-      expect(ms).toBeLessThanOrEqual(left[index]!);
+      expect(Math.round(ms)).toBeLessThanOrEqual(left[index]!);
       expect(ms).toBeGreaterThanOrEqual(left[index]! - 200);
     });
   }
