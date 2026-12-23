@@ -7,7 +7,6 @@ import { Effect, Layer } from "effect";
 import type { Browser, BrowserContext } from "playwright-core";
 
 import { SessionBrowser } from "../../../session/application";
-import { SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import { devToolsAddress } from "../devToolsAddress";
 import { profileFolder } from "../profileFolder";
@@ -16,13 +15,8 @@ import {
   type SessionPlaywrightSettings,
   unappliedOnJoin,
 } from "../projectSettings";
-import { sessionStartError } from "../startErrors";
+import { sessionStartError, startFailed } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
-
-const startFailed = (what: string) => (cause: unknown) =>
-  new SessionStartError(
-    `${what} ${cause instanceof Error ? cause.message : String(cause)}`
-  );
 
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {
