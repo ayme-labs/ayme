@@ -14,6 +14,7 @@ export type CallName =
   | "measure"
   | "begin"
   | "settle"
+  | "requests"
   | "watch"
   | "changes"
   | "endRound"

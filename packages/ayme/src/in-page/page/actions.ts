@@ -30,6 +30,10 @@ type InFlight = {
   loading?: string;
   /** Ends its Settled Page wait early. */
   stopWaiting?: () => void;
+  /** Whether a request the action started is still unanswered, as its host says. */
+  requestsOpen?: boolean;
+  /** Tells its Settled Page wait of activity. */
+  heard?: () => void;
 };
 
 const clock: MonotonicClock = {
@@ -68,7 +72,14 @@ export function createActions({
         const waiting = new AbortController();
         inFlight.stopWaiting = () => waiting.abort();
         const { stable } = await waitForSettled({
-          activity,
+          activity: {
+            subscribe(onActivity) {
+              inFlight.heard = onActivity;
+              return activity.subscribe(onActivity);
+            },
+            underWay: () => activity.underWay?.() ?? [],
+            waiting: () => inFlight.requestsOpen === true,
+          },
           clock,
           quietMs: SETTLED_PAGE_QUIET_MS,
           deadlineMs: SETTLED_PAGE_DEADLINE_MS,
@@ -78,6 +89,18 @@ export function createActions({
       } finally {
         actions.delete(action);
       }
+    },
+
+    /**
+     * A request that `host`'s `action` started began or ended: whether any
+     * is still unanswered. Either is activity, since a page renders what a
+     * request brought after it came.
+     */
+    requests(host: HostKey, action: number, open: boolean): void {
+      const inFlight = actions.get(action);
+      if (inFlight?.host !== host) return;
+      inFlight.requestsOpen = open;
+      inFlight.heard?.();
     },
 
     /**

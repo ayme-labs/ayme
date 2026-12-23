@@ -22,7 +22,8 @@ export const SETTLED_PAGE_DEADLINE_MS = 2_000;
  * What `activity` says is under way counts as activity until it ends, unless
  * that is at or after the deadline: waiting could not show its end, and an
  * endless spinner or a message's five-second countdown would make every
- * action take the whole deadline.
+ * action take the whole deadline. While `activity` says the page is waiting
+ * for something with no known end, the page is not quiet.
  */
 export function waitForSettled(options: {
   activity: PageActivitySource;
@@ -91,6 +92,8 @@ export function waitForSettled(options: {
       if (finished) return;
       clearTimeout(quietTimer);
       if (untilQuiet() <= 0) {
+        // The end of what it waits for is activity, which checks again.
+        if (activity.waiting?.()) return;
         const left = longestUnderWay();
         if (left === undefined) {
           finish("quiet");

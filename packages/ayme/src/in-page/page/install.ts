@@ -130,6 +130,8 @@ export type Slot = {
   begin(host: HostKey): Begun;
   /** The Settled Page after `host`'s `action`, or the load that ended it. */
   settle(host: HostKey, action: number): Promise<Settled>;
+  /** Whether a request `host`'s `action` started is still unanswered, as the host sees it. */
+  requests(host: HostKey, action: number, open: boolean): void;
   /**
    * The ref each of `refs` names its element by now, in the order given: a
    * ref a probe or a reach gave before a capture marked the element gives way
@@ -316,6 +318,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     },
     begin: actions.begin,
     settle: actions.settle,
+    requests: actions.requests,
     queryRef: refs.queryRef,
     currentRefs: (_host: HostKey, asked: readonly string[]) =>
       asked.map(refs.currentRefOf),

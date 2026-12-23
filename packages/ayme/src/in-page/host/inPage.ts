@@ -7,6 +7,8 @@ import {
 } from "virtual:ayme-in-page";
 import { selectorForRef } from "@ayme-dev/core/structural-observation";
 
+import { followRequests } from "./requests";
+
 import { version as packageVersion } from "../../../package.json";
 import {
   AymeError,
@@ -162,6 +164,9 @@ export type InPageAction = {
    * call into the page, held while the page goes quiet.
    * Answers at once when a full load starts. Never throws what `perform`
    * throws: that comes back as `threw`, once the page settled.
+   *
+   * The page is not settled while a request that started since `perform` did
+   * is unanswered (`followRequests`).
    *
    * It waits for nothing else, so an action's own waits are the only ones a
    * Page Object author reasons about: waiting for the screen an action
@@ -330,6 +335,23 @@ export function createInPageHost(version = packageVersion): InPageHost {
         : { loading: page.url() };
     }
 
+    /** Tells `action` in `document` whether a request it started is unanswered. */
+    async function tellRequests(
+      document: DocumentToken,
+      action: number,
+      open: boolean
+    ): Promise<void> {
+      await page.evaluate(callInPage, {
+        version,
+        host,
+        binding,
+        token: document,
+        strict: true,
+        name: "requests" as const,
+        args: [action, open],
+      });
+    }
+
     function action({ action }: Begun, document: DocumentToken): InPageAction {
       let performed = false;
       const key = `${document} ${action}`;
@@ -350,14 +372,22 @@ export function createInPageHost(version = packageVersion): InPageHost {
             let done:
               | { kind: "settled"; result: T }
               | { kind: "threw"; error: unknown };
+            const unfollow = followRequests(page, (open) =>
+              tellRequests(document, action, open)
+            );
             try {
-              done = { kind: "settled", result: await perform() };
-            } catch (error) {
-              done = { kind: "threw", error };
+              try {
+                done = { kind: "settled", result: await perform() };
+              } catch (error) {
+                done = { kind: "threw", error };
+              }
+              const settled = await settle(document, action);
+              if ("loading" in settled)
+                return loading({ url: settled.loading });
+              return { ...done, stable: settled.stable };
+            } finally {
+              unfollow();
             }
-            const settled = await settle(document, action);
-            if ("loading" in settled) return loading({ url: settled.loading });
-            return { ...done, stable: settled.stable };
           })();
           try {
             return await Promise.race([settling, loadStarted.then(loading)]);

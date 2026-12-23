@@ -182,4 +182,96 @@ describe("A Page Object Action's Settled Page wait", () => {
       expect(answer).toEqual(allItems);
     });
   });
+
+  describe("while a request the action started is unanswered", () => {
+    /**
+     * Clicks a button of a page that runs `click` then, and answers as an
+     * agent gets it. The page's `/late` is answered after 500 ms, its
+     * `/never` never, and its `/late.js` after 500 ms, with a script that
+     * lists an order.
+     */
+    async function pressing(click: string, atStart = "") {
+      const page = await pageShowing(
+        `<button id="button">Order</button><p id="state">none</p><script>
+          const list = () => (document.querySelector("#state").textContent = "Order 1");
+          ${atStart};
+          document.querySelector("#button").onclick = () => { ${click} };
+        </script>`,
+        { url: "/orders" }
+      );
+      await page.route(/\/late/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await route
+          .fulfill({ contentType: "text/javascript", body: "list()" })
+          .catch(() => {});
+      });
+      await page.route(/\/never/, () => {});
+      class OrdersPage {
+        state;
+        constructor(readonly page: Page) {
+          this.state = page.locator("#state");
+        }
+        async order() {
+          await this.page.locator("#button").click();
+        }
+      }
+      compiled(OrdersPage, {
+        className: "OrdersPage",
+        tools: [action("OrdersPage.order")],
+        members: [{ memberName: "state", kind: "locator", access: "field" }],
+        components: [],
+      });
+      const ayme = await hostOn(page, [OrdersPage]);
+      await observePageObjects(ayme);
+      return agentCall(ayme, "OrdersPage.order", {});
+    }
+    const ordered = {
+      settled: true,
+      changes: expect.stringContaining("Order 1") as string,
+    };
+
+    it.each([
+      ["a fetch", `fetch("/late").then(list)`],
+      [
+        "an XMLHttpRequest",
+        `const xhr = new XMLHttpRequest(); xhr.onload = list; xhr.open("POST", "/late"); xhr.send()`,
+      ],
+      [
+        "a script",
+        `document.head.append(Object.assign(document.createElement("script"), { src: "/late.js" }))`,
+      ],
+      [
+        "one fetch after another",
+        `fetch("/late").then(() => fetch("/late")).then(list)`,
+      ],
+    ])("shows what %s brought", async (_what, click) => {
+      expect(await pressing(click)).toEqual(ordered);
+    });
+
+    it("answers not settled, with the changes so far, when no answer comes in time", async () => {
+      expect(await pressing(`list(); fetch("/never")`)).toEqual({
+        ...ordered,
+        settled: false,
+      });
+    });
+
+    it("answers the full load that a request's answer starts", async () => {
+      expect(
+        await pressing(`fetch("/late").then(() => (location.href = "/next"))`)
+      ).toMatchObject({ settled: false });
+    });
+
+    it.each([
+      ["a request from before the action", "list()", `fetch("/never")`],
+      ["a request that failed", `list(); fetch("http://127.0.0.1:1/")`, ""],
+      [
+        "a frame's request",
+        `list(); document.body.append(Object.assign(document.createElement("iframe"), { srcdoc: "<script>fetch('/never')<\\/script>" }))`,
+        "",
+      ],
+      ["an image", `list(); new Image().src = "/never"`, ""],
+    ])("does not wait for %s", async (_what, click, atStart) => {
+      expect(await pressing(click, atStart)).toEqual(ordered);
+    });
+  });
 });
