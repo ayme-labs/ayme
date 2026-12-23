@@ -1391,6 +1391,12 @@ async function openPage(
     modeChanges = done.catch(() => {});
     return done;
   };
+  /** Switches Playwright's recorder back to recording, if it still picks. */
+  const stopPicking = () =>
+    inModeOrder(async () => {
+      if (recorderMode?.mode() === PICKING_MODE)
+        await recorderMode.setMode("recording");
+    });
 
   /**
    * Has Playwright's recorder pick an element, or stop picking, and every
@@ -1408,10 +1414,7 @@ async function openPage(
         ])
       );
     if (!on) {
-      await inModeOrder(async () => {
-        if (recorderMode?.mode() === PICKING_MODE)
-          await recorderMode.setMode("recording");
-      });
+      await stopPicking();
       return void (await gates(false));
     }
     if (!recorderMode)
@@ -1427,6 +1430,9 @@ async function openPage(
   async function startPlaywrightRecorder() {
     await startRecording!({
       actionAdded: (reported, action) => {
+        // Playwright goes back to recording by itself only after a pick in
+        // the top document: it drops the switch a frame asks for (#1808).
+        if (action.name === "assertVisible") void stopPicking().catch(() => {});
         const pageId = idOf.get(reported);
         if (!pageId) return;
         // What it names is read now, before anything else happens.
