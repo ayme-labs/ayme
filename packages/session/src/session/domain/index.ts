@@ -29,6 +29,7 @@ export {
   unanswerable,
   unknownRequest,
   rebuildFailedLine,
+  refusedUrlNote,
   swapRefusedLine,
   unwatchedLine,
   withBuildLine,
@@ -53,6 +54,7 @@ export {
   showsWindow,
   windowAnswer,
   inspectorEnded,
+  notedRuns,
   type InspectorEvent,
   type InspectorRequest,
 } from "./inspector";

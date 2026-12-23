@@ -49,6 +49,8 @@ const failedOnItem: Run = {
   arguments: {},
   status: "failed",
   error: "TimeoutError: no element",
+  cause: "Error: locator.click: Timeout 1000ms exceeded.",
+  note: "ayme attach does not give the browser baseURL.",
   startedAt: 500,
   durationMs: 1_000,
   interactions: [],

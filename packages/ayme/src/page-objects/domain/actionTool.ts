@@ -1,3 +1,8 @@
+import {
+  toolInputViolations,
+  type SchemaViolation,
+} from "@ayme-dev/core/tool-input";
+
 import type {
   JsonSchema,
   NamedToolParameter,
@@ -52,21 +57,42 @@ export function typeRequires(field: NamedToolParameter): boolean {
   return !inputParameter(field, false).optional;
 }
 
-/** Where an input breaks a rule its schema cannot state, and how. */
-export type InputViolation = { path: string; message: string };
+/**
+ * Every way an input breaks what a Page Object Tool accepts: its schema,
+ * then the rule a defaulted pattern keeps beside it. `parameters` are the
+ * action's own. A `rooted` tool takes them under `args`, so their paths
+ * start there.
+ */
+export function actionInputViolations(
+  tool: {
+    inputSchema: JsonSchema;
+    parameters: readonly ToolParameter[];
+    rooted?: boolean;
+  },
+  input: unknown
+): SchemaViolation[] {
+  const args = tool.rooted ? (input as { args?: unknown } | null)?.args : input;
+  return [
+    ...toolInputViolations(tool.inputSchema, input),
+    ...patternViolations(
+      tool.parameters,
+      args ?? {},
+      tool.rooted ? "args." : ""
+    ),
+  ];
+}
 
 /**
- * How the input breaks the rule a defaulted pattern keeps beside its
+ * How the arguments break the rule a defaulted pattern keeps beside its
  * schema, which leaves each of its fields optional: all or nothing. Given
- * any of its fields, it needs every one its type requires, named under
- * `prefix`, as in a rooted action's `args`.
+ * any of its fields, it needs every one its type requires.
  */
-export function patternViolations(
+function patternViolations(
   parameters: readonly ToolParameter[],
-  input: Readonly<Record<string, unknown>>,
-  prefix?: string
-): InputViolation[] {
-  const given = (name: string) => Object.hasOwn(input, name);
+  args: object,
+  prefix: string
+): SchemaViolation[] {
+  const given = (name: string) => Object.hasOwn(args, name);
   return parameters.flatMap((parameter) => {
     if (!("destructured" in parameter) || !parameter.optional) return [];
     const first = parameter.fields.find((field) => given(field.name));
@@ -74,7 +100,7 @@ export function patternViolations(
     return parameter.fields
       .filter((field) => typeRequires(field) && !given(field.name))
       .map((field) => ({
-        path: prefix === undefined ? field.name : `${prefix}.${field.name}`,
+        path: `${prefix}${field.name}`,
         message: `is required when ${first.name} is given`,
       }));
   });
