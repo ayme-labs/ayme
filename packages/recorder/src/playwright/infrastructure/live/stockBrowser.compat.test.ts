@@ -211,10 +211,14 @@ async function onStockPlaywright(
     allContexts = () => connection.contexts();
   }
   const opensAt = startRecording ? "about:blank" : url;
-  const page = contexts
-    .flatMap((context) => context.pages())
-    .find((candidate) => candidate.url() === opensAt);
-  if (!page) throw new Error(`No page at ${url} in the recorded browser.`);
+  const pageThere = () =>
+    contexts
+      .flatMap((context) => context.pages())
+      .find((candidate) => candidate.url() === opensAt);
+  // The recorder does not wait for its page to load. A test does.
+  await expect.poll(pageThere, { timeout: 10_000 }).toBeDefined();
+  const page = pageThere()!;
+  await page.waitForLoadState();
   const session = await page.context().newCDPSession(page);
   const mouse = (
     type: string,

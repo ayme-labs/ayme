@@ -994,8 +994,9 @@ async function openPage(
     const page = await context.newPage();
     if (start.afterRecord) opening = { page, url: start.url };
     // A page that does not load is no reason to stop: the browser shows the
-    // error, and the person can go elsewhere or close it.
-    else await page.goto(start.url).catch(() => {});
+    // error, and the person can go elsewhere or close it. Nor is one that
+    // loads slowly a reason to keep them waiting for the recorder.
+    else void page.goto(start.url).catch(() => {});
   } else {
     // Scripts for new documents never run in one that is loaded already:
     // the attached page's documents get them now, the same way.
