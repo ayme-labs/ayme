@@ -37,14 +37,6 @@ export type Interaction = Readonly<{
 }>;
 
 /**
- * Package-internal: whether `member` was read from a collection, whose
- * index names its element only as the member was read.
- */
-export function isCollectionElement(member: string): boolean {
-  return /\[\d+\]/.test(member);
-}
-
-/**
  * Package-internal: the Interaction a call on the runtime's Page is, or
  * undefined for a call that is not one. The Playwright call table says
  * which calls are, and where their element and value sit.

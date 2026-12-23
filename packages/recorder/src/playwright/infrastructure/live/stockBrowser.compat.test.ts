@@ -29,7 +29,7 @@ import {
   type Page,
 } from "playwright-core";
 import { afterEach, expect, it, vi } from "vitest";
-import { projectPlaywright, projectPlaywrightCli } from "@ayme-dev/browser";
+import { projectPlaywright } from "@ayme-dev/browser";
 
 import { RecordedBrowser } from "../../../session/application";
 import type {
@@ -77,6 +77,10 @@ const projectDir =
 const underTest = await Effect.runPromise(projectPlaywright(projectDir));
 const { chromium: projectChromium } = underTest.playwright;
 
+/** Its command line. npm installs playwright-core beside `playwright`, and it
+ * is the one Playwright this package has itself. */
+const stockCli = join(projectDir, "node_modules/playwright-core/cli.js");
+
 /** A recorded browser on stock Playwright, as the engine sees it. */
 type Harness = {
   /** Takes the ids a test writes by hand, as the browser's requests carry
@@ -101,6 +105,10 @@ type Harness = {
     button?: "left" | "right" | "middle",
     count?: number
   ): Promise<void>;
+  /** The adapter's own word of the recorder window it opened. */
+  readonly windowClosed: Promise<void> | undefined;
+  /** Every page of the browser, over the test's own connection. */
+  pages(): readonly Page[];
   /** Closes the layer's scope, as the end of a recorder does. */
   letGo(): Promise<void>;
 };
@@ -126,9 +134,12 @@ async function onStockPlaywright(
   html: string,
   {
     startRecording = false,
+    window = false,
     storage,
   }: {
     startRecording?: boolean;
+    /** Opens the served page as the recorder window too, at /window. */
+    window?: boolean;
     storage?: (
       url: string
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
@@ -173,6 +184,7 @@ async function onStockPlaywright(
           headless: true,
           debugPort,
           ...(startRecording ? { startRecording } : {}),
+          ...(window ? { windowUrl: `${url}window` } : {}),
           ...storageFiles,
         })
   );
@@ -188,6 +200,7 @@ async function onStockPlaywright(
   );
 
   let contexts: BrowserContext[];
+  let allContexts = () => contexts;
   if (running) contexts = [running];
   else {
     const connection = await chromium.connectOverCDP(
@@ -195,12 +208,17 @@ async function onStockPlaywright(
     );
     ends.push(() => connection.close());
     contexts = connection.contexts();
+    allContexts = () => connection.contexts();
   }
   const opensAt = startRecording ? "about:blank" : url;
-  const page = contexts
-    .flatMap((context) => context.pages())
-    .find((candidate) => candidate.url() === opensAt);
-  if (!page) throw new Error(`No page at ${url} in the recorded browser.`);
+  const pageThere = () =>
+    contexts
+      .flatMap((context) => context.pages())
+      .find((candidate) => candidate.url() === opensAt);
+  // The recorder does not wait for its page to load. A test does.
+  await expect.poll(pageThere, { timeout: 10_000 }).toBeDefined();
+  const page = pageThere()!;
+  await page.waitForLoadState();
   const session = await page.context().newCDPSession(page);
   const mouse = (
     type: string,
@@ -242,6 +260,8 @@ async function onStockPlaywright(
       await mouse("mousePressed", at, pressed, button, count);
       await mouse("mouseReleased", at, 0, button, count);
     },
+    windowClosed: browser.windowClosed,
+    pages: () => allContexts().flatMap((context) => context.pages()),
     letGo: () => runtime.dispose(),
   };
 }
@@ -309,6 +329,79 @@ it("starts Playwright's recorder, which reports a person's click with its target
     new RegExp(`button "Second"[^\\n]*\\[ref=${report.target!.ref}\\]`)
   );
 });
+
+it.skipIf(attaching)(
+  "opens the recorder window beside the page, and tells once it is closed, while the page stays open",
+  { meta: { compatProjects: ["launch"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS, { window: true });
+    const recorderWindow = () =>
+      browser.pages().find((page) => page.url() === `${browser.url}window`);
+    await expect.poll(recorderWindow, { timeout: 10_000 }).toBeDefined();
+    let closed = false;
+    void browser.windowClosed!.then(() => (closed = true));
+    await browser.page.waitForTimeout(200);
+    expect(closed).toBe(false);
+
+    await recorderWindow()!.close();
+
+    await expect.poll(() => closed).toBe(true);
+    expect(browser.told.map(({ kind }) => kind)).not.toContain("pageClosed");
+  }
+);
+
+it.skipIf(attaching)(
+  "closes every recorded page in the middle of a recording, one with a dialog open and a popup among them, and leaves the browser and the recorder window open",
+  { meta: { compatProjects: ["launch"] } },
+  async () => {
+    const browser = await onStockPlaywright(
+      `<button id="delete" onclick="confirm('Delete Milk?')">Delete</button>
+      <script>addEventListener("beforeunload", (event) => event.preventDefault())</script>`,
+      { window: true }
+    );
+    const windowUrl = `${browser.url}window`;
+    const addresses = () => browser.pages().map((page) => page.url());
+    await expect.poll(addresses, { timeout: 10_000 }).toContain(windowUrl);
+    let closed = false;
+    void browser.windowClosed!.then(() => (closed = true));
+    const dialogs = dialogsOf(browser.page);
+    await browser.ask({ kind: "startTrace" });
+    await browser.toldOf("traceStarted");
+    await reporting(browser);
+    await browser.page.evaluate(
+      (url) => void window.open(url),
+      `${browser.url}popup`
+    );
+    await browser.toldOf("pageOpened", ({ page }) => page === "page_2");
+    await heldClickOn(browser, "#delete");
+    await dialogs.next();
+
+    await browser.ask({ kind: "closePages" });
+
+    await browser.toldOf("pageClosed", ({ pagesLeft }) => pagesLeft === 0);
+    await expect.poll(addresses).toEqual([windowUrl]);
+    await browser.pages()[0]!.waitForTimeout(200);
+    expect(closed).toBe(false);
+    expect(await browser.pages()[0]!.locator("#delete").count()).toBe(1);
+    const told = browser.told.map(({ kind }) => kind);
+    expect(told.filter((kind) => kind === "pageClosed")).toHaveLength(2);
+    expect(told).not.toContain("browserGone");
+  }
+);
+
+it.runIf(attaching)(
+  "closes no page of a browser it attached to",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS);
+
+    await browser.ask({ kind: "closePages" });
+
+    await browser.page.waitForTimeout(500);
+    expect(browser.page.isClosed()).toBe(false);
+    expect(browser.told.map(({ kind }) => kind)).not.toContain("pageClosed");
+  }
+);
 
 it("reports the person's inputs in the order they were given", async () => {
   const browser = await onStockPlaywright(BUTTONS);
@@ -576,16 +669,12 @@ async function stockToolEvaluates(
   callId: string,
   expression: string
 ) {
-  const cli = projectPlaywrightCli(projectDir)!;
-  const { version } = JSON.parse(
-    await readFile(join(dirname(cli), "package.json"), "utf8")
-  ) as { version: string };
-  const [major, minor] = version.split(".").map(Number);
+  const [major, minor] = underTest.version.split(".").map(Number);
   const phase = major === 1 && minor! <= 62 ? "--name" : "--phase";
   // The tool keeps what it has opened in the folder it runs in.
   const cwd = await mkdtemp(join(tmpdir(), "ayme-recorder-compat-"));
   const tool = (...args: string[]) =>
-    promisify(execFile)(process.execPath, [cli, "trace", ...args], {
+    promisify(execFile)(process.execPath, [stockCli, "trace", ...args], {
       cwd,
       maxBuffer: 1 << 26,
     }).then(({ stdout }) => stdout);
@@ -611,10 +700,9 @@ const stockToolActions = (file: string) => stockToolList(file, "actions");
 const stockToolRequests = (file: string) => stockToolList(file, "requests");
 
 async function stockToolList(file: string, list: "actions" | "requests") {
-  const cli = projectPlaywrightCli(projectDir)!;
   const cwd = await mkdtemp(join(tmpdir(), "ayme-recorder-compat-"));
   const tool = (...args: string[]) =>
-    promisify(execFile)(process.execPath, [cli, "trace", ...args], {
+    promisify(execFile)(process.execPath, [stockCli, "trace", ...args], {
       cwd,
       maxBuffer: 1 << 26,
     }).then(({ stdout }) => stdout);

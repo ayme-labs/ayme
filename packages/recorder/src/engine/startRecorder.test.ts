@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { toolbarBridge } from "../server/infrastructure";
-import { stockOptionsOf, type RecorderOptions } from "./startRecorder";
+import {
+  stockOptionsOf,
+  windowSeen,
+  type RecorderOptions,
+} from "./startRecorder";
 
 // What `startRecorder` asks of the stock adapter, from the caller's options:
 // each decided here, apart from launching anything.
@@ -99,5 +103,19 @@ describe("what the stock adapter is asked for", () => {
       windowUrl: undefined,
       toolbar: undefined,
     });
+  });
+});
+
+describe("whether a person sees the window the browser opens", () => {
+  it("is so for a launched browser, unless it is headless or the recorder attached to it", () => {
+    const launch = (headless?: boolean): RecorderOptions => ({
+      projectDir: "/p",
+      browser: { launch: { url: "http://shop.test/", headless } },
+    });
+
+    expect(windowSeen(launch())).toBe(true);
+    expect(windowSeen(launch(false))).toBe(true);
+    expect(windowSeen(launch(true))).toBe(false);
+    expect(windowSeen({ projectDir: "/p", browser: attach })).toBe(false);
   });
 });

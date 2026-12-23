@@ -22,14 +22,6 @@ import {
 } from "./pomCompileError";
 import { createPomProgram, type PomProjectOptions } from "./pomProgram";
 
-/** A public method of a Page Object Model that is not a Page Object Action. */
-export type SkippedPomMethod = {
-  /** The declaring class and the method, e.g. `RunCard.fill`. */
-  name: string;
-  /** Why no schema describes its parameters, when one cannot be derived. */
-  unsupported?: string;
-};
-
 /**
  * Returns one manifest per marked class in the file, Page Object Children
  * included. A class that another manifest lists in `components` is a child,
@@ -44,15 +36,9 @@ export function derivePomManifests(
   return derivePomManifestsFromProgram(absoluteFileName, program);
 }
 
-/**
- * `onSkipped` receives the public methods of this file's Page Object Models
- * and their Page Object Children that are neither actions nor declared
- * Page Object Children.
- */
 export function derivePomManifestsFromProgram(
   fileName: string,
-  program: TypeScript.Program,
-  onSkipped?: (methods: SkippedPomMethod[]) => void
+  program: TypeScript.Program
 ): PomManifest[] {
   const absoluteFileName = path.resolve(fileName);
   const sourceFile = program.getSourceFile(absoluteFileName);
@@ -63,8 +49,6 @@ export function derivePomManifestsFromProgram(
 
   const checker = program.getTypeChecker();
   const manifests: PomManifest[] = [];
-  // A class can be both a top-level Page Object and a Child.
-  const reported = new Set<TypeScript.ClassDeclaration>();
 
   for (const declaration of sourceFile.statements) {
     if (
@@ -105,16 +89,8 @@ export function derivePomManifestsFromProgram(
     const { tools, ...rest } = manifest;
     // `components` before `tools`, as the manifest has always listed them.
     manifests.push({ ...rest, components: [...components.values()], tools });
-    reported.add(declaration);
-    for (const child of components.keys()) reported.add(child);
   }
 
-  if (onSkipped)
-    onSkipped(
-      [...reported].flatMap((declaration) =>
-        skippedMethods(checker, declaration)
-      )
-    );
   return manifests;
 }
 
@@ -126,9 +102,9 @@ type PomChild = {
 
 /**
  * The role of a Page Object member: a Page Object Child, a Page Object Action,
- * a public method that is neither, or nothing ayme reads. Markers decide:
- * `@ayme.child` and `@ayme.collection` declare a child, `@ayme.action` an
- * action, and an unmarked member is neither, whatever its type.
+ * or nothing ayme reads. Markers decide: `@ayme.child` and `@ayme.collection`
+ * declare a child, `@ayme.action` an action, and an unmarked member is
+ * neither, whatever its type.
  */
 type MemberRole =
   | { role: "child"; child: PomChild }
@@ -137,11 +113,6 @@ type MemberRole =
       member: TypeScript.MethodDeclaration;
       methodName: string;
       description: ToolDescription;
-    }
-  | {
-      role: "method";
-      member: TypeScript.MethodDeclaration;
-      methodName: string;
     };
 
 function memberRole(
@@ -161,9 +132,14 @@ function memberRole(
 
   if (!ts.isMethodDeclaration(member)) return undefined;
   const description = toolDescription(checker, member, memberName);
-  return description
-    ? { role: "action", member, methodName: memberName, description }
-    : { role: "method", member, methodName: memberName };
+  return (
+    description && {
+      role: "action",
+      member,
+      methodName: memberName,
+      description,
+    }
+  );
 }
 
 type ChildMarker = "child" | "collection";
@@ -568,27 +544,6 @@ function isAmbient(node: TypeScript.Node): boolean {
       return true;
   }
   return false;
-}
-
-function skippedMethods(
-  checker: TypeScript.TypeChecker,
-  declaration: TypeScript.ClassDeclaration
-): SkippedPomMethod[] {
-  return classMembers(checker, declaration).flatMap((member) => {
-    const role = memberRole(checker, member);
-    if (role?.role !== "method") return [];
-    // Named after the Page Object, as its tools are.
-    const className = declaration.name!.text;
-    const { methodName } = role;
-    const name = `${className}.${methodName}`;
-    try {
-      toolParameters(checker, role.member, className, methodName);
-    } catch (error) {
-      if (!(error instanceof UnsupportedParameterError)) throw error;
-      return [{ name, unsupported: error.reason }];
-    }
-    return [{ name }];
-  });
 }
 
 /**
@@ -1301,10 +1256,9 @@ function toolParameters(
     for (const { name, source } of fields) {
       const first = sources.get(name);
       if (first !== undefined)
-        throw new UnsupportedParameterError(
+        throw pomCompileErrorAt(
           declaration,
-          `Page Object Action ${className}.${methodName} takes two input fields named ${name}: ${first}, and ${source}.`,
-          `two input fields are named ${name}`
+          `Page Object Action ${className}.${methodName} takes two input fields named ${name}: ${first}, and ${source}.`
         );
       sources.set(name, source);
     }
@@ -1379,10 +1333,9 @@ function untypedBindings(
 ) {
   const names = untyped.join(", ").replace(/, ([^,]*)$/, " and $1");
   const verb = untyped.length === 1 ? "has" : "have";
-  return new UnsupportedParameterError(
+  return pomCompileErrorAt(
     parameter,
-    `Page Object Action ${context.className}.${context.methodName}: ${names} in ${patternLabel(parameter)} ${verb} no type.${parameter.type ? "" : " Annotate the parameter."}`,
-    `${names} in parameter ${patternLabel(parameter)} ${verb} no type`
+    `Page Object Action ${context.className}.${context.methodName}: ${names} in ${patternLabel(parameter)} ${verb} no type.${parameter.type ? "" : " Annotate the parameter."}`
   );
 }
 
@@ -1397,10 +1350,9 @@ function listedPropertiesSchema(
   // Only an object schema has them, closed unless its type has an index
   // signature.
   if (schema.additionalProperties)
-    throw new UnsupportedParameterError(
+    throw pomCompileErrorAt(
       parameter,
-      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`,
-      `the type of parameter ${patternLabel(parameter)} has an index signature`
+      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`
     );
   if (schema.additionalProperties === undefined)
     throw unsupportedInputType(context, type, context.parameter);
@@ -1481,10 +1433,9 @@ function arrayPatternFields(
     ? (arrayType as TypeScript.TupleTypeReference).target.elementFlags
     : undefined;
   const unnamed = (index: number, why: string) =>
-    new UnsupportedParameterError(
+    pomCompileErrorAt(
       parameter,
-      `Page Object Action ${context.className}.${context.methodName} needs a name for every element of ${patternLabel(parameter)}: element ${index} ${why}.`,
-      `element ${index} of parameter ${patternLabel(parameter)} has no name`
+      `Page Object Action ${context.className}.${context.methodName} needs a name for every element of ${patternLabel(parameter)}: element ${index} ${why}.`
     );
 
   const fields = pattern.elements.map((element, index): NamedToolParameter => {
@@ -1741,21 +1692,7 @@ function tupleSchema(
   };
 }
 
-/**
- * Thrown for a parameter no tool input can take, at `parameter`. The build
- * reports `reason` for an unmarked method.
- */
-class UnsupportedParameterError extends PomCompileError {
-  constructor(
-    parameter: TypeScript.ParameterDeclaration,
-    text: string,
-    readonly reason: string
-  ) {
-    super([diagnosticAt(parameter, text)]);
-  }
-}
-
-class UnsupportedInputTypeError extends UnsupportedParameterError {}
+class UnsupportedInputTypeError extends PomCompileError {}
 
 /**
  * An unsupported type is often an import the tsconfig could not resolve, so
@@ -1789,12 +1726,12 @@ function unsupportedInputType(
   type: TypeScript.Type,
   parameterName: string
 ) {
-  const typeText = context.checker.typeToString(type);
-  return new UnsupportedInputTypeError(
-    context.declaration,
-    `Unsupported Page Object Tool input type for ${context.className}.${context.methodName}(${parameterName}): ${typeText}.`,
-    `parameter ${context.parameter} has the unsupported type ${typeText}`
-  );
+  return new UnsupportedInputTypeError([
+    diagnosticAt(
+      context.declaration,
+      `Unsupported Page Object Tool input type for ${context.className}.${context.methodName}(${parameterName}): ${context.checker.typeToString(type)}.`
+    ),
+  ]);
 }
 
 function literalValue(

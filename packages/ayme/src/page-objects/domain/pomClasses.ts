@@ -1,5 +1,5 @@
 import type { PomComponentManifest, PomManifest } from "../../shared";
-import { RuntimeStateError } from "../../shared";
+import { itemPath, joinPath, RuntimeStateError } from "../../shared";
 
 /** A registered Page Object as the same-named class rule reads it. */
 export type RegisteredPomClass = {
@@ -122,10 +122,11 @@ export function rootlessClassRefusals(
       for (const member of node.members) {
         if (member.kind !== "component" || edges.has(member)) continue;
         const child = components.get(member.componentClassName);
+        const at = joinPath(path, member.memberName);
         if (child)
           visit(
             child,
-            `${path}.${member.memberName}${member.collection ? "[]" : ""}`,
+            member.collection ? itemPath(at) : at,
             collection || member.collection,
             new Set(edges).add(member)
           );

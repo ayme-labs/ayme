@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,8 +43,9 @@ export function isAlive(pid: number): boolean {
 const COMMAND_AYME = fileURLToPath(new URL("../command/ayme", import.meta.url));
 
 /** Installs in `project` the Playwright of the folder that
- * AYME_PLAYWRIGHT_PROJECT names, when it names one, so a Session of the
- * project runs on that one and not on the fixture's. */
+ * AYME_PLAYWRIGHT_PROJECT names, when it names one, and names it in a
+ * package.json, so a Session of the project runs on that one and not on the
+ * one the fixture's package.json names. */
 async function linkPlaywrightUnderTest(project: string): Promise<void> {
   const other = process.env.AYME_PLAYWRIGHT_PROJECT;
   if (!other) return;
@@ -54,6 +55,10 @@ async function linkPlaywrightUnderTest(project: string): Promise<void> {
     throw new Error(`No Playwright is installed in ${other}.`);
   await mkdir(join(project, "node_modules"));
   await symlink(installed, join(project, "node_modules", "playwright"));
+  await writeFile(
+    join(project, "package.json"),
+    JSON.stringify({ type: "module", devDependencies: { playwright: "*" } })
+  );
 }
 
 const signal = (pids: number[], name: NodeJS.Signals) => {

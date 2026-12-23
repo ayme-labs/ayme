@@ -68,6 +68,9 @@ export type PomInstanceObservation = {
    */
   threw?: PageObjectCodeFailure;
   memberFailures: Map<string, PageObjectCodeFailure>;
+  /** The walk passed it, or its like, on the way down to it, so its members
+   * are read there and not here. */
+  repeated?: true;
   /**
    * Its root, or undefined for a Page Object without a declared root, or one
    * whose presence predicate failed before the root was read.

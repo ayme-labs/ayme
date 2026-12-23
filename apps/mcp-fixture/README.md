@@ -52,7 +52,8 @@ fixture pages are served on a free port (`AYME_E2E_PORT_MCP` overrides it).
 
 A test's Session runs on another Playwright version when
 `AYME_PLAYWRIGHT_PROJECT` names a folder with that version's `playwright`
-package and its Chromium installed: the test's project folder then links to it.
+package and its Chromium installed: the test's project folder then links to it
+and names it in a `package.json`.
 The test's own connection, and `@ayme-dev/ayme`, stay the fixture's. CI runs the
 main `ayme call` test of `call.spec.ts` this way on every supported version,
 picked by its title (`recorder-playwright` in `ci.yml`); the other tests are

@@ -9,14 +9,16 @@ import { fileURLToPath } from "node:url";
 import { startRecorder, type Recorder } from "@ayme-dev/recorder";
 import {
   chromium,
+  expect,
   test as base,
+  type Browser,
   type BrowserContext,
   type CDPSession,
   type Locator,
   type Page,
 } from "@playwright/test";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** This app's folder: a project with Playwright installed. */
 export const fixtureProject = fileURLToPath(new URL("..", import.meta.url));
@@ -149,6 +151,18 @@ export type Recording = {
   readonly windowUrl: string | null;
 };
 
+/** The page at `url` in a browser the test is connected to, once Playwright
+ * knows of it: a moment after the browser lists it. */
+export async function pageAt(browser: Browser, url: string): Promise<Page> {
+  const find = () =>
+    browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((page) => page.url() === url);
+  await expect.poll(find).toBeDefined();
+  return find()!;
+}
+
 /** A person at a page, giving it real input over a DevTools session of
  * the test's own. */
 export function personAt(session: CDPSession): Person {
@@ -244,7 +258,7 @@ export function personAt(session: CDPSession): Person {
 const chromiumUnderTest = ((): typeof chromium => {
   const project = process.env.AYME_RECORDER_PLAYWRIGHT_PROJECT;
   if (!project) return chromium;
-  for (const name of ["playwright", "@playwright/test", "playwright-core"])
+  for (const name of ["@playwright/test", "playwright", "playwright-core"])
     for (let dir = resolve(project); ; dir = dirname(dir)) {
       const folder = join(dir, "node_modules", name);
       if (existsSync(folder))
@@ -382,12 +396,9 @@ export const test = base.extend<{
         `http://127.0.0.1:${debugPort}`
       );
       ends.unshift(() => browser.close());
-      const page = browser
-        .contexts()
-        .flatMap((context) => context.pages())
-        .find((candidate) => candidate.url() === url);
-      if (!page)
-        throw new Error(`No page at ${url} in the recorder's browser.`);
+      // The recorder does not wait for its page to load. A test does.
+      const page = await pageAt(browser, url);
+      await page.waitForLoadState();
       return {
         recorder,
         page,
@@ -492,19 +503,19 @@ export const test = base.extend<{
         closePage: async (url) => {
           // The browser's DevTools protocol, over its HTTP endpoints.
           const devtools = `http://127.0.0.1:${debugPort}/json`;
-          const targets = (await (await fetch(`${devtools}/list`)).json()) as {
-            id: string;
-            type: string;
-            url: string;
-          }[];
-          const page = targets.find(
-            (target) => target.type === "page" && target.url === url
-          );
-          if (!page)
-            throw new Error(
-              `No page at ${url} in the recorder's browser: ${JSON.stringify(targets)}`
-            );
-          await fetch(`${devtools}/close/${page.id}`);
+          let pages: { id: string; type: string; url: string }[] = [];
+          // The page may only just be on its way to the address.
+          await expect
+            .poll(async () => {
+              const listed = await fetch(`${devtools}/list`);
+              pages = ((await listed.json()) as typeof pages).filter(
+                ({ type }) => type === "page"
+              );
+              return pages.map((page) => page.url);
+            })
+            .toContain(url);
+          const { id } = pages.find((page) => page.url === url)!;
+          await fetch(`${devtools}/close/${id}`);
         },
         exit,
       };

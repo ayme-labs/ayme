@@ -11,7 +11,6 @@ export {
 export { placeInRange, SUPPORTED_PLAYWRIGHT } from "./playwrightRange";
 export {
   projectPlaywright,
-  projectPlaywrightCli,
   type Playwright,
   type ProjectPlaywright,
 } from "./projectPlaywright";

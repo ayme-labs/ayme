@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { isCollectionElement } from "../../shared";
 import {
   interactionOf,
-  isCollectionElement,
   type CallSubject,
   type Interaction,
 } from "../domain/interactions";
