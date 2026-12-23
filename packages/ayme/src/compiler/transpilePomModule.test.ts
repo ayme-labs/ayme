@@ -11,7 +11,9 @@ describe("transpilePomModule", () => {
     const fileName = "/work/ayme/pom/PlainPage.ts";
 
     expect(
-      diagnosticsOf(() => transpilePomModule("const { = 1 } = {};\n", fileName))
+      diagnosticsOf(() =>
+        transpilePomModule("const { = 1 } = {};\n", fileName, {})
+      )
     ).toEqual([
       {
         text: "Property destructuring pattern expected.",
@@ -35,7 +37,7 @@ describe("transpilePomModule", () => {
 
     expect(
       diagnosticsOf(() =>
-        transpilePomModule("\uFEFFconst value = ;\n", fileName)
+        transpilePomModule("\uFEFFconst value = ;\n", fileName, {})
       )
     ).toEqual([
       {
@@ -60,11 +62,11 @@ describe("transpilePomModule", () => {
           ...file.statements,
         ]);
 
-    expect(transpilePomModule(code, fileName)).not.toContain(
+    expect(transpilePomModule(code, fileName, {})).not.toContain(
       "sourceMappingURL"
     );
 
-    const mapped = transpilePomModule(code, fileName, addsALine);
+    const mapped = transpilePomModule(code, fileName, {}, addsALine);
     const inline =
       /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\s*$/.exec(
         mapped

@@ -6,6 +6,7 @@ import {
   derivePomManifests,
   type SkippedPomMethod,
 } from "./derivePomManifests";
+import { projectCompilerOptions } from "./pomProgram";
 import { registerPomModule } from "./registerPomModule";
 import { createPomTransform, type PomPrograms } from "./transformPomModule";
 import { transpilePomModule } from "./transpilePomModule";
@@ -94,6 +95,7 @@ export function createPomCompiler(
             ? transpilePomModule(
                 text,
                 fileName.split("?")[0]!,
+                transformed.projectOptions,
                 registerPomModule(
                   transformed.manifests,
                   transformed.replacements
@@ -103,7 +105,12 @@ export function createPomCompiler(
         dependencies: transformed.dependencies,
       };
     },
-    transpile: (fileName, source) => transpilePomModule(source, fileName),
+    transpile: (fileName, source) =>
+      transpilePomModule(
+        source,
+        fileName,
+        projectCompilerOptions(fileName, { tsconfigPath })
+      ),
     invalidate: () => programs.clear(),
     derivePomManifests: (fileName) =>
       derivePomManifests(fileName, { tsconfigPath }),
