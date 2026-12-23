@@ -1,4 +1,4 @@
-import { WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
+import { GlobeIcon, WrenchIcon, ZapIcon, type LucideIcon } from "lucide-react";
 
 import { DestructiveMark, ModelLink, QualifiedName } from "../../shared/view";
 import { WhatTheModelSees } from "../../shared/presentation";
@@ -19,6 +19,7 @@ import {
 /** Each group's icon, once on its title rather than on every row. */
 const groupIcons: Record<ListedGroup, LucideIcon> = {
   pageObject: ZapIcon,
+  webmcp: GlobeIcon,
   agent: WrenchIcon,
 };
 
