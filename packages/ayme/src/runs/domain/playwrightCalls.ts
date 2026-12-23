@@ -12,9 +12,9 @@ export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
  *   and is not an Interaction.
  * - `act` acts on the page but is no input (a blur, a focus): recording
  *   ignores it.
- * - `input` is an Interaction with no locator target to hit-test: a fill, a
- *   key press, a selection, and the keyboard's and the mouse's calls,
- *   which name keys or coordinates.
+ * - `input` is an Interaction without the pointer on a locator target: a
+ *   fill, a key press, a selection, and the keyboard's and the mouse's
+ *   calls, which name keys or coordinates.
  * - `point` is an Interaction through the pointer on locator targets.
  */
 export type CallKind = "none" | "navigate" | "act" | "input" | "point";
@@ -219,7 +219,7 @@ const pageCalls = {
   workers: "none",
 } as const satisfies Record<Methods<Page>, CallKind>;
 
-// The input devices name keys or coordinates, no locator, so nothing is hit-tested.
+// The input devices name keys or coordinates, no locator, so none is a `point`.
 const keyboardCalls = {
   down: "input",
   insertText: "input",

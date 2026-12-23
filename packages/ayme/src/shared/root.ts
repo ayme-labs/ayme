@@ -10,7 +10,7 @@ export type RootState = {
    * shows.
    */
   present: boolean;
-  /** Whether a click would reach the root. */
+  /** Whether the page leaves the root open to a click (see `ReachMeasurement`). */
   available: boolean;
   /** The Structural Ref of the one element matched, present or not. */
   ref?: string;

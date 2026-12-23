@@ -49,7 +49,7 @@ export type RunContext = {
   pageObjectTree(): Promise<string>;
   /** The Page State Session of the Run's page: its actions and captures go through it. */
   readonly pageStateSession: PageStateSession;
-  /** How the Run measures whether its input would reach an element: the runtime's Reach. */
+  /** How the Run measures whether the page blocks an element: the runtime's Reach. */
   readonly reach: Reach;
   /** What its Host decides about its Page Object Action's own Playwright
    * calls, when it decides. */

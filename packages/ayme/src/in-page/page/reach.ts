@@ -70,8 +70,8 @@ function layoutAncestors(element: Element) {
 
 /**
  * What blocks both every click on `element`, whatever covers it, and its
- * focus: the last opened native modal when the element is not in one, else
- * its inert ancestor.
+ * focus: when the element is in no open native modal, the last of them in
+ * document order, else its inert ancestor.
  */
 function blockingAncestor(element: Element): Element | undefined {
   const modals = openModals(element.ownerDocument);
