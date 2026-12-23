@@ -26,7 +26,7 @@ type PageObjectToolPage = {
 export type PageObjectToolAnswer = {
   /**
    * Whether the page settled after the action. `false` while a new document
-   * the action started loads, too.
+   * loads, too.
    */
   settled: boolean;
   /** What the Page Object Action returned, when it returned something. */

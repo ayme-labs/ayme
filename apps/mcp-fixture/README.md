@@ -2,7 +2,9 @@
 
 The end-to-end tests of the `ayme` command's Sessions, and the fixture app
 they run against. It is private and never published. Its name is older than
-its job: it held the tests of `@ayme-dev/mcp`, which is gone.
+its job: it held the tests of `@ayme-dev/mcp` when that package provided
+`ayme mcp`, before 0.4. That package now only installs the `ayme` command
+of `@ayme-dev/cli`.
 
 ```
 app/         the fixture pages, the stand-in Agent App and the Vite config
@@ -13,7 +15,8 @@ tests/       the `ayme` fixture (aymeCommand.ts) and one spec per concern
 
 Every spec runs the built `ayme` command of `@ayme-dev/cli` as a child
 process, through the `ayme` fixture of `aymeCommand.ts`. Each test gets a project folder and a cache folder of its own
-in its output folder, so the command uses the fixture's Playwright and
+in its output folder, so the command uses the fixture's Playwright (unless
+`AYME_PLAYWRIGHT_PROJECT` names another, as under Running) and
 `@ayme-dev/ayme` and never finds another test's Session, and a temporary folder
 of its own, which every process its commands start names, so each is ended with
 the test, even one that never got as far as its record. The build of the Page
@@ -46,3 +49,11 @@ Agent App, `agent-app.html` with `agentApp.ts`.
 Run from this directory inside the repository's Devbox shell. `pnpm test:e2e`
 tests the built packages, so build first; Turbo's `test:e2e` task does. The
 fixture pages are served on a free port (`AYME_E2E_PORT_MCP` overrides it).
+
+A test's Session runs on another Playwright version when
+`AYME_PLAYWRIGHT_PROJECT` names a folder with that version's `playwright`
+package and its Chromium installed: the test's project folder then links to it.
+The test's own connection, and `@ayme-dev/ayme`, stay the fixture's. CI runs the
+main `ayme call` test of `call.spec.ts` this way on every supported version,
+picked by its title (`recorder-playwright` in `ci.yml`); the other tests are
+not run on another version.

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { laneFiles } from "../packages/test-config/lanes.js";
 import { filesInNoLane } from "./check-lanes.mjs";
 
-const noLane = (...files) => filesInNoLane(files, {}).map(({ file }) => file);
+const noLane = (...files) => filesInNoLane(files).map(({ file }) => file);
 
 test("passes a file whose name is one word and a Lane's ending", () => {
   assert.deepEqual(
@@ -61,28 +61,13 @@ test("reads only test files, and only those of the product's workspaces", () => 
   );
 });
 
-test("leaves an area that is not sorted yet alone, and names nothing else by it", () => {
-  const notSorted = { "packages/a/": 1 };
-  const files = [
-    "packages/a/src/x.node.test.ts",
-    "packages/ab/src/x.node.test.ts",
-  ];
-  assert.deepEqual(
-    filesInNoLane(files, notSorted).map(({ file }) => file),
-    ["packages/ab/src/x.node.test.ts"]
-  );
-});
-
 test("says which ending it read", () => {
-  assert.deepEqual(
-    filesInNoLane(["packages/a/src/timeline.rules.test.ts"], {}),
-    [
-      {
-        file: "packages/a/src/timeline.rules.test.ts",
-        ending: ".rules.test.ts",
-      },
-    ]
-  );
+  assert.deepEqual(filesInNoLane(["packages/a/src/timeline.rules.test.ts"]), [
+    {
+      file: "packages/a/src/timeline.rules.test.ts",
+      ending: ".rules.test.ts",
+    },
+  ]);
 });
 
 test("a config that runs some Lanes leaves out the other Lanes' files its globs match", () => {

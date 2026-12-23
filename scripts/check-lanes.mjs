@@ -19,27 +19,16 @@ import {
   outsideTheLanes,
 } from "../packages/test-config/lanes.js";
 
-/**
- * Areas whose test files do not have their Lane's name yet, by the issue
- * that renames them. An area leaves this list in the pull request that
- * sorts it, and #1880 deletes the list.
- */
-const NOT_SORTED = {
-  "packages/design-system/": 1880,
-  "apps/playground/": 1880,
-};
-
 const WORKSPACE = /^(?:packages|apps)\/[^/]+\//;
 
 /**
  * The test files among `files`, paths from the repository root, that no
  * Lane names, each with the ending it was read by.
  */
-export function filesInNoLane(files, notSorted = NOT_SORTED) {
-  const skipped = [...outsideTheLanes, ...Object.keys(notSorted)];
+export function filesInNoLane(files) {
   return files.flatMap((file) => {
     const [workspace] = WORKSPACE.exec(file) ?? [];
-    if (!workspace || !isTestFile(file) || skipped.includes(workspace))
+    if (!workspace || !isTestFile(file) || outsideTheLanes.includes(workspace))
       return [];
     if (laneOf(file)) return [];
     const name = path.basename(file);

@@ -78,8 +78,8 @@ pnpm exec turbo run dev --filter=@ayme-dev/playground
 
 After a change to ayme or the Inspector, run it again.
 
-`pnpm -C apps/playground test` runs the unit tests: the list app, the view
-switch and the analytics. The end-to-end tests build ayme and the Inspector,
+`pnpm -C apps/playground test` runs the integration tests, in jsdom: the list
+app, the view switch and the analytics. The end-to-end tests build ayme and the Inspector,
 which the page's build reads, then build the playground for each address it is
 deployed to, `/ayme/` and `/playground/`, serve the builds there, and drive
 the page and the Inspector through the Inspector's page objects; CI runs them
