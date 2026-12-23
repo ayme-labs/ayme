@@ -58,7 +58,6 @@
   },
   "scripts": {
     "build": "tsdown",
-    "sync:injected": "node scripts/syncInjectedScript.mjs",
     "lint": "eslint src testing --max-warnings 0",
     "test": "vitest run --passWithNoTests && vitest run --config vitest.typescript-floor.config.ts",
     "test:e2e": "vitest run --config vitest.browser.config.ts",

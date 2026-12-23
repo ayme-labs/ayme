@@ -8,21 +8,19 @@ import {
 import { checkedToolInput } from "../../shared";
 import type { PageStateSession, Reach } from "../../page-state/application";
 
-const { locatorElements, testLocators, pageObjectProbe, rootMeasure } =
-  vi.hoisted(() => ({
-    pageObjectProbe: { source: undefined as unknown },
-    rootMeasure: {
-      current: undefined as
-        | undefined
-        | (() => {
-            present: boolean;
-            available: boolean;
-            inTheWay?: string;
-          }),
-    },
-    locatorElements: new WeakMap<object, Element[]>(),
-    testLocators: new WeakSet<object>(),
-  }));
+const { locatorElements, testLocators, rootMeasure } = vi.hoisted(() => ({
+  rootMeasure: {
+    current: undefined as
+      | undefined
+      | (() => {
+          present: boolean;
+          available: boolean;
+          inTheWay?: string;
+        }),
+  },
+  locatorElements: new WeakMap<object, Element[]>(),
+  testLocators: new WeakSet<object>(),
+}));
 // A unit test has no in-page module: it stands in a page driver whose refs
 // name the elements its locators hold.
 vi.mock("./inPageDriver", async () => {
@@ -41,15 +39,6 @@ vi.mock("./inPageDriver", async () => {
       }),
   };
 });
-vi.mock(
-  "../../page-state/infrastructure/pageStates",
-  async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    providePageObjectProbeOf: (_page: unknown, source: unknown) => {
-      pageObjectProbe.source = source;
-    },
-  })
-);
 import type { Locator, Page } from "@playwright/test";
 import type { PomManifest } from "../../shared";
 import type { TestSession } from "../../../testing/session.testSupport";
@@ -59,11 +48,10 @@ import type { TestSession } from "../../../testing/session.testSupport";
 import "../../../testing/session.testSupport";
 
 /**
- * The Page State Session a Run hands these tools: a capture reads nothing,
- * and an action performs at once on a page that never changes.
+ * The Page State Session a Run hands these tools: an action performs at once
+ * on a page that never changes.
  */
 const pageStateSession = {
-  look: async () => ({}),
   runAction: async (perform: () => unknown) => {
     const rawResult: unknown = await perform();
     const out: Record<string, unknown> = { settled: true };
@@ -1062,11 +1050,14 @@ describe("live Page Object registry", () => {
       const { replacePageObjects } = await import("../../runtime");
       const running = [compiled(registry, "Shop")];
       session.register(running[0]!);
-      expect(pageObjectProbe.source).toBeTypeOf("function");
+      await vi.runOnlyPendingTimersAsync();
+      latestStandIn()!.trigger();
+      expect(vi.getTimerCount()).toBe(1);
 
       replacePageObjects(session.ayme, running, []);
+      latestStandIn()!.trigger();
 
-      expect(pageObjectProbe.source).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it("makes a rebuilt class listed twice once", async () => {
@@ -1782,11 +1773,12 @@ describe("live Page Object registry", () => {
       result: "replacement",
     });
     expect(replacementArchive).toHaveBeenCalledOnce();
-    // Each observation read the collection once; the calls read nothing.
-    expect(getItems).toHaveBeenCalledTimes(2);
+    // Each observation read the collection once: the two of the page, and the
+    // one each call takes before it is judged.
+    expect(getItems).toHaveBeenCalledTimes(4);
   });
 
-  it("refuses a collection call on an item the last observation did not find, rather than running it", async () => {
+  it("runs a collection call on an item the Page Object got since the last observation, which the call reads first", async () => {
     const { registry, session, rooted } = await setup();
 
     const knownElement = { isConnected: true } as Element;
@@ -1831,12 +1823,9 @@ describe("live Page Object registry", () => {
     );
     const addedId = await idAt(registry, "Item", "e2");
 
-    await expect(
-      tool.execute({ id: addedId, args: {} }, pomRunContext())
-    ).rejects.toThrow(
-      `Cannot call Item.archive on Page Object "${addedId}": it is not an Item on the page.`
-    );
-    expect(addedArchive).not.toHaveBeenCalled();
+    await tool.execute({ id: addedId, args: {} }, pomRunContext());
+
+    expect(addedArchive).toHaveBeenCalledOnce();
   });
 
   it("refuses a call whose root no longer resolves to the one element the observation found, rather than running it", async () => {

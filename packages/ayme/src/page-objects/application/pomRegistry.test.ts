@@ -1,10 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  StructuralTree,
-  SyntheticAriaRefFactory,
-} from "@ayme-dev/core/structural-observation";
-import {
   nameElement,
   standInPageDriver,
 } from "../../../testing/pageDriver.testSupport";
@@ -49,12 +45,7 @@ function onePage() {
       typeof value === "object" && value !== null && elementsOf.has(value),
     elementsOf: (value) => elementsOf.get(value) ?? [],
   });
-  let probe: (() => Promise<void>) | undefined;
-  const registry = createPomRegistry(driver, {
-    providePageObjectProbe: (provided) => {
-      probe = provided;
-    },
-  });
+  const registry = createPomRegistry(driver);
   const registrations = new Map<object, { dispose(): void }>();
   return {
     registry,
@@ -72,8 +63,6 @@ function onePage() {
     },
     /** Tells the registry's watch the page changed. */
     pageChanges: () => driver.trigger(),
-    /** What the page's captures wait for before they read it. */
-    capturesWaitFor: () => probe,
   };
 }
 
@@ -130,18 +119,6 @@ describe("Page Object registry", () => {
     second();
   });
 
-  it("makes captures wait for the probe only while a Page Object is registered", async () => {
-    const { register, unregister, capturesWaitFor } = onePage();
-    class FirstPage {}
-    registerCompiled(FirstPage, emptyManifest("FirstPage"));
-
-    register(FirstPage);
-    expect(capturesWaitFor()).toBeTypeOf("function");
-
-    unregister(FirstPage);
-    expect(capturesWaitFor()).toBeUndefined();
-  });
-
   it("coalesces DOM mutations and ignores unchanged observations", async () => {
     const { registry, register, pageChanges } = onePage();
 
@@ -192,7 +169,6 @@ describe("Page Object registry", () => {
     const refresh = Promise.all([
       registry.probeRegisteredPomMembers(),
       registry.probeRegisteredPomMembers(),
-      registry.listRegisteredPomRoots(),
     ]).then(() => {
       finished = true;
     });
@@ -290,15 +266,7 @@ describe("Page Object registry", () => {
     registerCompiled(FirstDialog, manifest());
     registerCompiled(SecondDialog, manifest());
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    const read = async () =>
-      (
-        await registry.readPageObjectTree(async () => ({
-          tree: StructuralTree.fromAriaSnapshotYaml(
-            "",
-            new SyntheticAriaRefFactory()
-          ),
-        }))
-      ).threw;
+    const read = async () => (await registry.readPageObjectTree()).threw;
     expect(await read()).toEqual([]);
 
     register(FirstDialog);

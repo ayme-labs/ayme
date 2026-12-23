@@ -10,13 +10,9 @@ export type { FilterCheck } from "../shared";
 export type { HighlightStyle } from "./host/highlightStyles";
 export type {
   Bound,
-  Capture,
-  CaptureOptions,
-  ElementInputs,
   InPage,
   InPageAction,
   InPageHost,
   ReachMeasurement,
   RootState,
 } from "./host/inPage";
-export type { CaptureAriaSnapshot } from "./page/capture";

@@ -7,7 +7,6 @@
  * It imports source, not `dist` as `playwright.runtime.test.ts` does, so the
  * fast lane's coverage and Stryker reach the code these tests run.
  */
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, expect, onTestFinished, vi } from "vitest";
 
@@ -173,13 +172,29 @@ export const pageObjectToolNames = (
     )
     .map((tool) => tool.name);
 
-/** What `ayme`'s Inspector sees of the page: its look, and its page state as compact text. */
+/**
+ * What `ayme`'s Inspector sees of the page: its look, and each Page Object
+ * with a root it shows, as `<ref> <class>: <label>`.
+ */
 export async function lookAtPage(ayme: NodeHost) {
   const look = (await inspectorPortOf(ayme).request(
     "look",
     undefined
   )) as InspectorLook;
-  return { look, text: renderCompactStructuralNodeForest(look.projected) };
+  const labels = new Map(
+    look.projected.roots.flatMap((node) =>
+      typeof node === "string" ? [] : [[node.ref as string, node.name]]
+    )
+  );
+  const shown = Object.entries(look.rootedInstances).flatMap(
+    ([tool, instances]) =>
+      instances.flatMap(({ ref }) =>
+        ref === undefined
+          ? []
+          : [`${ref} ${tool.split(".")[0]}: ${labels.get(ref)}`]
+      )
+  );
+  return { look, text: [...new Set(shown)].join("\n") };
 }
 
 /** A compiled action that takes no arguments: `methodName`'s last segment, listed as `toolName`. */

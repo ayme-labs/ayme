@@ -8,16 +8,13 @@ import type { HostKey, Slot } from "./install";
 
 /** The slot's methods a host calls through `callInPage`. */
 export type CallName =
-  | "capture"
   | "check"
-  | "forget"
   | "measure"
   | "begin"
   | "settle"
   | "watch"
   | "changes"
-  | "endRound"
-  | "currentRefs"
+  | "labels"
   | "elementKeys"
   | "keyedRefs";
 

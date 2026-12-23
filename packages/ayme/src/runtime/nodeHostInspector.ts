@@ -6,6 +6,7 @@ import { inPage } from "../in-page";
 
 import { renderPomDefinitions } from "../page-objects/domain";
 import { getPomDefinitionsOf } from "../page-objects/infrastructure";
+import { ignoredOn } from "../page-state/infrastructure";
 import { runLogOf } from "../runs/application";
 import { callers, type ToolInfo } from "../shared";
 import {
@@ -81,7 +82,7 @@ export function inspectorPortOf(ayme: InspectorSession): InspectorPort {
       },
       look: () =>
         lookAtInspectorStateOf({
-          look: () => target.pageState().look(),
+          labels: (refs) => inPage(page).labels(refs, ignoredOn(page)),
           registry: target.registry(),
         }),
       keyedRefs: (keys) => inPage(page).keyedRefs(keys),
