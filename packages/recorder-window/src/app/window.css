@@ -1,10 +1,32 @@
 /*
- * The window's stylesheet: the design system for a page that owns its
- * document. It is compiled at build time into the string module
- * `virtual:ayme-recorder-window-css`, which the window's script puts in the
- * page, so the window is one script and one page.
+ * The window's stylesheet: the design system, with the base styles of a page
+ * that owns its document. globals.css would bring those too, but it also
+ * turns every animation off under reduced motion; as in the Inspector, fades
+ * stay here and what moves is behind `motion-safe`. It is compiled at build
+ * time into the string module `virtual:ayme-recorder-window-css`, which the
+ * window's script puts in the page, so the window is one script and one page.
  */
-@import "@ayme-dev/design-system/globals.css";
+@import "tailwindcss" source(none);
+@import "@ayme-dev/design-system/theme.css";
+@import "@ayme-dev/design-system/panel.css";
 @import "./colors.css";
 
 @source "../";
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* What the browser draws, such as the scrollbar, follows the theme. */
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}

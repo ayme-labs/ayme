@@ -201,6 +201,7 @@ export function pageObjects({
         const part = byPath.get(selected.path);
         if (part) return objectDetail(part);
         // A model's child, as an earlier Inspector stored it: back to the page.
+        // A page's child has the same path, and no detail while its page is gone.
         if (
           pageModel.models.some((model) =>
             model.members.some((member) => member.path === selected.path)

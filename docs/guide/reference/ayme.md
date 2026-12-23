@@ -79,7 +79,7 @@ Agents see only the parts you mark, and ayme reaches a child Page Object's tools
 
 `present`, `root` and `available` are predicates: functions ayme calls with the live Page Object as `self`. ayme calls them often, each time it reads the page, and never as part of a tool call.
 
-Keep them to reads, such as `page.url()`, `isVisible()` or `count()`. A predicate that clicks, scrolls or focuses would change the page each time ayme reads it.
+Keep them to reads that [answer at once](../guides/ayme-page-objects.md#ayme), such as `page.url()`, `isVisible()` or `count()`. A predicate that clicks, scrolls or focuses would change the page each time ayme reads it.
 
 A `present` or `root` that throws leaves its Page Object absent, and an `available` that throws leaves its action unavailable. [Errors](errors.md#a-page-object-has-no-tools) shows where ayme reports it.
 
@@ -152,6 +152,8 @@ ayme asks it for each instance on the page, and the tool stays listed either way
   ```text
   RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
   ```
+
+`available` guards the tool call only. An action that calls another action as a method runs it without asking that action's `available`, as a Playwright test that calls the method does.
 
 Without `available`, an action can run while its Page Object can: its root is on the page and a click would reach it.
 
