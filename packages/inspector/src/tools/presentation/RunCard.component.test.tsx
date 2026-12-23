@@ -195,25 +195,26 @@ describe("Run", () => {
       .toBe("Run addItem");
   });
 
-  it("still asks for the arguments while the last run runs with the form closed", async () => {
+  it("spins and is off while the last run is still running, and says so", async () => {
     const { card } = renderCard({
       tool: addItem,
       runs: [aRun({ toolName: addItem.name, status: "running" })],
     });
 
     await expect.poll(() => card.runButton.isDisabled()).toBe(true);
-    expect(await card.runButton.getAttribute("title")).toBe(
-      "Fill in the arguments, then run"
-    );
+    expect(await card.runSpinner.count()).toBe(1);
+    expect(await card.runButton.getAttribute("title")).toBe("Running…");
+    expect(await card.progress.textContent()).toBe("Running…");
   });
 
-  it("is off while the last run is still running", async () => {
-    const { card } = renderCard({
-      tool: clearList,
-      runs: [aRun({ toolName: clearList.name, status: "running" })],
-    });
+  it("keeps the focus while it is off for a run", async () => {
+    const { card } = renderCard({ tool: clearList, waiting: [{}] });
 
-    await expect.poll(() => card.runButton.isDisabled()).toBe(true);
+    await card.runButton.focus();
+
+    await expect
+      .poll(() => card.runButton.evaluate((button) => button.matches(":focus")))
+      .toBe(true);
   });
 
   it("is not there, with its form, on an action whose Page Object isn't on the page", async () => {
@@ -848,14 +849,14 @@ describe("a rooted action", () => {
     });
     await card.fill({ text: "Oat milk" });
     await expect
-      .poll(() => card.lastResult.textContent())
+      .poll(() => card.progress.textContent())
       .toBe("Waiting for its turn…");
     expect(await card.runButton.isDisabled()).toBe(true);
 
     await card.pickItem("Eggs");
     await card.runButton.click();
 
-    expect(await card.lastResult.count()).toBe(0);
+    expect(await card.progress.count()).toBe(0);
     expect(onRun).toHaveBeenCalledExactlyOnceWith(
       { id: "po6", args: { text: "Oat milk" } },
       eggs
@@ -930,6 +931,23 @@ describe("the last result", () => {
     await expect
       .poll(() => card.lastResult.textContent())
       .toBe("FailedThe page reloaded before the run returned.");
+  });
+
+  it.each<[string, Partial<RunCardProps>]>([
+    ["waits for its turn", { waiting: [{}] }],
+    [
+      "runs",
+      { runs: [aRun({ id: "2", status: "running" }), aRun({ id: "1" })] },
+    ],
+  ])("stays, set back, while the next run %s", async (_, next) => {
+    const { card } = renderCard({ tool: clearList, runs: [aRun()], ...next });
+
+    await expect
+      .poll(() => card.lastResult.textContent())
+      .toContain("Succeeded");
+    // Out of a screen reader's way, which hears only what the next run does.
+    expect(await card.lastResult.getAttribute("inert")).toBe("");
+    expect(await card.runSpinner.count()).toBe(1);
   });
 
   it("links to the last successful run in Runs", async () => {

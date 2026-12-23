@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { asksForArguments, press, runCardLook } from "./press";
+import { press, runCardLook } from "./press";
 
 // Unit tests: what pressing a run card's Run does.
 
@@ -15,7 +15,7 @@ const milk = {
 };
 const ready = {
   present: true,
-  running: false,
+  progress: undefined,
   needsInput: false,
   formOpen: false,
   invalid: false,
@@ -27,18 +27,18 @@ const ready = {
 it.each([
   [
     "nothing while the tool is absent",
-    { present: false, running: true },
+    { present: false, progress: "running" },
     { kind: "absent" },
   ],
   [
-    "nothing while it runs",
-    { running: true, needsInput: true },
-    { kind: "busy", opensForm: true },
+    "nothing while it waits for its turn",
+    { progress: "waiting", needsInput: true },
+    { kind: "busy", progress: "waiting" },
   ],
   [
     "nothing while it runs with its form open",
-    { running: true, needsInput: true, formOpen: true },
-    { kind: "busy", opensForm: false },
+    { progress: "running", needsInput: true, formOpen: true },
+    { kind: "busy", progress: "running" },
   ],
   [
     "opens the closed form when it needs input",
@@ -70,22 +70,13 @@ it.each([
   expect(press({ ...ready, ...card })).toEqual(outcome);
 });
 
-it.each([
-  [{ kind: "opens-form" }, true],
-  [{ kind: "busy", opensForm: true }, true],
-  [{ kind: "busy", opensForm: false }, false],
-  [{ kind: "run", input: args }, false],
-] as const)("asks for the arguments first on %o: %s", (pressed, asks) => {
-  expect(asksForArguments(pressed)).toBe(asks);
-});
-
 // How the card looks follows from the same state: Run is off whenever its
 // press would do nothing.
 
 const shown = {
   action: "add_item",
   present: true,
-  running: false,
+  progress: undefined,
   needsInput: false,
   head: true,
   open: false,
@@ -97,12 +88,17 @@ const shown = {
 };
 
 it.each([
-  ["busy", { running: true }, true, "Run add_item"],
   [
-    "busy until the form is opened",
-    { running: true, needsInput: true, hasForm: true },
+    "waiting for its turn",
+    { progress: "waiting" },
     true,
-    "Fill in the arguments, then run",
+    "Waiting for its turn…",
+  ],
+  [
+    "running, with a form still to fill in",
+    { progress: "running", needsInput: true, hasForm: true },
+    true,
+    "Running…",
   ],
   [
     "invalid input",

@@ -1,14 +1,17 @@
 import type { CollectionItem, ToolArguments } from "../../runs/domain";
 
+/**
+ * How far a run that has not ended is: it waits for its turn on the Tab,
+ * which runs one tool at a time, or it runs.
+ */
+export type Progress = "waiting" | "running";
+
 /** What a run card's Run does when pressed. */
 export type Press =
   /** Nothing: the tool's Page Object is not on the page. */
   | { kind: "absent" }
-  /**
-   * Nothing: its last run waits for its turn or is still running. Once it
-   * ends, the press opens the form if `opensForm`.
-   */
-  | { kind: "busy"; opensForm: boolean }
+  /** Nothing: its last run has not ended. */
+  | { kind: "busy"; progress: Progress }
   /** Opens the form, for the input the tool needs. */
   | { kind: "opens-form" }
   /**
@@ -21,14 +24,14 @@ export type Press =
 
 /**
  * What pressing Run does, given the run card's state: nothing while the tool
- * is absent or running, then open the form when the tool needs input and the
- * form is closed, refuse while the input is invalid or a rooted action
- * has no item, and otherwise run.
+ * is absent or its last run has not ended, then open the form when the tool
+ * needs input and the form is closed, refuse while the input is invalid or a
+ * rooted action has no item, and otherwise run.
  */
 export function press(card: {
   present: boolean;
-  /** Whether its last run waits for its turn or runs. */
-  running: boolean;
+  /** How far its last run is, until it ends. */
+  progress: Progress | undefined;
   /** Whether the tool needs input the view doesn't give. */
   needsInput: boolean;
   /** Whether the form shows: opened under the head, or always without one. */
@@ -42,9 +45,8 @@ export function press(card: {
   target: CollectionItem | undefined;
 }): Press {
   if (!card.present) return { kind: "absent" };
-  const opensForm = card.needsInput && !card.formOpen;
-  if (card.running) return { kind: "busy", opensForm };
-  if (opensForm) return { kind: "opens-form" };
+  if (card.progress) return { kind: "busy", progress: card.progress };
+  if (card.needsInput && !card.formOpen) return { kind: "opens-form" };
   if (card.invalid) return { kind: "blocked", why: "invalid-input" };
   if (!card.collection) return { kind: "run", input: card.args };
   const { target } = card;
@@ -56,12 +58,19 @@ export function press(card: {
   };
 }
 
-/** Whether Run asks for the arguments first: it opens the form, now or once the run ends. */
-export function asksForArguments(pressed: Press) {
-  return (
-    pressed.kind === "opens-form" ||
-    (pressed.kind === "busy" && pressed.opensForm)
-  );
+/** What the card says of a run that has not ended. */
+export const PROGRESS_TEXT: Record<Progress, string> = {
+  waiting: "Waiting for its turn…",
+  running: "Running…",
+};
+
+/** Run's tooltip: what its press does, or why it does nothing. */
+function titleOf(pressed: Press, action: string) {
+  if (pressed.kind === "busy") return PROGRESS_TEXT[pressed.progress];
+  if (pressed.kind === "opens-form") return "Fill in the arguments, then run";
+  return pressed.kind === "blocked" && pressed.why === "no-item"
+    ? "No item on the page to run on"
+    : `Run ${action}`;
 }
 
 /** How a run card looks: what Run does and whether it's off, and its form. */
@@ -86,7 +95,7 @@ export function runCardLook(card: {
   /** The tool's action, which Run's tooltip names. */
   action: string;
   present: boolean;
-  running: boolean;
+  progress: Progress | undefined;
   needsInput: boolean;
   /** Whether it shows its head, under which the form opens. */
   head: boolean;
@@ -104,12 +113,7 @@ export function runCardLook(card: {
   return {
     press: pressed,
     runDisabled: pressed.kind === "busy" || pressed.kind === "blocked",
-    runTitle:
-      pressed.kind === "blocked" && pressed.why === "no-item"
-        ? "No item on the page to run on"
-        : asksForArguments(pressed)
-          ? "Fill in the arguments, then run"
-          : `Run ${card.action}`,
+    runTitle: titleOf(pressed, card.action),
     canToggle: card.present && card.hasForm,
     showBody,
   };
