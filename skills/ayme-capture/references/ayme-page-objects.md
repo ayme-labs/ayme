@@ -50,6 +50,8 @@ export class ProjectsPage extends AppPage {
 
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
 
+Ask only with reads that answer at once, such as `isVisible()`, `count()` or `allInnerTexts()`. One that waits for a missing element, such as `getAttribute()` or `textContent()`, makes each ask wait out Playwright's `actionTimeout`, 5 seconds in a Session unless your config sets it, and one `ayme` command asks several times.
+
 A path with `:name` segments, such as `/projects/:id`, never equals the URL's path. Compare it segment by segment instead, or call your router's matcher:
 
 ```ts
@@ -280,7 +282,9 @@ A subclass that declares its own `present`, `root` or `description` overrides th
 
 ```ts
 const isOpen = async (self: FiltersDrawer) =>
-  (await self.root.getAttribute("data-state")) === "open";
+  (await self.root
+    .and(self.root.page().locator('[data-state="open"]'))
+    .count()) > 0;
 
 @ayme({ present: isOpen })
 export class FiltersDrawer extends AppComponent {}
