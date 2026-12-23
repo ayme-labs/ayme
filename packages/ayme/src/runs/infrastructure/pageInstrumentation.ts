@@ -143,8 +143,22 @@ export function instrumentedPage(
       args: readonly unknown[]
     ) => {
       const bound = wrapped("locator", locator);
-      if (typeof method === "string")
-        noteLocatorOrigin(bound, { from: proxy, method, args, locator });
+      // Playwright makes `item.within(container)` as `container.locator(item)`,
+      // so its `nth` counts inside each container, not in all of `item`'s matches.
+      if (method === "within")
+        noteLocatorOrigin(bound, {
+          from: args[0] as object,
+          method: "locator",
+          args: [proxy],
+          locator,
+        });
+      else if (typeof method === "string")
+        noteLocatorOrigin(bound, {
+          from: proxy,
+          method,
+          args: args.map(asHanded),
+          locator,
+        });
       return bound;
     };
     // An element taken from a member's Locator collection is that member's
@@ -263,6 +277,13 @@ const removesListener = new Set<string | symbol>([
   "removeListener",
   "unroute",
 ]);
+
+/** `argument` as the call was handed it: Playwright reads an options object at
+ * the call, and the caller may change it afterwards. */
+const asHanded = (argument: unknown): unknown =>
+  (argument as object | null | undefined)?.constructor === Object
+    ? { ...(argument as object) }
+    : argument;
 
 const isAsync = (method: unknown) =>
   Object.prototype.toString.call(method) === "[object AsyncFunction]";

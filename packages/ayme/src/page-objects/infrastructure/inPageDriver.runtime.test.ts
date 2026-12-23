@@ -1,4 +1,4 @@
-import { selectors } from "@playwright/test";
+import { selectors, type Locator, type Page } from "@playwright/test";
 import { expect, it } from "vitest";
 
 import {
@@ -14,6 +14,16 @@ import { inPageDriver, itemsOf } from "./inPageDriver";
 // of the page: the registry must not probe again for it.
 
 useChromium();
+
+/** What one read of `locators`, in turn, finds: the text of each element. */
+async function textsInOneRead(shown: Page, locators: Locator[]) {
+  const reading = inPageDriver(() => inPage(shown)).reading();
+  const texts: (string | null)[] = [];
+  for (const locator of locators)
+    for (const ref of await reading.refs(locator))
+      texts.push(await shown.locator(`ayme-ref=${ref}`).textContent());
+  return texts;
+}
 
 it("leaves the registry's page driver idle while a highlight's overlay comes and goes", async () => {
   const { page, probesWhenQuiet, highlight } = await savePageProbes();
@@ -141,7 +151,12 @@ it("pins one collection for the Locators equal calls made, whatever their argume
   })).reading();
   // Made afresh on every read, as a getter makes its Locator.
   const rows = (text: RegExp) =>
-    page.locator("li").filter({ hasText: text, has: page.locator("b") });
+    page.locator("li", undefined).filter({
+      hasText: text,
+      has: page.locator("b"),
+      // Playwright's types take no null, but a Page Object in JavaScript may pass one, and Playwright reads it as left out.
+      hasNotText: null as unknown as undefined,
+    });
 
   for (const index of [0, 1, 0, 1])
     expect((await reading.probe(rows(/A|B/).nth(index), "row")).count).toBe(1);
@@ -151,4 +166,83 @@ it("pins one collection for the Locators equal calls made, whatever their argume
   for (const index of [0, 1])
     await reading.probe(rows(/B|A/).nth(index), "row");
   expect(pins).toBe(2);
+});
+
+it("reads an item taken within a container inside each container, not in the whole page", async ({
+  skip,
+}) => {
+  await registerAymeRef(selectors);
+  const shown = await pageShowing(
+    `<table>${["A", "B", "C"]
+      .map((row) => `<tr><td>${row}0</td><td>${row}1</td></tr>`)
+      .join("")}</table>`
+  );
+  const page = instrumentedPage(shown, undefined);
+  const rows = page.locator("tr");
+  const cells = page.locator("td");
+  skip(!("within" in cells), "Playwright before 1.64 has no Locator.within()");
+  const presence = inPageDriver(() => inPage(shown)).reading();
+  const rowB = rows.nth(1);
+  await presence.probe(cells.nth(0).within(rowB), "cell");
+
+  expect({
+    inEveryRow: await textsInOneRead(shown, [
+      cells.nth(0).within(rows),
+      cells.nth(1).within(rows),
+    ]),
+    rowByRow: await textsInOneRead(
+      shown,
+      [0, 1, 2].flatMap((row) =>
+        [0, 1].map((cell) => cells.nth(cell).within(rows.nth(row)))
+      )
+    ),
+    rootInRowB: (await presence.probe(cells.nth(1).within(rowB), "cell")).count,
+  }).toEqual({
+    inEveryRow: ["A0", "B0", "C0", "A1", "B1", "C1"],
+    rowByRow: ["A0", "A1", "B0", "B1", "C0", "C1"],
+    rootInRowB: 1,
+  });
+});
+
+it("keeps apart two collections whose calls were handed one options object, changed between them", async () => {
+  await registerAymeRef(selectors);
+  const shown = await pageShowing(
+    "<ul><li>A<b>A0</b><b>A1</b></li><li>B<b>B0</b><b>B1</b></li></ul>"
+  );
+  const page = instrumentedPage(shown, undefined);
+  const by = { hasText: "A" };
+  const inA = page.locator("li", by).locator("b");
+  by.hasText = "B";
+  const inB = page.locator("li", by).locator("b");
+
+  expect(
+    await textsInOneRead(shown, [
+      inA.nth(0),
+      inA.nth(1),
+      inB.nth(0),
+      inB.nth(1),
+    ])
+  ).toEqual(["A0", "A1", "B0", "B1"]);
+});
+
+it("keeps apart two collections that differ only in a Locator no wrapped Page answered", async () => {
+  await registerAymeRef(selectors);
+  const shown = await pageShowing(
+    "<ul><li><b>A</b></li><li><b>B</b></li><li><i>C</i></li><li><i>D</i></li></ul>"
+  );
+  const page = instrumentedPage(shown, undefined);
+  // A Frame's Locators do not come out of the Page's wrapper.
+  const holding = (selector: string) =>
+    page.locator("li").filter({ has: page.mainFrame().locator(selector) });
+  const bold = holding("b");
+  const italic = holding("i");
+
+  expect(
+    await textsInOneRead(shown, [
+      bold.nth(0),
+      bold.nth(1),
+      italic.nth(0),
+      italic.nth(1),
+    ])
+  ).toEqual(["A", "B", "C", "D"]);
 });
