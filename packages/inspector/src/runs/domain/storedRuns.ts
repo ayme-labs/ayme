@@ -81,6 +81,8 @@ function decodeChildRun(stored: unknown): ChildRun | undefined {
           status,
           ...text("result", stored.result),
           ...text("error", stored.error),
+          ...text("cause", stored.cause),
+          ...text("note", stored.note),
           ...(typeof stored.durationMs === "number"
             ? { durationMs: stored.durationMs }
             : {}),
