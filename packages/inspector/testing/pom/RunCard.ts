@@ -110,6 +110,12 @@ export class RunCard extends PanelPart {
     return this.root.getByRole("status", { name: "Last result" });
   }
 
+  /** What ayme says under the last run's error of why it failed. */
+  @ayme.child
+  get lastResultNote(): Locator {
+    return this.lastResult.getByRole("note", { name: "Note" });
+  }
+
   /** Shows the last successful run in Runs. */
   @ayme.child
   get lastSuccessLink(): Locator {

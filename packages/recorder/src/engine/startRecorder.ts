@@ -112,6 +112,12 @@ export function stockOptionsOf(
   };
 }
 
+/** Whether a person sees the window the recorder's browser opens: a browser
+ * with no visible window shows it to nobody, and one the recorder attaches
+ * to opens none. */
+export const windowSeen = ({ browser }: RecorderOptions): boolean =>
+  "launch" in browser && browser.launch.headless !== true;
+
 /**
  * Starts a recorder. Only starting can fail: it rejects with a
  * `RecorderStartError` that carries a reason. Everything after is told
@@ -128,7 +134,12 @@ export async function startRecorder(
     : undefined;
   const recorder = await startRecorderOn(
     stockBrowser(stockOptionsOf(options, window?.url, toolbar)),
-    { projectDir: options.projectDir, window, toolbar: toolbar?.bridge }
+    {
+      projectDir: options.projectDir,
+      window,
+      toolbar: toolbar?.bridge,
+      windowSeen: windowSeen(options),
+    }
   );
   if ("launch" in options.browser && options.browser.launch.startRecording)
     await recorder.send({ type: "record" });

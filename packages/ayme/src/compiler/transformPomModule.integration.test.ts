@@ -46,7 +46,7 @@ describe("with a Program cache", () => {
 
   it("builds one Program for the modules of one tsconfig project until it is cleared", () => {
     const programs: PomPrograms = new Map();
-    const transform = createPomTransform({}, undefined, programs);
+    const transform = createPomTransform({}, programs);
     createPomProgram.mockClear();
 
     expect(transform(...fixture("annotatedChildrenPom"))).not.toBeNull();
@@ -63,7 +63,7 @@ describe("with a Program cache", () => {
 
   it("drops the cached Program when a transform fails", () => {
     const programs: PomPrograms = new Map();
-    const transform = createPomTransform({}, undefined, programs);
+    const transform = createPomTransform({}, programs);
 
     expect(transform(...fixture("annotatedChildrenPom"))).not.toBeNull();
     expect(programs.size).toBe(1);
@@ -84,7 +84,6 @@ describe("with a Program cache", () => {
           )
         ),
       },
-      undefined,
       programs
     );
     createPomProgram.mockClear();

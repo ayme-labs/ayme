@@ -100,6 +100,8 @@ export type InteractionReport = {
     readonly document: ClickDocumentId;
     readonly seq: number;
     readonly count: number;
+    /** The double click it ends selected text on the page. */
+    readonly selectedText?: true;
   };
   /** Everything else Playwright said: the button, the modifiers and so on. */
   readonly values: Readonly<Record<string, unknown>>;

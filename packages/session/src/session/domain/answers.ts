@@ -176,6 +176,17 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
 const notAppliedOnJoin = (unapplied: readonly string[]) =>
   `ayme does not apply your Playwright config's ${unapplied.join(" and ")} to a browser it attaches to.`;
 
+/** Why a Run failed when its browser refused a URL that is not a whole
+ * one, on a browser that does not get the `unapplied` options: none unless
+ * the config's baseURL is one of them. A Run's Caller reads it after the
+ * error, and the Inspector under it. */
+export const refusedUrlNote = (
+  unapplied: readonly string[]
+): string | undefined =>
+  unapplied.includes("baseURL")
+    ? `${notAppliedOnJoin(["baseURL"])} Use a full URL, or start the Session with ayme open.`
+    : undefined;
+
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
  * project's Playwright config. */
@@ -296,16 +307,13 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
  * by the tree of its changes. A refusal also carries, as data, the Page
- * Object Code that threw on its page. When the browser refused a URL and
- * the Session's browser does not get the `unapplied` baseURL, it says why. */
+ * Object Code that threw on its page. The `note` the Session has on why it
+ * failed, such as `refusedUrlNote`, follows the error. */
 export function runFailed(
-  { message, changes, failures, invalidUrl }: RunError,
-  unapplied: readonly string[]
+  { message, changes, failures }: RunError,
+  note: string | undefined
 ): SessionAnswer {
-  const why =
-    invalidUrl && unapplied.includes("baseURL")
-      ? `${message.trimEnd()}\n${notAppliedOnJoin(["baseURL"])} Use a full URL, or start the Session with ayme open.`
-      : message;
+  const why = note === undefined ? message : `${message.trimEnd()}\n${note}`;
   const text =
     changes === undefined
       ? why

@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  callers,
-  type Run as LogRun,
-  type JsonValue,
-} from "@ayme-dev/ayme/inspector";
+import { callers, type JsonValue } from "@ayme-dev/ayme/inspector";
 
 import { inspectorClient, useTabState } from "../../shared/infrastructure";
 import {
   rowIdOf,
   shownRuns,
+  type LogRun,
   type RunNotes,
   type RunTarget,
 } from "../domain/logRuns";

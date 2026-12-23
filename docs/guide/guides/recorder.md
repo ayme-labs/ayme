@@ -68,8 +68,8 @@ The Recorder window has every control, and lists what you record as you go. The 
 4. **Theme** switches the window and the toolbar between your system's theme, light and dark.
 5. **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
 6. **Pages.** A heading starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
-7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.
-8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. They can show a moment after the step.
+7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items. One named **Click (selected text)** is a double click that selected a word, or a triple click that selected a paragraph: your agent leaves it out of the test unless your app did something on it.
+8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. A list that was sorted, or had an item dragged within it, reads **order changed**. Changes can show a moment after the step.
 9. **Changes without a step**: something that changed without you doing anything, such as a banner that loaded late. Its title says how many elements appeared or were removed, such as **Element appeared**, or reads **UI Changed** for any other change.
 10. **A discarded step**, struck through, with **Restore**, which brings it back.
 
@@ -116,6 +116,8 @@ The trace is saved, without the call ids that open each step in it.
 - **The trace is saved, without the call ids** says your agent cannot open each step's snapshots in the trace by its own call ids.
 
 `ayme capture` exits with 0 when everything asked for was saved, 1 when it saved no package because the Recorder failed, and otherwise 2 when the storage state `--save-storage` asked for is not saved, whether a package was saved or the recording was empty. It also exits with 1 after an error the Recorder did not expect, which it prints, even when it then saved the package and printed its `Recording package:` line. A trace without its call ids still exits with 0.
+
+When a recording fails, for example because the disk is full or because it cannot start, the terminal says why, and the Recorder window stays open and says the same. The recording is lost, and the recorded pages close. Close the Recorder window, or press Ctrl+C in the terminal, to end. With `--headless`, or when you ended with Ctrl+C, `ayme capture` ends at once. With `--cdp` it does too, and your browser and its pages stay open.
 
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 

@@ -182,6 +182,33 @@ export function strayClickUntouched(stray: {
   return stray.waiting === 0;
 }
 
+/** What the gate reads off a selection where a mouse event went. */
+export type SelectionFacts = {
+  /** No text is selected: it is a caret, or nothing. */
+  readonly collapsed: boolean;
+  /** It covers some of the event's target. */
+  readonly inTarget: boolean;
+};
+
+/**
+ * Whether a click selected text, as a double click selects a word and a
+ * triple click its paragraph: nothing was selected as its press began, and
+ * now some of the clicked element is. An earlier selection is none of its
+ * doing: a click where no text can be selected, as on a button, can leave
+ * one as it was. A single click selects nothing by itself: what is selected
+ * after one is a drag's, or the page's doing.
+ */
+export function clickSelectsText(click: {
+  readonly count: number;
+  /** Null when there is no selection to read. */
+  readonly atPress: SelectionFacts | null;
+  readonly atClick: SelectionFacts | null;
+}): boolean {
+  const { count, atPress, atClick } = click;
+  if (count < 2 || !atPress?.collapsed || !atClick) return false;
+  return !atClick.collapsed && atClick.inTarget;
+}
+
 /**
  * The element under a point, through open shadow roots: from the one the
  * document gives, `top`, down. `inside` names the element at the point in an
@@ -740,6 +767,7 @@ export type GateRules = {
   readonly clickUntouched: typeof clickUntouched;
   readonly clickOnPressed: typeof clickOnPressed;
   readonly strayClickUntouched: typeof strayClickUntouched;
+  readonly clickSelectsText: typeof clickSelectsText;
   readonly controlsSelector: typeof controlsSelector;
   readonly innermost: typeof innermost;
   readonly modifiersOf: typeof modifiersOf;

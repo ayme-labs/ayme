@@ -1299,6 +1299,25 @@ describe("the lifecycle", () => {
       state: { phase: "ended", outcome: { kind: "empty" } },
     },
 
+    {
+      name: "pages that cannot be closed once the recorder has failed change nothing",
+      happened: [
+        opened,
+        ...started,
+        { kind: "brokeDown", reason: "It broke." },
+        {
+          kind: "requestFailed",
+          request: { kind: "closePages" },
+          reason: "The browser is busy.",
+        },
+      ],
+      todo: [[]],
+      state: {
+        phase: "ended",
+        outcome: { kind: "failed", reason: "It broke." },
+      },
+    },
+
     // An end from outside while recording.
     {
       name: "an outside end while recording wraps up and saves, as Finish does",
