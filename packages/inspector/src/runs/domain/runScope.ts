@@ -1,3 +1,5 @@
+import { splitMemberPath } from "@ayme-dev/ayme/inspector";
+
 import type { ChildRun, Run } from "./run";
 import { runIsOnMember } from "../../structure/domain";
 import type { Selection } from "../../navigation/domain";
@@ -64,7 +66,7 @@ function runScopeOf(
     case "member": {
       const paths = within(selection.path);
       return {
-        label: selection.path.slice(selection.path.lastIndexOf(".") + 1),
+        label: splitMemberPath(selection.path).member,
         includes: (run) =>
           runIsOnMember(paths, {
             objectPath: run.objectPath,
