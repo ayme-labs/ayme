@@ -115,6 +115,11 @@ export class RecorderToolbar {
     );
   }
 
+  /** Whether the toolbar shows itself dark. */
+  async isDark(): Promise<boolean> {
+    return this.root.evaluate((root) => root.closest(".dark") !== null);
+  }
+
   /** What the recorder is busy with, such as "Wrapping up, then pausing";
    * null while it is not. */
   async busy(): Promise<string | null> {

@@ -2071,7 +2071,15 @@ it("outlines the element under the mouse while picking, apart from the page's st
   await expect.poll(() => outlined(browser.page)).toBeNull();
 
   await browser.ask({ kind: "pick", on: true });
-  await browser.toldOf("picking", ({ on }) => on);
+  // The second pick's own signal: the first one's would let the mouse move
+  // before the page outlines what it is over.
+  await expect
+    .poll(
+      () =>
+        browser.told.filter((signal) => signal.kind === "picking" && signal.on)
+          .length
+    )
+    .toBe(2);
   await mouseOver(first);
   await expect.poll(() => outlined(browser.page)).not.toBeNull();
   await browser.ask({ kind: "pick", on: false });
@@ -3492,6 +3500,35 @@ it.each([
     await clickAndType(browser);
 
     expect(await notRecorded(browser)).toBe("page_1");
+  }
+);
+
+// A private part of Playwright: the global it keeps its bindings in, and that
+// it installs them only where that is empty. Only a running browser has a page
+// that was there first.
+it.runIf(attaching)(
+  "leaves a click and typing to a page that took the global Playwright keeps its bindings in before the recorder came, tells that its inputs are not recorded, and throws no error into it (#1978)",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(
+      `<script>
+        window["__playwright__binding__controller__"] = { callBinding() {} };
+        window.errors = [];
+        addEventListener("error", (event) => window.errors.push(event.message));
+      </script>${MARK}`
+    );
+    await holding(browser);
+
+    // The page's changes are watched while the engine waits for it to settle.
+    await browser.ask({
+      kind: "waitForSettled",
+      page: "page_1",
+      input: "input_1",
+    });
+    await clickAndType(browser);
+
+    expect(await notRecorded(browser)).toBe("page_1");
+    expect(await browser.page.evaluate("window.errors")).toEqual([]);
   }
 );
 

@@ -88,14 +88,15 @@ A `present` or `root` that throws leaves its Page Object absent, and an `availab
 `present` answers whether the Page Object is on the page now. While it returns `true`, the model's tools are listed. While it returns `false`, they are withdrawn, and none of the model's parts are listed.
 
 ```ts
-const onPage = (self: AppPage) =>
-  new URL(self.page.url()).pathname === self.path;
+const onPage = async (self: AppPage) =>
+  new URL(self.page.url()).pathname === self.path &&
+  (await self.landmark.isVisible());
 
 @ayme({ present: onPage })
 export abstract class AppPage { … }
 ```
 
-Every page that extends `AppPage` is then present while the URL's path is its `path`.
+Every page that extends `AppPage` is then present while the URL's path is its `path` and its `landmark`, an element only the real page renders, is visible. The URL alone cannot tell the page from a no-access or error screen at the same URL: see [Page Object Models](../guides/ayme-page-objects.md#ayme).
 
 | The model declares | It is present                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
@@ -292,7 +293,7 @@ Item po2
     - checkbox "Pick" → checkbox "Pick" [checked]
 ```
 
-When the action starts loading a new document, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
+When a new document starts loading while the action runs or while the page settles after it, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. The load need not be the action's own: one the page's code starts, such as after its router navigated, is answered the same way. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
 
 ### ToolInfo
 

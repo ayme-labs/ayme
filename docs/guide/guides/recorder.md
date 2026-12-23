@@ -65,11 +65,11 @@ The Recorder window has every control, and lists what you record as you go. The 
 1. **Record** starts recording. Wait until the button reads **Stop** before your first step: what you do before that is not recorded. **Stop** pauses: while paused you can use the page freely, and nothing you do is recorded, nor anything the page changes. Wait until the button reads **Continue recording**, which resumes the same recording.
 2. **Assert visibility** records that an element must be visible. Press it, then click the element. An outline shows which element a click would pick, and the click does not reach your app. Press the button again to leave without picking.
 3. **Clear** throws away the steps recorded so far, so you can start over.
-4. **Theme** switches the window between your system's theme, light and dark.
+4. **Theme** switches the window and the toolbar between your system's theme, light and dark.
 5. **Finish** saves the recording, including your last step. You do not need to press **Stop** first.
 6. **Pages.** A heading starts each page you visit: when you press **Record**, when a new tab or window opens, and when a page goes to another site or another path. A reload, or a change of only the address's query or hash, stays under the same heading.
 7. **Steps.** Each click, typed text, key press, dropdown choice and upload, with the element it acted on. A step named **Pressed** is a press your app acted on with no click after it, as when a menu opens on the press and you let go on one of its items.
-8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. They can show a moment after the step.
+8. **Changes.** Under each step, the elements it made appear, removed or changed, with the old and new value of a changed one. A list that was sorted, or had an item dragged within it, reads **order changed**. Changes can show a moment after the step.
 9. **Changes without a step**: something that changed without you doing anything, such as a banner that loaded late. Its title says how many elements appeared or were removed, such as **Element appeared**, or reads **UI Changed** for any other change.
 10. **A discarded step**, struck through, with **Restore**, which brings it back.
 
@@ -169,7 +169,7 @@ A step the Recorder read only in part, such as an upload whose file names it cou
 
 Where something you did may not be recorded, the timeline has a marked row of its own, a Recording Gap, as [Record a flow](#record-a-flow) describes.
 
-A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** The page replaced `JSON.stringify`, or changed how it writes an object, as Prototype.js 1.6 does for arrays, and Playwright reports every input through it. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.
+A page whose inputs may not be recorded says so in the Recorder window, under its heading: **What you do on this page may not be recorded. Tell your agent what you did here.** Playwright reports every input through `JSON.stringify` and through a global of its own. The page replaced `JSON.stringify`, changed how it writes an object, as Prototype.js 1.6 does for arrays, or took that global before the Recorder attached to the browser, as Playwright Lite 0.10.1 does. Part of what you do on that page can be missing from the recording, and the toolbar may not answer there: stop and finish in the Recorder window. Your agent reads the same from the recording, and asks you what you did there.
 
 When the recording ends, the terminal's closing lines count the steps recorded with less and the Recording Gaps you did not discard, and say what the save left out, the storage state or the trace's call ids ([End a recording](#end-a-recording)). Your agent reads the steps recorded with less and the Recording Gaps from the recording itself.
 

@@ -1,6 +1,6 @@
-export type ThemePreference = "system" | "light" | "dark";
+import type { ThemePreference } from "@ayme-dev/recorder/contract";
 
-/** Whether the window is dark: chosen, or the system's when nothing else
+/** Whether the window and the toolbar are dark: chosen, or the system's when nothing else
  * was chosen. */
 export const isDark = (preference: ThemePreference, systemDark: boolean) =>
   preference === "dark" || (preference === "system" && systemDark);

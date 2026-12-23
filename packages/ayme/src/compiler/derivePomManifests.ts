@@ -1323,7 +1323,7 @@ function toolParameter(
     checker,
     className,
     methodName,
-    parameter: parameter.name.getText(),
+    parameter: oneLine(parameter.name),
     declaration: parameter,
     enclosing: new Set(),
   };
@@ -1386,6 +1386,27 @@ function untypedBindings(
   );
 }
 
+/** The schema of a destructured parameter's type, which must be an object that
+ * lists its properties. */
+function listedPropertiesSchema(
+  context: SchemaContext,
+  parameter: TypeScript.ParameterDeclaration,
+  type: TypeScript.Type
+): JsonSchema {
+  const schema = schemaForType(context, type, context.parameter);
+  // Only an object schema has them, closed unless its type has an index
+  // signature.
+  if (schema.additionalProperties)
+    throw new UnsupportedParameterError(
+      parameter,
+      `Page Object Action ${context.className}.${context.methodName} destructures ${patternLabel(parameter)}, whose type has an index signature; a destructured parameter's type must list its properties.`,
+      `the type of parameter ${patternLabel(parameter)} has an index signature`
+    );
+  if (schema.additionalProperties === undefined)
+    throw unsupportedInputType(context, type, context.parameter);
+  return schema;
+}
+
 /**
  * An object pattern's fields: every property of its type, by property name,
  * whatever the pattern binds or renames, with the literal default of a
@@ -1413,10 +1434,7 @@ function objectPatternFields(
     });
     if (untyped.length) throw untypedBindings(context, parameter, untyped);
   }
-  const schema = schemaForType(context, type, context.parameter);
-  // Only an object schema closes its properties.
-  if (schema.additionalProperties !== false)
-    throw unsupportedInputType(context, type, context.parameter);
+  const schema = listedPropertiesSchema(context, parameter, type);
   const properties = schema.properties ?? {};
   const required = new Set(schema.required);
   const defaults = new Map<string, JsonPrimitive>();
@@ -1507,7 +1525,14 @@ function arrayPatternFields(
 
 /** A destructured parameter as the source declares it, e.g. `[x, y]: Point`. */
 function patternLabel(parameter: TypeScript.ParameterDeclaration) {
-  return `${parameter.name.getText()}${parameter.type ? `: ${parameter.type.getText()}` : ""}`;
+  return `${oneLine(parameter.name)}${parameter.type ? `: ${oneLine(parameter.type)}` : ""}`;
+}
+
+/** A node's source on one line, since a `PomCompileError`'s message has one
+ * line per diagnostic. Only its line breaks go: a default such as `"a  b"`
+ * keeps its spaces. */
+function oneLine(node: TypeScript.Node) {
+  return node.getText().replace(/\s*\n\s*/g, " ");
 }
 
 /** The value of a literal default (`"a"`, `3`, `-1`, `true`), if it is one. */
