@@ -82,26 +82,6 @@ it("reads the rest of a collection as it stood when the read pinned it, though r
   ]);
 });
 
-it("reads the first item of a nested collection afresh once a re-render replaced both collections", async () => {
-  await registerAymeRef(selectors);
-  const shown = await pageShowing(
-    "<main><ul><li>A</li><li>B</li></ul><ul><li>C</li><li>D</li></ul></main>"
-  );
-  const page = instrumentedPage(shown, undefined);
-  const reading = inPageDriver(() => inPage(shown)).reading();
-  const lists = page.locator("ul");
-  const rows = lists.nth(1).locator("li");
-  for (const root of [lists.nth(0), lists.nth(1), rows.nth(0), rows.nth(1)])
-    await reading.probe(root, "item");
-
-  await page.locator("main").evaluate((main) => {
-    const copy = main.cloneNode(true);
-    main.replaceChildren(...copy.childNodes);
-  });
-
-  expect((await reading.probe(rows.nth(0), "item")).count).toBe(1);
-});
-
 it("reads an item taken within a container inside each container, not in the whole page", async ({
   skip,
 }) => {
@@ -115,9 +95,7 @@ it("reads an item taken within a container inside each container, not in the who
   const rows = page.locator("tr");
   const cells = page.locator("td");
   skip(!("within" in cells), "Playwright before 1.64 has no Locator.within()");
-  const presence = inPageDriver(() => inPage(shown)).reading();
   const rowB = rows.nth(1);
-  await presence.probe(cells.nth(0).within(rowB), "cell");
 
   expect({
     inEveryRow: await textsInOneRead(shown, [
@@ -130,11 +108,9 @@ it("reads an item taken within a container inside each container, not in the who
         [0, 1].map((cell) => cells.nth(cell).within(rows.nth(row)))
       )
     ),
-    rootInRowB: (await presence.probe(cells.nth(1).within(rowB), "cell")).count,
   }).toEqual({
     inEveryRow: ["A0", "B0", "C0", "A1", "B1", "C1"],
     rowByRow: ["A0", "A1", "B0", "B1", "C0", "C1"],
-    rootInRowB: 1,
   });
   // The row is the collection's item, so a read pins the rows, not the cells.
   const [taken, ...others] = itemsOf(cells.nth(1).within(rowB));

@@ -39,13 +39,16 @@ export function inPageDriver(inPageOf: () => InPage): PageDriver {
 }
 
 /**
- * `driver` for one read. Playwright resolves `items.nth(3)` by resolving
- * all of `items` again, so reading each of n items costs n² (#1021). Once
- * the read reaches a second item of the same `items`, it pins the elements
- * `items` holds, once, and reaches its `nth(k)` item, and anything under it,
- * through its element's pinned ref instead.
+ * `driver`'s `refs` for one read. Playwright resolves `items.nth(3)` by
+ * resolving all of `items` again, so reading each of n items costs n²
+ * (#1021). Once the read reaches a second item of the same `items`, it pins
+ * the elements `items` holds, once, and reaches its `nth(k)` item, and
+ * anything under it, through its element's pinned ref instead.
  */
-function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
+function readingDriver(
+  driver: PageDriver,
+  inPageOf: () => InPage
+): ReturnType<PageDriver["reading"]> {
   // The item each collection was first read at, until another one pins it.
   const firstRead = new Map<string, number>();
   const pinned = new Map<string, Promise<string[] | undefined>>();
@@ -53,8 +56,7 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
   let engineChecked = false;
   async function pin(collection: Locator): Promise<string[]> {
     // Through an outer collection's pin, so its items aren't resolved again.
-    const items = (await through(collection)).locator;
-    const refs = await inPageOf().pin(items);
+    const refs = await inPageOf().pin(await through(collection));
     if (refs[0] !== undefined && !engineChecked) {
       // Throws on a Page from another copy of Playwright than the one that
       // has the `ayme-ref` engine: no ref can be read through there.
@@ -63,10 +65,8 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
     }
     return refs;
   }
-  /** The Locator to read `target` through, and the pinned item it starts at. */
-  async function through(
-    target: Locator
-  ): Promise<{ locator: Locator; item?: Locator }> {
+  /** The Locator to read `target` through. */
+  async function through(target: Locator): Promise<Locator> {
     const items = itemsOf(target);
     // Every collection, as a read may reach rows only through their cells.
     // A lone `first()`, or one item read again, is not worth pinning.
@@ -81,38 +81,19 @@ function readingDriver(driver: PageDriver, inPageOf: () => InPage): PageDriver {
         );
     }
     for (const { collection, index, rest } of [...items].reverse()) {
-      const key = keyOf(collection);
-      const ref = (await pinned.get(key))?.[index];
+      const ref = (await pinned.get(keyOf(collection)))?.[index];
       // An item its collection's pin has no ref for reads through an outer pin.
-      if (ref !== undefined) {
-        const item = pinnedBy(collection, ref);
-        return {
-          locator: rest.reduce(
-            (made, { method, args }) => callOn(made, method, args),
-            item
-          ),
-          item,
-        };
-      }
+      if (ref !== undefined)
+        return rest.reduce(
+          (made, { method, args }) => callOn(made, method, args),
+          pinnedBy(collection, ref)
+        );
     }
-    return { locator: target };
+    return target;
   }
   return {
-    ...driver,
-    async probe(root, label) {
-      const { locator, item } = await through(root);
-      const state = await driver.probe(locator, label);
-      // An item still on the page has no such element: nothing to pin afresh.
-      if (state.count !== 0 || !item || (await item.count()) !== 0)
-        return state;
-      // A re-render may have replaced the pinned elements, an outer
-      // collection's too: pin afresh. Not for `refs`, where an item without
-      // the member is common.
-      for (const { collection } of itemsOf(root))
-        pinned.delete(keyOf(collection));
-      return driver.probe((await through(root)).locator, label);
-    },
-    refs: async (locator) => driver.refs((await through(locator)).locator),
+    refs: async (locator) => driver.refs(await through(locator)),
+    currentRefs: driver.currentRefs,
   };
 }
 

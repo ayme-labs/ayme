@@ -47,7 +47,7 @@ import {
  * and named by its `nth` locator.
  */
 export async function resolveTargets(
-  driver: PageDriver,
+  driver: Pick<PageDriver, "refs">,
   sources: readonly PomTargetSource[]
 ): Promise<RegisteredPomTarget[]> {
   // Each locator once: a member's root is also a source of its own.

@@ -302,11 +302,10 @@ export function createPomRegistry(
     // that is slow to read does not hold back the others' tools. The probe
     // ends only once every observation has, even when a subscriber throws,
     // so a later probe's observation is never overwritten by an older one.
-    const reading = driver.reading();
     const settled = await Promise.allSettled(
       [...registeredPoms].map(async (registration) => {
         const observed = await observePageObject(
-          reading,
+          driver,
           registration.instance,
           registration.manifest,
           projectDir
@@ -770,15 +769,6 @@ function createTool(
         ofItsClass(instancesOf(tool)),
         resolved.ref
       );
-      if (!previous && !observed) {
-        // The list may have changed since that probe, and moved the row.
-        await driver.probed();
-        observed = await rootedAt(
-          driver,
-          ofItsClass(instancesOf(tool)),
-          resolved.ref
-        );
-      }
       // That probe may observe a replacement model. Keep the pre-call
       // verdict only for the same live instance.
       if (previous && (!observed || previous.instance === observed.instance))
@@ -854,25 +844,19 @@ function pageObjectFailure(
 }
 
 /**
- * The instance observed at the element the Structural Ref `ref` names, while
- * its root's Locator still resolves to that one element, as the page driver
- * checks now: a Locator moves on to another element when its list changes.
+ * The instance whose root's Locator resolves to the one element the Structural
+ * Ref `ref` names, as the page driver checks now: what tells a ref from
+ * another instance's, or from the root a Locator has moved on to.
  */
 async function rootedAt(
   driver: PageDriver,
   instances: readonly PomInstanceObservation[],
   ref: string
 ): Promise<PomInstanceObservation | undefined> {
-  // By element, in one call: asking each root's Locator resolves a whole
-  // list for each of its rows (#1021).
-  const [named, ...roots] = await driver.currentRefs([
-    ref,
-    ...instances.map(({ root }) => root?.ref ?? ""),
-  ]);
-  for (const [index, instance] of instances.entries())
+  for (const instance of instances)
     if (
-      roots[index] === named &&
       instance.rootLocator !== undefined &&
+      instance.root?.ref &&
       (await driver.names(instance.rootLocator, ref))
     )
       return instance;
