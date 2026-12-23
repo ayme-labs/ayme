@@ -66,6 +66,14 @@ test("ayme call runs a Page Object Tool and prints the short answer: what the ac
     stdout: 'settled: true\nresult: "Shop"\n',
     stderr: "",
   });
+  // Playwright's own objects are told by private fields of theirs, which
+  // another version could rename: its Page would then print its insides.
+  expect(await ayme("call", "ShopPage.readParts")).toEqual({
+    code: 0,
+    stdout:
+      "settled: true\nresult as text: { heading: getByRole('heading', { level: 1 }), page: [Page] }\n",
+    stderr: "",
+  });
 
   await writeFile(join(project, "clear.json"), '{"id": "po1"}');
   expect(

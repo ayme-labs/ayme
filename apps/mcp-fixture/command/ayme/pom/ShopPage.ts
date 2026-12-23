@@ -18,4 +18,9 @@ export class ShopPage {
   async readHeading() {
     return this.heading.textContent();
   }
+
+  @ayme.action({ description: "Read what the shop is shown with." })
+  async readParts() {
+    return { heading: this.heading, page: this.page };
+  }
 }

@@ -28,7 +28,7 @@ test("ayme page-objects prints the Page Object Tree of the Tab, between the Tab'
       '  heading: heading "Shop" [level=1]',
       "Basket po1",
       "  items: []",
-      "This screen has 3 Page Object Tools: ayme -s=default tools lists them with their parameters.",
+      "This screen has 4 Page Object Tools: ayme -s=default tools lists them with their parameters.",
       "",
     ].join("\n"),
     stderr: "",
@@ -48,6 +48,9 @@ test("ayme tools lists every Page Object Tool with its parameters, an unavailabl
   expect(lines[0]).toBe(`Tab t1: Shop (${baseURL}/shop.html)`);
   expect(lines.slice(1).filter((line) => !line.startsWith(" "))).toEqual([
     expect.stringMatching(/^ShopPage\.readHeading: Read the shop's heading\./),
+    expect.stringMatching(
+      /^ShopPage\.readParts: Read what the shop is shown with\./
+    ),
     expect.stringMatching(/^Basket\.add: Put an item in the basket\./),
     expect.stringMatching(
       /^Basket\.clear destructive \(unavailable: The basket is empty\): Clear the basket\./
@@ -76,7 +79,7 @@ test("both listings have a --json form", async ({ ayme, baseURL }) => {
     data: {
       tab,
       pageObjectTree: expect.stringContaining("Basket po1"),
-      tools: 3,
+      tools: 4,
     },
   });
   expect(JSON.parse((await ayme("tools", "--json")).stdout)).toEqual({
@@ -87,6 +90,10 @@ test("both listings have a --json form", async ({ ayme, baseURL }) => {
       tools: [
         expect.objectContaining({
           name: "ShopPage.readHeading",
+          available: true,
+        }),
+        expect.objectContaining({
+          name: "ShopPage.readParts",
           available: true,
         }),
         expect.objectContaining({ name: "Basket.add", available: true }),
