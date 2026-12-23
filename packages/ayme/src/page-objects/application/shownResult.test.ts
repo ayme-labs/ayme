@@ -167,6 +167,30 @@ describe("a result JSON has no form for", () => {
     }
   );
 
+  it.each([
+    [(response: object) => response, "APIResponse: 401 Unauthorized"],
+    [(response: object) => new Report([response]), "[Report]"],
+    [(response: object) => Object.assign(() => {}, { response }), "[Function]"],
+    [
+      (response: object) => ({ response }),
+      "{ response: APIResponse: 401 Unauthorized }",
+    ],
+  ])(
+    "shows an APIResponse's status without its headers, and no instance that holds one: %#",
+    (holding, resultText) => {
+      const response = {
+        [inspect.custom]: () =>
+          "APIResponse: 401 Unauthorized\n  Set-Cookie: sid=SECRET",
+      };
+      Object.setPrototypeOf(response, class APIResponse {}.prototype);
+
+      expect(shown(holding(response))).toStrictEqual({ resultText });
+      // Node versions write a field named by a symbol differently.
+      const bySymbol = { id: 1n, [Symbol("login")]: holding(response) };
+      expect(shown(bySymbol).resultText).not.toContain("SECRET");
+    }
+  );
+
   it("names a class of the project's own as the project does", () => {
     class _Row2 extends Dialog {}
 

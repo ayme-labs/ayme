@@ -12,6 +12,9 @@ const MAX_TEXT = 4_000;
  * as Node prints them: where they show, so do pages of Playwright's insides,
  * whether of a Page returned or of a Page Object that holds one. */
 const PLAYWRIGHT_INSIDES = /\b_type: '\w+',\s+_guid: '/;
+/** How Playwright prints an APIResponse. Every header follows, which after a
+ * login is the session cookie, so an agent is shown no more than this. */
+const API_RESPONSE = /APIResponse: \d+ .*/;
 
 /**
  * What `value`, which `tool`'s action returned, puts in its answer: the value
@@ -134,9 +137,11 @@ function readable(
         // As Node writes an error without a stack.
         if (value instanceof Error) return `[${String(value)}]`;
         const text = nodePrints(() => value);
-        return text === undefined || PLAYWRIGHT_INSIDES.test(text)
-          ? classNameOf(value)
-          : text;
+        if (text === undefined || PLAYWRIGHT_INSIDES.test(text))
+          return classNameOf(value);
+        const response = API_RESPONSE.exec(text);
+        if (!response) return text;
+        return response.index === 0 ? response[0] : classNameOf(value);
       },
     };
   copies.set(value, copy);

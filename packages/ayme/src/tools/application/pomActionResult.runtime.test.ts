@@ -1,5 +1,8 @@
-import type { Page } from "@playwright/test";
-import { describe, expect, it } from "vitest";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { APIResponse, Page } from "@playwright/test";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { observePageObjects } from "../../internal";
 import {
@@ -144,6 +147,41 @@ describe("Page Object Action results", () => {
         "}",
       ].join("\n")
     );
+  });
+
+  it("shows the status of a returned APIResponse, and no header of it to the agent or in the Run log", async () => {
+    class SignedIn {
+      constructor(readonly response: APIResponse) {}
+    }
+    const server = createServer((_, response) => {
+      response.setHeader("Set-Cookie", "sid=SECRET");
+      response.end();
+    }).listen(0, "127.0.0.1");
+    onTestFinished(() => void server.close());
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const LoginPage = returning("LoginPage", async (page) => {
+      const response = await page.request.post(`http://127.0.0.1:${port}/`);
+      return { response, list: [response], signedIn: new SignedIn(response) };
+    });
+    const ayme = await hostOn(await pageShowing(""), [LoginPage]);
+    await observePageObjects(ayme);
+
+    const answer = await ayme.tools.run("LoginPage.act", {});
+
+    expect(answer).toEqual({
+      settled: true,
+      resultText: [
+        "{",
+        "  response: APIResponse: 200 OK,",
+        "  list: [ APIResponse: 200 OK ],",
+        "  signedIn: [SignedIn]",
+        "}",
+      ].join("\n"),
+    });
+    const [run] = ayme.runs.list().slice(-1);
+    expect(run).toMatchObject({ tool: "LoginPage.act", result: answer });
+    expect(JSON.stringify(ayme.runs.list())).not.toContain("SECRET");
   });
 
   it("prints the message of an error an action caught and returned, without its stack", async () => {
