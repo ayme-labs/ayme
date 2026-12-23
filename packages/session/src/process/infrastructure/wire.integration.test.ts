@@ -78,7 +78,7 @@ it("a connection carries one request, however its bytes arrive", async () => {
   await new Promise((resolve) => connection.once("close", resolve));
 
   expect(answer).toHaveBeenCalledTimes(1);
-  expect(answer).toHaveBeenCalledWith({ stop: {} });
+  expect(answer).toHaveBeenCalledWith({ stop: {} }, expect.any(Function));
 });
 
 it("a connection's request is its first line, also when more arrives with it", async () => {
@@ -95,7 +95,7 @@ it("a connection's request is its first line, also when more arrives with it", a
   connection.write('{"stop":{}}\n{"tools":{}}\n');
   await new Promise((resolve) => connection.once("close", resolve));
 
-  expect(answer.mock.calls).toEqual([[{ stop: {} }]]);
+  expect(answer.mock.calls).toEqual([[{ stop: {} }, expect.any(Function)]]);
   expect(told).toBe(`${JSON.stringify(answered)}\n`);
 });
 

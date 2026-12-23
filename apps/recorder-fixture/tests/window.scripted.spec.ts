@@ -171,7 +171,7 @@ test.describe("the recorder window", () => {
     expect(await last!.whatChanged()).toEqual([
       { element: "list “Cart”", effect: "was removed" },
     ]);
-    await expect(window.controls.status).toHaveText(/^Saved /);
+    await expect(window.controls.status).toContainText("Recording saved");
     expect(await window.controls.offered()).toEqual([]);
   });
 
@@ -181,15 +181,14 @@ test.describe("the recorder window", () => {
     browser.showPage(idle);
     await record(window);
 
-    // The page after the click is one the recorder cannot read: its
-    // placeholder holds a line separator (U+2028).
+    // The page after the click is one the recorder cannot read: ARIA
+    // 1.3's `sectionheader` is not in core's role table.
     await clickAddItem(
       browser,
       [
         `- generic [ref=e1]:`,
         `  - button "Add item" [ref=e2]`,
-        `  - textbox "Note" [ref=e3]:`,
-        `    - /placeholder: First line\u2028second line`,
+        `  - sectionheader [ref=e3]: Notes`,
       ].join("\n")
     );
 
@@ -293,6 +292,6 @@ test.describe("the recorder window", () => {
     await expect(entry!.title).toHaveText("Click");
     await window.controls.finishButton.click();
     await expect(finished()).resolves.toMatchObject({ kind: "saved" });
-    await expect(window.controls.status).toHaveText(/^Saved /);
+    await expect(window.controls.status).toContainText("Recording saved");
   });
 });
