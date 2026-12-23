@@ -23,6 +23,15 @@ describe("how an Interaction reads in the window", () => {
     ).toBe("Pressed");
   });
 
+  // Issue #1558: the person may have meant only the word it selected.
+  it("says of a double click that it selected text", () => {
+    expect(
+      interactionTitle(
+        interaction({ button: "left", clickCount: 2, selectedText: true })
+      )
+    ).toBe("Click (selected text)");
+  });
+
   it("names a click of the middle button a middle click", () => {
     expect(interactionTitle(interaction({ button: "middle" }))).toBe(
       "Middle-click"

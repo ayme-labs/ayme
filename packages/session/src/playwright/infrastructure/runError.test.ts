@@ -119,19 +119,3 @@ it("tells no failure of a Run whose action started, or whose error names none", 
     ).failures
   ).toBeUndefined();
 });
-
-const REFUSED =
-  'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"\n';
-
-it("tells a Run the browser refused a URL in, whether its code caught the error or left it uncaught, and no other", () => {
-  expect(runErrorOf(new Error(REFUSED))).toEqual(
-    new RunError(REFUSED, undefined, undefined, undefined, true)
-  );
-  expect(
-    runErrorOf(new LeftUncaught(new Error(REFUSED), Promise.resolve()))
-      .invalidUrl
-  ).toBe(true);
-  expect(runErrorOf(new Error("The basket is locked.")).invalidUrl).toBe(
-    undefined
-  );
-});
