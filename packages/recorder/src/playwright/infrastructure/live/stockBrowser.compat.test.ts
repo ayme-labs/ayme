@@ -119,6 +119,23 @@ const freePort = () =>
     });
   });
 
+/** Serves one page of HTML, and resolves with its address. */
+async function serve(html: string): Promise<string> {
+  const server = createServer((_, response) => {
+    response.setHeader("content-type", "text/html; charset=utf-8");
+    response.end(`<!doctype html><html><body>${html}</body></html>`);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  ends.push(
+    () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(resolve);
+      })
+  );
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+}
+
 /** Serves one page of HTML, and opens the recorded browser on it, or, to
  * start recording, on a blank page that goes there once Record holds
  * inputs back. `storage` gives the storage state files of a launch, once
@@ -142,19 +159,7 @@ async function onStockPlaywright(
     ) => Promise<{ loadStorage?: string; saveStorage?: string }>;
   } = {}
 ): Promise<Harness> {
-  const server = createServer((_, response) => {
-    response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(`<!doctype html><html><body>${html}</body></html>`);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  ends.push(
-    () =>
-      new Promise((resolve) => {
-        server.closeAllConnections();
-        server.close(resolve);
-      })
-  );
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  const url = await serve(html);
   const debugPort = await freePort();
   const storageFiles = storage ? await storage(url) : {};
 
@@ -2024,6 +2029,81 @@ it.runIf(attaching)(
       await toDialogAsItLoads(browser, dialogs, "?masked"),
       () => browser.page.frames()
     );
+  }
+);
+
+/** Every document of the page, with a frame at `inner`, picks the element of
+ * Assert visibility when the page opens a dialog by itself. */
+async function pickingBehindADialog(inner = "?inner") {
+  const browser = await onStockPlaywright(
+    `${NOTING}
+    <script>
+      if (location.search !== "?inner")
+        document.write('<iframe src="${inner}"></iframe>');
+    </script>`,
+    { fullBuild: true }
+  );
+  const dialogs = dialogsOf(browser.page);
+  await browser.page.frameLocator("iframe").locator("#first").waitFor();
+  await holding(browser);
+  await browser.ask({ kind: "pick", on: true });
+  await browser.toldOf("picking", ({ on }) => on);
+  // An answer to this ask comes after the one to the document's own.
+  for (const frame of browser.page.frames())
+    expect(
+      await frame.evaluate("__pw_recorderState().then(({ mode }) => mode)")
+    ).toBe("assertingVisibility");
+  await browser.page.evaluate(() => setTimeout(() => confirm("Leave?")));
+  const dialog = await dialogs.next();
+  await browser.ask({
+    kind: "takeSnapshot",
+    snapshot: "snapshot_1",
+    page: "page_1",
+  });
+  await browser.toldOf("requestFailed");
+  return { browser, dialog };
+}
+
+// Playwright's recorder in a document keeps the last mode it heard of, and
+// behind the dialog it hears of no other before the connection closes.
+it.runIf(attaching).each([
+  ["the page", (page: Page) => [page.mainFrame()]],
+  ["its same-origin frame", (page: Page) => page.frames().slice(1)],
+])(
+  "ends picking in %s behind a dialog when it lets go, so that it takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async (_, frames) => {
+    const { browser, dialog } = await pickingBehindADialog();
+
+    await letGoBehind(browser, dialog, () => frames(browser.page));
+  }
+);
+
+it.runIf(attaching)(
+  "ends picking left behind a dialog when it lets go, so that the page and its same-origin frame take clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const { browser, dialog } = await pickingBehindADialog();
+    // As Finish does.
+    await browser.ask({ kind: "pick", on: false });
+
+    await letGoBehind(browser, dialog, () => browser.page.frames());
+  }
+);
+
+// Chromium runs a frame of the page's own site in the page's process, which
+// the dialog stops, and one of another site in a process of its own.
+it.runIf(attaching).each([
+  ["another origin of its site", "127.0.0.1"],
+  ["another site", "localhost"],
+])(
+  "ends picking in a page's frame from %s behind a dialog when it lets go, so that it takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async (_, host) => {
+    const inner = (await serve(NOTING)).replace("127.0.0.1", host);
+    const { browser, dialog } = await pickingBehindADialog(inner);
+
+    await letGoBehind(browser, dialog, () => browser.page.frames());
   }
 );
 

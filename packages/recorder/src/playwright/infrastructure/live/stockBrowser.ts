@@ -60,7 +60,7 @@ import {
   pickedAmong,
   boxesIn,
   pickWithGate,
-  releaseGates,
+  releaseDocuments,
   removeOwnElements,
   setGate,
   stopGateAndWatch,
@@ -1627,16 +1627,19 @@ async function openPage(
    * own DevTools session, and resolves once the browser has them: one
    * message, where a call of Playwright's may first wait for an answer the
    * dialog holds. The browser reads a connection's messages in order, and
-   * answers `Target.getTargetInfo` while the dialog is open. They also
-   * switch off the gates of the page's same-origin frames: each stops
-   * holding what follows, and what it held is dropped, as nothing passes it
-   * on after the connection closes (`releaseGates`).
+   * answers `Target.getTargetInfo` while the dialog is open. They also let
+   * go of the page's same-origin frames, and switch Playwright's recorder
+   * off in each document, which hears of no mode after the connection closes
+   * (`releaseDocuments`). A frame of another origin gets them in a call of
+   * its own, which one that had no call of Playwright's yet never hears.
    */
   async function putBackBehindDialog(page: Page): Promise<void> {
     releasedBehindDialog.add(page);
+    const expression = putBackCalls(`(${releaseDocuments.toString()})()`);
+    for (const frame of page.frames())
+      void frame.evaluate(expression).catch(() => {});
     const session = await sessions.get(page)?.catch(() => undefined);
     if (!session) return;
-    const expression = putBackCalls(`(${releaseGates.toString()})()`);
     void session.send("Runtime.evaluate", { expression }).catch(() => {});
     await session.send("Target.getTargetInfo").catch(() => {});
   }
