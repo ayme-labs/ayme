@@ -31,6 +31,20 @@ it("an edit makes the Session rebuild, and the rebuilt Page Objects are swapped 
   expect(browser.swappedIn).toEqual([EDITED]);
 });
 
+it("a Tab whose first command went away once answered still takes an edit", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  let gone = false;
+  await session.ask({ tools: {} }, () => gone);
+  gone = true;
+
+  await browser.edit();
+  await browser.until(() => browser.builds === 2);
+  browser.finishBuild(EDITED);
+
+  await browser.until(() => browser.swappedIn.length > 0);
+  expect(browser.swappedIn).toEqual([EDITED]);
+});
+
 const LATER = Object.freeze({ built: "after the second edit" });
 
 const shop = {

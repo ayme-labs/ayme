@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-// The InjectedScript of the ayme-labs/playwright commit that
-// scripts/syncInjectedScript.mjs names, as Playwright's own build generates
-// it, copied byte for byte. `pnpm --filter @ayme-dev/ayme sync:injected`
-// copies it again and prints the two values below; a new commit changes them
-// after its artifact is reviewed.
+// The InjectedScript of the microsoft/playwright commit that
+// scripts/syncInjectedScript.mjs names, with generated/injectedScriptSource.patch
+// applied, as Playwright's own build generates it, byte for byte.
+// `pnpm --filter @ayme-dev/ayme sync:injected` generates it again and prints
+// the two values below; a new commit or patch changes them after its artifact
+// is reviewed.
 const expectedBytes = 331512;
 const expectedSha256 =
   "8517fd96ce7384ba9068116c21ebe3e2d0b61d123483df938b15aa4382ad92df";

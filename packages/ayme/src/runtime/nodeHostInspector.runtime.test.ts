@@ -450,7 +450,10 @@ it("ends a Run of a WebMCP tool failed when the page navigates before the tool a
     ).modelContext.registerTool({
       name: "wait_forever",
       description: "Never answers.",
-      execute: () => new Promise(() => {}),
+      execute: () => {
+        (window as { waiting?: boolean }).waiting = true;
+        return new Promise(() => {});
+      },
     })
   );
   await once((now) => webMcpTools(now).includes("wait_forever"));
@@ -464,6 +467,12 @@ it("ends a Run of a WebMCP tool failed when the page navigates before the tool a
     now.runs.some(
       ({ tool, status }) => tool === "wait_forever" && status === "running"
     )
+  );
+  // The log says "running" before the call reaches the page, and Chromium
+  // crashes a page that navigates between taking a DevTools call and running
+  // its tool (seen on 160), so the reload waits for the tool itself.
+  await page.waitForFunction(
+    () => (window as { waiting?: boolean }).waiting === true
   );
   await page.reload();
 

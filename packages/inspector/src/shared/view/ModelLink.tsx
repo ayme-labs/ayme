@@ -1,7 +1,7 @@
+import { Tip } from "@ayme-dev/design-system/components/tip";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import { focusRing } from "./controls";
-import { Tip } from "./Tip";
 
 /**
  * A Page Object Model's class name inside a title, such as the `ListItem` of
