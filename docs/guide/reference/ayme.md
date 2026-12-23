@@ -9,7 +9,7 @@ The decorators, `createAyme` and the runtime it returns over a Playwright `Page`
 | `@ayme-dev/ayme`            | Your Page Object Models and `ayme/page-objects.ts`: the decorators, the errors and the types. |
 | `@ayme-dev/ayme/playwright` | Your Playwright tests: [`createAyme`](#createayme), a runtime over a Playwright `Page`.       |
 
-Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/ayme/inspector`. Applications import none of them, and they may change in any release.
+Three more entries serve ayme itself: `@ayme-dev/ayme/internal`, `@ayme-dev/ayme/inspector` and `@ayme-dev/ayme/compiler`. Applications import none of them, and they may change in any release.
 
 ## Decorators
 
@@ -272,7 +272,7 @@ For a Page Object Tool, `run` resolves once its action has returned and the page
 }
 ```
 
-`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a collection whose items only changed order reads `(reordered)` after its name, with its items below in their new order. It is absent when the Page Objects did not change.
+`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a declared child whose content only changed order, such as a list or table that was sorted, reads `(reordered)` after its name, with its content below in the new order. When something else in the child changed too, only that is listed, not the new order. A focus that moved does not count as such a change: the child still reads `(reordered)`, and `[active]` in its content shows where the focus is now. It is absent when the Page Objects did not change.
 
 ```ts
 {
@@ -293,7 +293,7 @@ Item po2
     - checkbox "Pick" → checkbox "Pick" [checked]
 ```
 
-When the action starts loading a new document, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
+When a new document starts loading while the action runs or while the page settles after it, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. The load need not be the action's own: one the page's code starts, such as after its router navigated, is answered the same way. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
 
 ### ToolInfo
 

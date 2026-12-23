@@ -33,6 +33,12 @@ export interface Recorder {
    * is let go. It never rejects: a recorder that broke down after it had
    * started ends with the outcome "failed". */
   readonly done: Promise<RecordingOutcome>;
+  /** Resolves as soon as it is known how the recorder ended, before `done`:
+   * with the outcome when it failed and its window stays open to say so,
+   * and else with null. The browser is then asked to close the recorded
+   * pages, and `done` waits until the person closes the window, or `end` is
+   * called. */
+  readonly windowStays: Promise<RecordingOutcome | null>;
 }
 
 /**
@@ -50,6 +56,10 @@ export async function startRecorderOn(
     /** The in-page toolbar's way to the recorder: it reaches the recorder
      * from now on, and is closed when the recorder has ended. */
     readonly toolbar?: ToolbarBridge;
+    /** Somebody sees the window the browser opens: after a failure it stays
+     * open until they close it, and the recorded pages are closed. Off unless
+     * set. */
+    readonly windowSeen?: boolean;
   }
 ): Promise<Recorder> {
   const runtime = ManagedRuntime.make(
@@ -74,10 +84,37 @@ export async function startRecorderOn(
       options.toolbar?.close();
       throw error;
     });
+  let windowOpen =
+    options.windowSeen === true && session.windowClosed !== undefined;
+  const windowClosed = session.windowClosed?.then(() => {
+    windowOpen = false;
+  });
+  let stopped = false;
+  let stop!: () => void;
+  const stoppedFromOutside = new Promise<void>((resolve) => {
+    stop = () => {
+      stopped = true;
+      resolve();
+    };
+  });
+  const outcome = runtime.runPromise(session.done);
+  // Whoever ended it from outside is told there, and waits for its end: a
+  // window that stayed open would keep a killed process alive.
+  const windowStays = outcome.then((ended) => {
+    if (ended.kind !== "failed" || !windowOpen || stopped) return null;
+    // Only the window is left on screen: a page of a recorder that broke down
+    // would hold back every click and key for good. Nothing waits for it, so
+    // one that does not close keeps nobody.
+    void runtime.runPromise(session.closePages).catch(() => {});
+    return ended;
+  });
   // The runtime is closed once the recorder has ended: that lets the browser
-  // go. Nothing runs on it after, so what is asked then is answered here.
+  // go, and the window with it. Nothing runs on it after, so what is asked
+  // then is answered here.
   let ended = false;
-  const done = runtime.runPromise(session.done).then(async (outcome) => {
+  const done = outcome.then(async (outcome) => {
+    if (await windowStays)
+      await Promise.race([windowClosed, stoppedFromOutside]);
     ended = true;
     await runtime.dispose();
     options.toolbar?.close();
@@ -90,14 +127,23 @@ export async function startRecorderOn(
     run(session.send(command), "ignored" as CommandResult);
   // The one place the window's and the toolbar's commands and subscriptions cross into the
   // engine: through the same handle every caller gets.
-  options.window?.attach({ send, subscribe: session.subscribe });
+  options.window?.attach({
+    send,
+    subscribe: session.subscribe,
+    // Past the engine: how the window looks is no part of a recording.
+    showTheme: (theme) => options.toolbar?.showTheme(theme),
+  });
   options.toolbar?.attach({ send, subscribe: session.subscribe });
   return {
     windowUrl: options.window?.url ?? null,
     ...(session.playwright ? { playwright: session.playwright } : {}),
     send,
     subscribe: session.subscribe,
-    end: () => void run(session.end, undefined),
+    end: () => {
+      stop();
+      void run(session.end, undefined);
+    },
     done,
+    windowStays,
   };
 }

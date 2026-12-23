@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RecorderUpdate } from "../../contract";
 import { toolbarBridge } from "./toolbarBridge";
-import type { WindowTarget } from "./windowChannelRouter";
+import type { RecorderTarget } from "./windowChannelRouter";
 
 // The toolbar's bridge on its own, with a stand-in for the recorder: a
 // toolbar pulls the state one update at a time.
@@ -16,7 +16,7 @@ const update = (revision: number) =>
 /** A stand-in for the recorder's handle, at revision 1. */
 function standIn() {
   const listeners = new Set<(update: RecorderUpdate) => void>();
-  const target: WindowTarget = {
+  const target: RecorderTarget = {
     send: () => Promise.resolve("applied"),
     subscribe(listener) {
       listeners.add(listener);
@@ -54,5 +54,40 @@ describe("the toolbar's bridge", () => {
     bridge.close();
 
     await expect(waiting).resolves.toBeNull();
+  });
+
+  it("tells a toolbar the window's theme at once when it shows another, and else once it changes", async () => {
+    const bridge = toolbarBridge();
+    bridge.showTheme("dark");
+    // The page that opens next shows the system's until it is told.
+    await expect(
+      bridge.answer({ kind: "theme", after: "system" })
+    ).resolves.toBe("dark");
+    let told: unknown = "nothing";
+    const waiting = bridge
+      .answer({ kind: "theme", after: "dark" })
+      .then((theme) => (told = theme));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(told).toBe("nothing");
+
+    bridge.showTheme("light");
+
+    await expect(waiting).resolves.toBe("light");
+  });
+
+  it("answers a toolbar that waits for a theme when the recorder ends with nothing", async () => {
+    const bridge = toolbarBridge();
+    const waiting = bridge.answer({ kind: "theme", after: "system" });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    bridge.close();
+
+    await expect(waiting).resolves.toBeNull();
+  });
+
+  it("ignores a theme it does not know", async () => {
+    await expect(
+      toolbarBridge().answer({ kind: "theme", after: "purple" })
+    ).resolves.toBe("ignored");
   });
 });

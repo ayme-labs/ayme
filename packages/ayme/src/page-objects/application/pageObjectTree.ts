@@ -4,10 +4,12 @@ import {
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
 import type { PageStateCapture } from "../../page-state/domain";
-import type {
-  PomComponentManifest,
-  PomManifest,
-  PomMemberObservation,
+import {
+  itemPath,
+  joinPath,
+  type PomComponentManifest,
+  type PomManifest,
+  type PomMemberObservation,
 } from "../../shared";
 import type { PomInstanceObservation } from "../domain/pomInstance";
 import { componentsOf, type PomTargetSource } from "../domain/pomTree";
@@ -42,13 +44,17 @@ export type TreeRegistration = {
  * child as its elements' subtrees in a capture of the page that `capture`
  * takes after that observation, keeping each of those elements as a node;
  * its elements are the ones the child's Locator resolves to now. Ids are
- * given in the order the tree shows the roots.
+ * given in the order the tree shows the roots. Each ref of `follow`, an
+ * element of an earlier read, is `followed` to the ref its element has in
+ * this one.
  */
 export async function readPageObjectTree(
   driver: Pick<PageDriver, "refs" | "currentRefs">,
   registrations: readonly TreeRegistration[],
   ids: PageObjectIds,
-  capture: (keep: readonly string[]) => Promise<PageStateCapture>
+  capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+  // Stryker disable next-line ArrayDeclaration: equivalent, a ref no element was given follows to nothing
+  follow: readonly string[] = []
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
   // Read before the capture, which may commit a newer observation.
@@ -88,10 +94,21 @@ export async function readPageObjectTree(
   const refs = await Promise.all(
     pending.map(({ locator }) => driver.refs(locator).catch(() => []))
   );
-  const captured = await capture(refs.flat());
+  const own = refs.flat();
+  const captured = await capture(own);
   // A ref minted before the capture gives way to the one it marked the
   // element with, such as after the element's name changed.
-  const current = await driver.currentRefs(refs.flat());
+  // The refs `follow` names give their elements' refs now in the same call.
+  const current = await driver.currentRefs([...own, ...follow]);
+  const followed = new Map(
+    follow.flatMap((ref, index) => {
+      const now = current[own.length + index];
+      // Stryker disable next-line ConditionalExpression: equivalent, `capturedRef` finds no node for a ref that is not one
+      const named = now === undefined ? undefined : capturedRef(captured, now);
+      // Stryker disable next-line ConditionalExpression: equivalent, no element of the read has an undefined ref to pair with
+      return named === undefined ? [] : [[ref, named as string] as const];
+    })
+  );
   let at = 0;
   pending.forEach(({ child, siblings }, index) => {
     const named = refs[index]!.map((ref) => current[at++] ?? ref);
@@ -108,7 +125,12 @@ export async function readPageObjectTree(
     const id = given[index]?.id;
     if (id) node.id = id;
   });
-  return { objects: tree, tree: captured.tree, threw };
+  return {
+    objects: tree,
+    tree: captured.tree,
+    threw,
+    followed,
+  };
 }
 
 type MutableNode = {
@@ -137,9 +159,6 @@ type Read = {
   roots: { node: MutableNode; ref: string }[];
 };
 
-const join = (prefix: string, name: string) =>
-  prefix ? `${prefix}.${name}` : name;
-
 function addRoot(
   read: Read,
   node: MutableNode,
@@ -157,8 +176,10 @@ function readNode(
   const children: PageObjectTreeChild[] = [];
   const node: MutableNode = { className: instance.className, children };
   addRoot(read, node, instance);
+  // Not read here, so a collection it holds is not shown as empty.
+  if (instance.repeated) return node;
   for (const member of manifest.members) {
-    const path = join(instance.path, member.memberName);
+    const path = joinPath(instance.path, member.memberName);
     const failure = instance.memberFailures.get(member.memberName);
     if (failure) {
       children.push({
@@ -170,7 +191,7 @@ function readNode(
     }
     if (member.kind === "locator") {
       if (read.rootMemberPaths.has(path)) continue;
-      const source = read.sources.get(join(read.label, path));
+      const source = read.sources.get(joinPath(read.label, path));
       if (!source) continue;
       const child: PendingChild["child"] = {
         kind: "elements",
@@ -215,9 +236,9 @@ function childInstances(
   }
   const children: PomInstanceObservation[] = [];
   for (
-    let index = 0, child = read.instances.get(`${path}[0]`);
+    let index = 0, child = read.instances.get(itemPath(path, 0));
     child;
-    child = read.instances.get(`${path}[${++index}]`)
+    child = read.instances.get(itemPath(path, ++index))
   )
     children.push(child);
   return children;
@@ -251,7 +272,7 @@ function readNodes(
     }
     const component = read.components.get(member.componentClassName);
     if (!component) continue;
-    const path = join(instance.path, member.memberName);
+    const path = joinPath(instance.path, member.memberName);
     for (const child of childInstances(read, path, member.collection === true))
       nodes.push(...readNodes(read, child, component));
   }

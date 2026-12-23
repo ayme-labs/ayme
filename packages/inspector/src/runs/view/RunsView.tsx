@@ -1,5 +1,9 @@
 import { useId, type ReactNode, type RefObject } from "react";
-import type { BuiltInCaller, Caller } from "@ayme-dev/ayme/inspector";
+import {
+  isCollectionElement,
+  type BuiltInCaller,
+  type Caller,
+} from "@ayme-dev/ayme/inspector";
 import {
   AppWindowIcon,
   BotIcon,
@@ -31,6 +35,7 @@ import {
   QualifiedName,
   rowFocusRing,
   rowPress,
+  RunNote,
 } from "../../shared/view";
 import { formatDuration } from "../domain/duration";
 import { readableResult } from "../domain/readableResult";
@@ -521,6 +526,7 @@ function RunEntryCard({
               {run.error}
             </p>
           )}
+          <RunNote note={run.note} className="mx-2.5 mt-0 mb-2" />
           {run.cause && (
             <p
               role="note"
@@ -821,7 +827,7 @@ function highlightOf(
 ): HighlightTarget | undefined {
   const candidate = !member
     ? undefined
-    : !/\[\d+\]/.test(member)
+    : !isCollectionElement(member)
       ? { path: member }
       : elementKey === undefined
         ? undefined

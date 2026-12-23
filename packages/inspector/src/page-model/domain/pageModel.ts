@@ -1,3 +1,10 @@
+import {
+  actionFacts,
+  itemPath,
+  joinPath,
+  rootObservationPath,
+  splitMemberPath,
+} from "@ayme-dev/ayme/inspector";
 import type {
   PomDefinition,
   PomMemberObservation,
@@ -132,8 +139,7 @@ export type Signature = (parameters: readonly ToolParameter[]) => string;
  * Builds the page model from the registered Page Objects, the live tools
  * (the ones the session lists, available or not), the Page Object Model definitions
  * snapshot returns, and how to write an action's signature. An action's
- * description is its registered tool's, which the registrations carry as
- * agents read it, on the page or off it.
+ * description is its Agent Description, on the page or off it.
  */
 export function buildPageModel(
   registrations: readonly InspectorPageObject[],
@@ -141,19 +147,9 @@ export function buildPageModel(
   definitions: readonly PomDefinition[],
   signature: Signature
 ): PageModel {
-  const descriptions = new Map(
-    registrations.flatMap(({ tools }) =>
-      tools.map((tool) => [tool.name, tool.agentDescription] as const)
-    )
-  );
-  // An action the registry has no tool for yet keeps what its author wrote.
-  const describe = (toolName: string, own: string | undefined) =>
-    descriptionOf(
-      descriptions.has(toolName) ? descriptions.get(toolName) : own
-    );
   const registered = registrations.map((registration) =>
     withKeys(
-      pageObject(registration, { liveToolNames, signature, describe }),
+      pageObject(registration, { liveToolNames, signature }),
       registration.id
     )
   );
@@ -172,17 +168,14 @@ export function buildPageModel(
     members: definition.children
       .map((member) => modelMember(definition.name, member))
       .filter((member) => !rootMembers.has(member.path)),
-    actions: definition.actions.map((action) => {
-      const toolName = `${definition.name}.${action.name}`;
-      return {
-        name: action.name,
-        ...describe(toolName, action.description),
-        signature: signature(action.parameters),
-        toolName,
-        ...(action.destructive ? { destructive: true as const } : {}),
-        live: liveToolNames.has(toolName),
-      };
-    }),
+    actions: definition.actions.map((action) => ({
+      name: action.name,
+      ...descriptionOf(action.agentDescription),
+      signature: signature(action.parameters),
+      toolName: action.toolName,
+      ...(action.destructive ? { destructive: true as const } : {}),
+      live: liveToolNames.has(action.toolName),
+    })),
     instancePaths: instances
       .filter((node) => node.className === definition.name)
       .map((node) => node.path),
@@ -237,11 +230,7 @@ function descriptionOf(description: string | undefined) {
 
 function pageObject(
   registration: InspectorPageObject,
-  {
-    liveToolNames,
-    signature,
-    describe,
-  }: Pick<Context, "liveToolNames" | "signature" | "describe">
+  { liveToolNames, signature }: Pick<Context, "liveToolNames" | "signature">
 ): UnkeyedNode {
   const { manifest } = registration;
   const context: Context = {
@@ -249,7 +238,6 @@ function pageObject(
     presentPaths: new Set(registration.presentPaths),
     liveToolNames,
     signature,
-    describe,
     components: new Map(
       manifest.components.map((component) => [component.className, component])
     ),
@@ -276,11 +264,6 @@ type Context = {
   presentPaths: ReadonlySet<string>;
   liveToolNames: ReadonlySet<string>;
   signature: Signature;
-  /** An action's description, by its tool's name and its author's text. */
-  describe: (
-    toolName: string,
-    own: string | undefined
-  ) => { description?: string };
   components: ReadonlyMap<string, PomManifest["components"][number]>;
   observations: ReadonlyMap<string, PomMemberObservation>;
 };
@@ -304,9 +287,7 @@ function objectParts(
   const children: UnkeyedNode[] = [];
   const pageName = context.registration.id;
   for (const member of model.members) {
-    const memberPath = path
-      ? `${path}.${member.memberName}`
-      : member.memberName;
+    const memberPath = joinPath(path, member.memberName);
     // The member that resolved to the root is the root, not a child.
     if (context.registration.rootMemberPaths.includes(memberPath)) continue;
     if (member.kind === "locator") {
@@ -321,7 +302,7 @@ function objectParts(
         ...descriptionOf(member.description),
         live: observation !== undefined && isPresent(observation),
         ...locatorState(observation),
-        path: `${pageName}.${memberPath}`,
+        path: joinPath(pageName, memberPath),
       });
       continue;
     }
@@ -332,31 +313,29 @@ function objectParts(
       component &&
       (!ancestors.has(member.componentClassName) ||
         context.presentPaths.has(childPath) ||
-        context.observations.has(`${childPath}.root`))
+        context.observations.has(rootObservationPath(childPath)))
         ? objectParts(context, component, childPath, nested)
         : {
             members: [],
-            actions: component
-              ? actionsAt(context, component.tools, childPath)
-              : [],
+            actions: component ? actionsAt(context, component, childPath) : [],
             children: [],
           };
 
     if (member.collection) {
       const count = context.observations.get(memberPath)?.count ?? 0;
       const items = Array.from({ length: count }, (_, index) => {
-        const itemPath = `${memberPath}[${index}]`;
+        const at = itemPath(memberPath, index);
         return {
-          path: `${pageName}.${itemPath}`,
-          name: `[${index}]`,
+          path: joinPath(pageName, at),
+          name: itemPath("", index),
           kind: "item" as const,
           className: member.componentClassName,
-          live: context.presentPaths.has(itemPath),
-          ...childParts(itemPath),
+          live: context.presentPaths.has(at),
+          ...childParts(at),
         };
       });
       const collection: UnkeyedNode = {
-        path: `${pageName}.${memberPath}`,
+        path: joinPath(pageName, memberPath),
         name: member.memberName,
         kind: "collection",
         className: member.componentClassName,
@@ -375,7 +354,7 @@ function objectParts(
         actions: component
           ? actionsAt(
               context,
-              component.tools,
+              component,
               items.some((item) => item.live)
             )
           : [],
@@ -398,7 +377,7 @@ function objectParts(
 
     const live = context.presentPaths.has(memberPath);
     const child: UnkeyedNode = {
-      path: `${pageName}.${memberPath}`,
+      path: joinPath(pageName, memberPath),
       name: member.memberName,
       kind: "component",
       className: member.componentClassName,
@@ -419,7 +398,7 @@ function objectParts(
 
   return {
     members,
-    actions: actionsAt(context, model.tools, path),
+    actions: actionsAt(context, model, path),
     children,
   };
 }
@@ -431,13 +410,13 @@ function objectParts(
  */
 function actionsAt(
   context: Context,
-  tools: readonly ToolManifest[],
+  model: { className: string; tools: readonly ToolManifest[] },
   at: string | boolean
 ): ObjectAction[] {
   const present = typeof at === "boolean" ? at : context.presentPaths.has(at);
-  return tools.map((action) => ({
+  return model.tools.map((action) => ({
     name: action.methodName,
-    ...context.describe(action.toolName, action.description),
+    ...descriptionOf(actionFacts(action, model.className).agentDescription),
     signature: context.signature(action.parameters),
     toolName: action.toolName,
     ...(action.destructive ? { destructive: true as const } : {}),
@@ -449,7 +428,7 @@ function modelMember(
   className: string,
   member: PomMemberManifest
 ): ModelMember {
-  const path = `${className}.${member.memberName}`;
+  const path = joinPath(className, member.memberName);
   if (member.kind === "locator")
     return {
       name: member.memberName,
@@ -483,15 +462,9 @@ function rootMemberPaths(
   return new Set(
     registrations.flatMap((registration) =>
       [...registration.rootMemberPaths].flatMap((memberPath) => {
-        const at = memberPath.lastIndexOf(".");
-        const objectPath =
-          at < 0
-            ? registration.id
-            : `${registration.id}.${memberPath.slice(0, at)}`;
-        const className = classNames.get(objectPath);
-        return className === undefined
-          ? []
-          : [`${className}.${memberPath.slice(at + 1)}`];
+        const { owner, member } = splitMemberPath(memberPath);
+        const className = classNames.get(joinPath(registration.id, owner));
+        return className === undefined ? [] : [joinPath(className, member)];
       })
     )
   );

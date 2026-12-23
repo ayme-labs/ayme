@@ -27,6 +27,7 @@ import {
   QualifiedName,
   rowFocusRing,
   rowPress,
+  RunNote,
 } from "../../shared/view";
 import {
   formatDuration,
@@ -507,6 +508,7 @@ function RunResult({
           {run.error}
         </p>
       )}
+      <RunNote note={run.note} className="m-0" />
     </div>
   );
 }

@@ -74,7 +74,8 @@ each function named in a comment beside the operator that models it (search
   then the gates) with `stopPicking`,
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo`, the dialog listener
   (`dialogOpened`, `dialogClosed`, `unlessDialog`), the page opened blank to
-  start recording (`opening`, which goes to its address in `holdInputs`), and
+  start recording (`opening`, which goes to its address in `holdInputs`) or
+  sent to its address as the recorder starts (`goto`), and
   the order of reports (`inReportOrder`, `reportFrom`, `withAncestors`,
   `withPickedRef`, `actionAdded`, `actionUpdated`, `clickReported` with
   `reportedClick`, `strayUnreported`).
