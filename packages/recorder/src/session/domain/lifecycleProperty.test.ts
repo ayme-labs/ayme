@@ -98,6 +98,23 @@ const happeningKinds = Object.keys({
   storageSaved: true,
 } satisfies Record<Happening["kind"], true>);
 
+/** Every kind of thing the worker is given to do. */
+const toDoKinds = Object.keys({
+  reply: true,
+  deferReply: true,
+  replyDeferred: true,
+  keepReply: true,
+  replyKept: true,
+  browser: true,
+  limitAnswer: true,
+  timeline: true,
+  startTimeLimit: true,
+  save: true,
+  end: true,
+  clear: true,
+  locate: true,
+} satisfies Record<ToDo["kind"], true>);
+
 /** What a person does to a page, by the report Playwright gives of it: a key
  * typed while its page holds inputs is typing, reported as a fill. */
 type Done = "click" | "press" | "fill";
@@ -709,15 +726,17 @@ const holds = (rule: (run: Run) => void) =>
   fc.assert(fc.property(run, rule), settings);
 
 describe("the lifecycle, whatever happens", { timeout: 60_000 }, () => {
-  it("tries runs that reach every phase, apply every command, break every request and play all that can happen", () => {
+  it("tries runs that reach every phase, apply every command, break every request, and play all that can happen and all there is to do", () => {
     const reached = new Set<string>();
     const applied = new Set<string>();
     const broken = new Set<string>();
     const happened = new Set<string>();
+    const given = new Set<string>();
     for (const one of fc.sample(run, settings))
       for (const { after, happening, todo } of played(one).taken) {
         reached.add(after.phase);
         happened.add(happening.kind);
+        for (const { kind } of todo) given.add(kind);
         if (happening.kind === "requestFailed")
           broken.add(`${happening.request.kind} while ${after.phase}`);
         if (
@@ -739,6 +758,7 @@ describe("the lifecycle, whatever happens", { timeout: 60_000 }, () => {
     ]);
     expect([...applied].sort()).toEqual([...commandTypes].sort());
     expect([...happened].sort()).toEqual([...happeningKinds].sort());
+    expect([...given].sort()).toEqual([...toDoKinds].sort());
     // A Continue the browser cannot carry out goes back to the pause.
     expect([...broken]).toContain("reportInteractions while paused");
     expect([...broken]).toContain("holdInputs while paused");

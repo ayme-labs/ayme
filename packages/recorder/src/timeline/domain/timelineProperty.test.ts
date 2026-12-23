@@ -386,6 +386,31 @@ const marksIn = (changeTree: string) =>
     ),
   ].map(([, kind, element]) => ({ kind: kind!, element }));
 
+/** The marked elements with a name that are inside no other marked one: each
+ * has a row of its own. */
+const topmostNamed = (changeTree: string) =>
+  changeTree.split("\n").flatMap((line, index, lines) => {
+    const [mark] = marksIn(line);
+    if (!mark?.element?.includes('"')) return [];
+    let depth = line.search(/\S/);
+    for (const above of lines.slice(0, index).reverse()) {
+      const at = above.search(/\S/);
+      if (at < 0 || at >= depth) continue;
+      if (marksIn(above).length > 0) return [];
+      depth = at;
+    }
+    return [`${mark.kind} ${mark.element}`];
+  });
+
+/** The element a row names, without what tells it from its look-alikes: a
+ * named element around it (`region "Cart" › …`) or a count
+ * (`… (1st of 2)`). */
+const elementIn = (row: string) =>
+  row
+    .split(" › ")
+    .at(-1)!
+    .replace(/ \(\d+\w+ of \d+\)$/, "");
+
 // Fixed, so CI and every local run try the same pages and a failure is the
 // same failure everywhere. On the code before #1513, this seed finds the ref
 // listed twice in one tree on run 116.
@@ -435,7 +460,7 @@ describe("the timeline on random pages", slow, () => {
 
   // Rule F6 in lifecycle-model/Recorder.tla is the same of which entries the
   // two list; this is of what each entry changed.
-  it("tells subscribers the changes the package writes: each row is an element its entry's Change Tree marks so, in its order", () =>
+  it("tells subscribers the changes the package writes: each row is an element its entry's Change Tree marks so, in its order, and none of the topmost named ones is left out", () =>
     holds(async (flow) => {
       const { text, told } = await recorded(flow);
       const trees = changeTreesOf(text);
@@ -443,17 +468,20 @@ describe("the timeline on random pages", slow, () => {
       trees.forEach(({ changeTree }, nth) => {
         const rows = told[nth]!;
         if (changeTree === null) return expect(rows).toBeNull();
+        const named = rows!.map(
+          ({ kind, element }) => `${kind} ${elementIn(element)}`
+        );
+        for (const topmost of topmostNamed(changeTree)) {
+          const at = named.indexOf(topmost);
+          expect(at, `no row for ${topmost} in\n${changeTree}`).not.toBe(-1);
+          named.splice(at, 1);
+        }
         const marks = marksIn(changeTree);
         expect(new Set(rows!.map(({ kind }) => kind))).toContain(
           marks[0]!.kind
         );
         for (const { kind, element } of rows!) {
-          // A row tells its element from its look-alikes, by a named element
-          // around it (`region "Cart" › …`) or by a count (`… (1st of 2)`).
-          const named = element
-            .split(" › ")
-            .at(-1)!
-            .replace(/ \(\d+\w+ of \d+\)$/, "");
+          const named = elementIn(element);
           const at = marks.findIndex(
             (mark) =>
               mark.kind === kind &&
