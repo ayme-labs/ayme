@@ -129,6 +129,34 @@ compiled(GridPage, {
   components: [],
 });
 
+const NOTICE = `
+  <button id="open">Open</button>
+  <div id="notice" style="position: fixed; inset: 0; background: white">
+    <button onclick="this.parentElement.remove()">Dismiss</button>
+  </div>
+`;
+
+/** A Page Object whose tool has Playwright dismiss a notice in its way. */
+class NoticePage {
+  constructor(readonly page: Page) {}
+  async open() {
+    await this.page.addLocatorHandler(
+      this.page.locator("#notice"),
+      async (notice) => {
+        await this.page.locator("button").within(notice).click();
+      }
+    );
+    await this.page.locator("#open").click();
+  }
+}
+compiled(NoticePage, {
+  className: "NoticePage",
+  members: [],
+  tools: [tool("open", "NoticePage.open")],
+  components: [],
+});
+
+const CELL = "locator('td').nth(1)";
 const ITEM = "locator('#item')";
 const ADD = "locator('#add')";
 const SAVE = "locator('#save')";
@@ -231,22 +259,68 @@ describe("a Run's Interactions", () => {
     ayme = await hostOn(page, [GridPage]);
     await observePageObjects(ayme);
 
-    const recorded: Record<string, string[]> = {};
+    const recorded: Record<string, unknown[]> = {};
     for (const call of gridCalls) {
       const before = ayme.runs.list();
       await ayme.tools.run(`GridPage.${call}`, {});
-      recorded[call] = runsSince(before).flatMap((run) =>
-        run.interactions.map(({ operation }) => operation)
-      );
+      recorded[call] = runsSince(before).flatMap((run) => run.interactions);
     }
 
     expect(recorded).toEqual({
-      openCell: ["click"],
-      openNested: ["click"],
-      openWithin: ["click"],
-      openWithinTwice: ["click"],
-      fillWithin: ["fill"],
+      openCell: [{ operation: "click", locator: CELL }],
+      openNested: [
+        {
+          operation: "click",
+          locator: "locator('#launch').locator(locator('td')).nth(1)",
+        },
+      ],
+      openWithin: [
+        { operation: "click", locator: `locator('#launch').locator(${CELL})` },
+      ],
+      openWithinTwice: [
+        {
+          operation: "click",
+          locator: `locator('table').locator(locator('#launch').locator(${CELL}))`,
+        },
+      ],
+      fillWithin: [
+        {
+          operation: "fill",
+          locator: "locator('body').locator(locator('#name'))",
+          value: "Ada",
+        },
+      ],
     });
+  });
+
+  it("lists a call within the Locator a locator handler is given once, under a Host that decides each call", async ({
+    skip,
+  }) => {
+    const page = await pageShowing(NOTICE);
+    skip(
+      !("within" in page.locator("button")),
+      "Playwright before 1.64 has no Locator.within()"
+    );
+    ayme = await hostOn(page, [NoticePage], {
+      actionCalls: {
+        run: (action) => action(),
+        before: () => undefined,
+        bind: (listener) => listener,
+        stopped: () => undefined,
+      },
+    });
+    await observePageObjects(ayme);
+    const before = ayme.runs.list();
+
+    await ayme.tools.run("NoticePage.open", {});
+
+    expect(runsSince(before).flatMap((run) => run.interactions)).toEqual([
+      { operation: "click", locator: "locator('#open')" },
+      {
+        operation: "click",
+        locator: "locator('#notice').locator(locator('button'))",
+      },
+    ]);
   });
 
   it("tells subscribers each time a Run gains an Interaction", async () => {

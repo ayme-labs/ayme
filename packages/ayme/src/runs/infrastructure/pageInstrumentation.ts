@@ -50,7 +50,9 @@ export function instrumentedPage(
   const handedOut = new WeakMap<object, object>();
   const gated = (value: unknown): unknown => {
     if (isPage(value)) return proxyPage;
-    if (!actionCalls) return value;
+    // A Locator a handler is handed back is a wrapper already, which asks the
+    // Host itself.
+    if (!actionCalls || targets.has(value as object)) return value;
     if (Array.isArray(value))
       return value.some((each) => isPage(each) || isPlaywrightObject(each))
         ? value.map(gated)
@@ -167,7 +169,9 @@ export function instrumentedPage(
     };
     // Playwright makes `item.within(container)` by calling the container it is
     // handed. A wrapped one would answer a wrapped Locator, which is wrapped
-    // again here, and each wrapper would tell of the Locator's calls.
+    // again here, and each wrapper would tell of the Locator's calls. Only
+    // `within`: `addLocatorHandler` hands its Locator back to the handler,
+    // whose calls must still be told.
     const handed = (property: string | symbol, args: unknown[]) =>
       property === "within"
         ? args.map((arg) => targets.get(arg as object) ?? arg)
