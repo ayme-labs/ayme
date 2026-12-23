@@ -384,7 +384,8 @@ function run(happened: readonly Happening[], from = initialState) {
   return { state: shown(state), todo, showing };
 }
 
-/** Each part of `T`, however deep, that is an `X`; never when it has none. */
+/** Each part of `T`, however deep, that is an `X`, a key and what a set or a
+ * map holds included; never when it has none. */
 type PartsOf<T, X> = T extends X
   ? T
   : T extends string | number | boolean | null | undefined
@@ -392,7 +393,12 @@ type PartsOf<T, X> = T extends X
     : T extends readonly (infer Item)[]
       ? PartsOf<Item, X>
       : T extends object
-        ? { [Key in keyof T]-?: PartsOf<T[Key], X> }[keyof T]
+        ? | Extract<keyof T, X>
+          | (T extends ReadonlySet<infer Item> ? PartsOf<Item, X> : never)
+          | (T extends ReadonlyMap<infer Key, infer Value>
+              ? PartsOf<Key | Value, X>
+              : never)
+          | { [Key in keyof T]-?: PartsOf<T[Key], X> }[keyof T]
         : never;
 
 // Held by the type check: these fail `pnpm typecheck`, not the run.

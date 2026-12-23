@@ -39,7 +39,7 @@ Nothing checks the rules below:
 
 ## Changing the lifecycle
 
-[`lifecycleProperty.test.ts`](src/session/domain/lifecycleProperty.test.ts) holds the lifecycle's rules on random runs, and does not compile until it can play a new command, request or thing to do. Nothing checks these:
+[`lifecycleProperty.test.ts`](src/session/domain/lifecycleProperty.test.ts) holds the lifecycle's rules on random runs, and fails until it plays each new command, request, to-do or happening. Nothing checks these:
 
 - Add behaviour as a state, a thing that happened or a thing to do in [`lifecycle.ts`](src/session/domain/lifecycle.ts), with a row in its table test, and change the worker only for a new kind of thing to do, since the lifecycle decides and the adapter only carries out.
 - Do nothing in an adapter's `switch` over `BrowserRequest` but carry the request out: no request leads to another, and no order is decided, since the lifecycle decides.
@@ -55,7 +55,7 @@ Nothing checks the rules below:
 
 ## Effect
 
-The flows and adapters are written with Effect 4; lint keeps it out of the rest.
+The flows and the browser's adapter are written with Effect 4; lint keeps it out of the rest.
 
 - The documentation to use is the one shipped inside the installed package: `node_modules/effect/AGENTS.md` in this package's folder, which links to runnable examples in `node_modules/effect/ai-docs/` beside it.
 - Most knowledge of Effect is from version 3, and many names changed in version 4. The rename guide: <https://github.com/Effect-TS/effect/blob/effect@4.1.4/MIGRATION.md>.

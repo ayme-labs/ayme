@@ -94,8 +94,6 @@ const otherEffectPackages = {
     "Production code uses only the stable effect package: no @effect/* package and no effect/unstable module.",
 };
 
-// The server serves whichever recorder the composition root attaches, by the
-// handle every caller gets.
 const sessionApplication = {
   regex: String.raw`^\.\.?/(.*/)?session/application(/|$)`,
   message:
