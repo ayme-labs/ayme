@@ -2,6 +2,23 @@
 
 What to change in your project when you move to a new release of ayme.
 
+## From 0.5 to 0.6
+
+ayme now reads your page with Playwright's own accessibility snapshots, those of the Playwright in your project, in place of its own changed copy of that code.
+
+1. Bring `@playwright/test` to 1.62 or newer if you use `createAyme` from `@ayme-dev/ayme/playwright`, which ran on older ones before. The `ayme` command needed 1.62 already.
+
+   ```sh
+   npm install -D "@playwright/test@>=1.62 <1.67"
+   ```
+
+   On an older one `createAyme` throws `ayme does not support Playwright <version>.`, with the command that updates it.
+
+2. If a test of yours compares the text of `page_objects` or of a Page Object Tool's `changes`, run it and update what it expects. These read differently:
+   - A child that is a plain wrapper, such as a `div` around a heading and a button, or a custom element with a shadow root, now shows what it holds. It showed nothing, or less, before.
+   - A table with a caption is named by it.
+   - The rest of the text follows your project's Playwright, so an update of Playwright can change it.
+
 ## From 0.4 to 0.5
 
 In 0.5, ayme runs only beside your app: a Session of the `ayme` command runs your Page Objects for a coding agent, as in 0.4. Everything that ran ayme inside your app's page is gone. [Connect an agent](guides/connect-an-agent.md) shows the setup.

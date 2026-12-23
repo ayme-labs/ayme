@@ -206,15 +206,15 @@ const ayme = createAyme({ page, pageObjects: [ProjectsPage] });
 await ayme.start();
 ```
 
-| Option        | Type                                                          | What it is                                                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                   |
-| `pageObjects` | `readonly PageObjectConstructor[]`                            | The Page Object classes to register for the runtime's lifetime, as [`ayme.pom.register`](#aymepom) does. Their type is `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, which `ayme/page-objects.ts` satisfies.                       |
-| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Elements to leave out of the page state, with their descendants, including ones that match later. A function runs once, on `start()`. The filter looks only in the page's own document, not in frames, and leaves the tool list as it is. |
+| Option        | Type                                                          | What it is                                                                                                                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `page`        | `Page`                                                        | The Playwright Page the runtime drives.                                                                                                                                                                                                                                                                                                       |
+| `pageObjects` | `readonly PageObjectConstructor[]`                            | The Page Object classes to register for the runtime's lifetime, as [`ayme.pom.register`](#aymepom) does. Their type is `AymeOptions["pageObjects"]`, from `@ayme-dev/ayme`, which `ayme/page-objects.ts` satisfies.                                                                                                                           |
+| `ignore`      | `ElementFilter`: a CSS selector, or `(page: Page) => Locator` | Elements to leave out of what ayme reads from the page, with their descendants, including ones that match later: a declared element inside one is not listed, and one that holds it shows without it. A function runs once, on `start()`. The filter looks only in the page's own document, not in frames, and leaves the tool list as it is. |
 
-Only `page` is required.
+Only `page` is required. `createAyme` throws on a Playwright older than [ayme supports](../start/install.md#supported-versions).
 
-`await ayme.start()` starts the runtime and resolves with a function that stops it. A Page has one runtime at a time: a second `start()` on it throws a `RuntimeStateError` with `code: "active-owner"` until the first one stops. `start()` also registers the `ayme-ref` selector engine with Playwright, so a ref from a page state works in your own Playwright calls.
+`await ayme.start()` starts the runtime and resolves with a function that stops it. A Page has one runtime at a time: a second `start()` on it throws a `RuntimeStateError` with `code: "active-owner"` until the first one stops.
 
 ## ayme.tools
 

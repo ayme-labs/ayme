@@ -49,7 +49,7 @@ call on the running page.
 
 ### Node host runtime
 
-- Responsibility: the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, Structural Page State and interaction history and the Page Object Tools, and captures the page and runs its actions through the In-page Module it installs in the document, over that Page
+- Responsibility: the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, the interaction history and the Page Object Tools, reads the elements Page Objects declare with Playwright's own snapshots, and finds elements and runs actions through the In-page Module it installs in the document, over that Page
 - Technology: `createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real
   Playwright `Page` (`@playwright/test`)
 - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/runtime/playwrightRuntime.ts](packages/ayme/src/runtime/playwrightRuntime.ts),
@@ -212,7 +212,7 @@ call on the running page.
   - Flows:
     - → the In-page Module's install and calls, evaluated in the document through the `Page`,
       and clicks, fills and key presses through Playwright
-    - ← the page structure captured into Structural Page State, and action results
+    - ← the snapshots Playwright takes of the elements Page Objects declare, and action results
   - Evidence: verified: [packages/ayme/src/playwright.ts](packages/ayme/src/playwright.ts), [packages/ayme/src/in-page/host/](packages/ayme/src/in-page/host/)
 - **Recorder → Host application**
   - Flows:
