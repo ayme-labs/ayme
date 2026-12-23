@@ -53,6 +53,7 @@ export type {
 } from "@ayme-dev/core/structural-observation";
 export type { SchemaViolation } from "@ayme-dev/core/tool-input";
 export {
+  actionFacts,
   actionInputViolations,
   inputSchemaFor,
   renderActionParameters,

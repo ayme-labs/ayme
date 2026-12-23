@@ -106,6 +106,7 @@ function definitionLine(name: string, parameters: readonly ToolParameter[]) {
       actions: [
         {
           name,
+          toolName: `Pom.${name}`,
           inputSchema: inputSchemaFor(parameters),
           parameters,
           returnPoms: [],
