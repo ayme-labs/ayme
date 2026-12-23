@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,9 +30,10 @@ const click = {
   values: { button: "left" },
 };
 
-const start = async (saveStorage = false) => {
+const start = async (saveStorage = false, windowSeen = false) => {
   const scripted = await startScriptedRecorder({
     projectDir,
+    ...(windowSeen ? { window: { folder: projectDir }, windowSeen } : {}),
     url: "http://shop.test/",
     saveStorage,
   });
@@ -332,5 +333,22 @@ describe("the time a storage state's save is given", () => {
       storageNotSaved: "The browser did not answer in time.",
     });
     expect(await saved(outcome)).toContain("id: interaction_1");
+  });
+});
+
+describe("an end from outside after a failed save", () => {
+  it("finishes at once while the window stays open to say why", async () => {
+    // A file where the recordings' folder would be: none can be saved.
+    await writeFile(join(projectDir, "ayme"), "");
+    const scripted = await start(false, true);
+    await recorded(scripted);
+    await scripted.recorder.send({ type: "finish" });
+    expect(await scripted.recorder.windowStays).not.toBeNull();
+    scripted.browser.goSilent();
+
+    const outcome = await scripted.endWithin(0);
+
+    expect(outcome.kind).toBe("failed");
+    expect(scripted.browser.released).toBe(true);
   });
 });
