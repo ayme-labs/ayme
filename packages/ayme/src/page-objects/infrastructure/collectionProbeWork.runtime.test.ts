@@ -2,7 +2,11 @@ import type { Locator, Page } from "@playwright/test";
 import { createRequire } from "node:module";
 import { expect, it, onTestFinished, vi } from "vitest";
 
-import { observePageObjects } from "../../internal";
+import {
+  observePageObjects,
+  type PageObjectConstructor,
+  type PomManifest,
+} from "../../internal";
 import { rooted } from "../../../testing/pomRoot.testSupport";
 import {
   action,
@@ -53,7 +57,7 @@ class ProjectsPage {
     );
   }
 }
-compiled(ProjectsPage, {
+const projectsManifest: PomManifest = {
   className: "ProjectsPage",
   tools: [],
   members: [
@@ -76,7 +80,8 @@ compiled(ProjectsPage, {
       tools: [action("ProjectRow.open")],
     },
   ],
-});
+};
+compiled(ProjectsPage, projectsManifest);
 
 const row = (name: string) =>
   `<li><span>${name}</span><button>Move up</button></li>`;
@@ -87,9 +92,41 @@ const projectList = (count: number) =>
     (_, index) => row(`Project ${index}`)
   ).join("")}</ul>`;
 
-async function projects(count: number) {
+/** The same rows, each made again by the calls that find it on every read. */
+class FreshProjectsPage {
+  constructor(readonly page: Page) {}
+  async rows() {
+    const row = (index: number) =>
+      this.page
+        .locator("li")
+        .filter({ hasText: /Project/, has: this.page.locator("span") })
+        .nth(index);
+    return Array.from(
+      { length: await this.page.locator("li").count() },
+      (_, index) =>
+        rooted(row(index), {
+          get moveUp() {
+            return row(index).getByRole("button");
+          },
+          get name() {
+            return row(index).locator("span");
+          },
+          open: async () => {},
+        })
+    );
+  }
+}
+compiled(FreshProjectsPage, {
+  ...projectsManifest,
+  className: "FreshProjectsPage",
+});
+
+async function projects(
+  count: number,
+  model: PageObjectConstructor = ProjectsPage
+) {
   const page = await pageShowing(projectList(count));
-  const ayme = await hostOn(page, [ProjectsPage]);
+  const ayme = await hostOn(page, [model]);
   await observePageObjects(ayme);
   return { page, ayme };
 }
@@ -305,6 +342,10 @@ const names = (tree: string) =>
 
 it.each([
   ["rows", projects],
+  [
+    "rows whose Locators are made afresh on every read",
+    (count: number) => projects(count, FreshProjectsPage),
+  ],
   ["cards in each column of a board", board],
   ["table rows that read two cells by place", table],
   ["rows without their optional child", badges],

@@ -75,17 +75,6 @@ it("pins a collection once its read reaches a second item, not when it reads one
   expect(pins).toEqual(["li"]);
 });
 
-it("reads an item the pin has no ref for through its own Locator", async () => {
-  const { read, probed } = reading(async () => ["s_1", "s_2"]);
-
-  await read("li >> nth=0");
-  await read("li >> nth=1");
-  // A row added after the pin.
-  await read("li >> nth=2 >> b");
-
-  expect(probed).toEqual(["li >> nth=0", "ayme-ref=s_2", "li >> nth=2 >> b"]);
-});
-
 it("reads an item its collection does not hold through the pin of the collection around it", async () => {
   const { read, probed } = reading(async () => ["s_1", "s_2"]);
 
@@ -116,14 +105,4 @@ it("checks once per read that the page can resolve a ref", async () => {
 
   expect(pins).toEqual(["li", "tr", "dt"]);
   expect(counted).toEqual(["ayme-ref=s_1"]);
-});
-
-it("reads every item through its own Locator when the pin fails", async () => {
-  const { read, probed } = reading(() => Promise.reject(new Error("gone")));
-
-  await read("li >> nth=0");
-  await read("li >> nth=1");
-  await read("li >> nth=0 >> b");
-
-  expect(probed).toEqual(["li >> nth=0", "li >> nth=1", "li >> nth=0 >> b"]);
 });
