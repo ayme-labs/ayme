@@ -24,11 +24,11 @@ export function shownResult(
   { returnPoms }: Pick<ToolManifest, "returnPoms">
 ): Pick<ActionResult, "result" | "resultText"> {
   if (value === undefined) return {};
-  if (fitsJson(value))
-    return { result: JSON.parse(JSON.stringify(value)) as JsonValue };
+  const result = asJson(value);
+  if (result !== undefined) return { result };
   // The tool's description names the Page Objects the action may return, and
   // the Page Object Tree shows them, so a text would tell the agent nothing.
-  if (returnPoms?.length && !isPlain(value)) return {};
+  if (returnPoms && isInstanceOf(returnPoms, value)) return {};
   const text = printed(value);
   return {
     resultText:
@@ -36,6 +36,31 @@ export function shownResult(
         ? `${text.slice(0, MAX_TEXT)}… (cut: ${MAX_TEXT} of ${text.length} characters)`
         : text,
   };
+}
+
+/** `value` as JSON writes it, or undefined when JSON cannot hold it. */
+function asJson(value: unknown): JsonValue | undefined {
+  // The action has run, so a value that throws when it is read, or is too deep
+  // to walk, must not fail its Run.
+  try {
+    if (!fitsJson(value)) return undefined;
+    return JSON.parse(JSON.stringify(value)) as JsonValue;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether `value` is an instance of a class with one of `names`, or of one
+ * that extends it. */
+function isInstanceOf(names: readonly string[], value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  for (
+    let proto = Object.getPrototypeOf(value) as object | null;
+    proto;
+    proto = Object.getPrototypeOf(proto) as object | null
+  )
+    if (names.includes(proto.constructor?.name)) return true;
+  return false;
 }
 
 /**
@@ -50,7 +75,9 @@ function fitsJson(
   if (value === undefined || isJsonPrimitive(value)) return true;
   if (!isPlain(value) || ancestors.has(value)) return false;
   const within = new Set([...ancestors, value]);
-  return Object.values(value).every((item) => fitsJson(item, within));
+  // JSON writes an array's items alone, not what else is set on it.
+  const inside = Array.isArray(value) ? value : Object.values(value);
+  return inside.every((item) => fitsJson(item, within));
 }
 
 /** Whether `value` is an array or an object of no class. */
@@ -63,7 +90,7 @@ function isPlain(value: unknown): value is Record<string, unknown> {
 /** `value` as Node prints it, or by its class alone where Node does not. */
 function printed(value: unknown): string {
   return (
-    nodePrints(withShortInstances(value)) ??
+    nodePrints(() => withShortInstances(value)) ??
     (typeof value === "object" || typeof value === "function"
       ? classNameOf(value)
       : String(value))
@@ -71,14 +98,15 @@ function printed(value: unknown): string {
 }
 
 /**
- * What Node's `inspect` prints of `value`. Undefined when there is no Node,
- * as in the playground's page, or when `value` prints itself and throws.
+ * What Node's `inspect` prints of the value `read` gives. Undefined when there
+ * is no Node, as in the playground's page, or when reading or printing the
+ * value throws.
  */
-function nodePrints(value: unknown): string | undefined {
+function nodePrints(read: () => unknown): string | undefined {
   // Asked for here, since the playground's build has no node:util to import.
   if (typeof process === "undefined") return undefined;
   try {
-    return process.getBuiltinModule?.("node:util")?.inspect(value);
+    return process.getBuiltinModule?.("node:util")?.inspect(read());
   } catch {
     return undefined;
   }
@@ -98,9 +126,14 @@ function withShortInstances(
   if (copies.has(value)) return copies.get(value);
   const short = (item: unknown) => withShortInstances(item, copies);
   if (isPlain(value)) {
-    const copy = (
-      Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value))
-    ) as Record<string, unknown>;
+    // Assigned whole first, which keeps an array's length and the fields that
+    // are named by a symbol.
+    const copy = Object.assign(
+      (Array.isArray(value)
+        ? new Array(value.length)
+        : Object.create(Object.getPrototypeOf(value))) as typeof value,
+      value
+    );
     copies.set(value, copy);
     for (const key of Object.keys(value)) copy[key] = short(value[key]);
     return copy;
@@ -119,7 +152,7 @@ function withShortInstances(
   }
   const copy = {
     [Symbol.for("nodejs.util.inspect.custom")]: () => {
-      const text = nodePrints(value);
+      const text = nodePrints(() => value);
       return text !== undefined && text.length <= MAX_INSTANCE_TEXT
         ? text
         : classNameOf(value);

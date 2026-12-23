@@ -54,6 +54,12 @@ describe("a result shown as JSON", () => {
     });
   });
 
+  it("leaves out what JSON does not write of an array, such as a function on it", () => {
+    const list = Object.assign([1], { read: () => {} });
+
+    expect(shown(list)).toStrictEqual({ result: [1] });
+  });
+
   it("takes an object without a prototype", () => {
     const bare = Object.assign(Object.create(null) as object, { a: 1 });
 
@@ -62,6 +68,14 @@ describe("a result shown as JSON", () => {
 });
 
 describe("a result JSON has no form for", () => {
+  it("prints an array's empty places and a field named by a symbol, as Node does", () => {
+    const sparse = [1n];
+    sparse.length = 3;
+    const value = { sparse, [Symbol("mark")]: 1 };
+
+    expect(shown(value)).toStrictEqual({ resultText: inspect(value) });
+  });
+
   const cycle: Record<string, unknown> = { name: "a" };
   cycle.self = cycle;
 
@@ -158,6 +172,33 @@ describe("a result JSON has no form for", () => {
   });
 });
 
+describe("a result that cannot be read, of an action that ran", () => {
+  const throwing = {
+    get total() {
+      throw new Error("no");
+    },
+  };
+  const deep: unknown[] = [];
+  let inner = deep;
+  for (let depth = 0; depth < 50_000; depth++) {
+    const next: unknown[] = [];
+    inner.push(next);
+    inner = next;
+  }
+  const unwritten = Object.defineProperty({ a: 1 }, "toJSON", {
+    value: () => undefined,
+  });
+
+  it.each([
+    ["a field that throws", throwing, "[Object]"],
+    ["one inside a Map", new Map([["a", throwing]]), "[Map]"],
+    ["a list too deep to walk", deep, "[Array]"],
+    ["a value that writes itself as nothing", unwritten, "{ a: 1 }"],
+  ])("still answers, for %s", (_, value, resultText) => {
+    expect(shown(value)).toStrictEqual({ resultText });
+  });
+});
+
 describe("a result in a page, which has no Node to print it", () => {
   it.each([
     [new Date(0), "[Date]"],
@@ -191,6 +232,26 @@ describe("a Page Object the action is declared to return", () => {
   ])("is named in a value that holds it: %#", (value, resultText) => {
     expect(shownResult(value, tool)).toStrictEqual({ resultText });
   });
+
+  it("gets no word either when it is of a class that extends the declared one", () => {
+    class ConfirmDialog extends Dialog {}
+
+    expect(
+      shownResult(new ConfirmDialog(dialog.page), {
+        returnPoms: ["AccountPage", "Dialog"],
+      })
+    ).toStrictEqual({});
+  });
+
+  it.each([
+    [new Date(0), "1970-01-01T00:00:00.000Z"],
+    [NaN, "NaN"],
+  ])(
+    "does not silence what is returned in its place: %o",
+    (value, resultText) => {
+      expect(shownResult(value, tool)).toStrictEqual({ resultText });
+    }
+  );
 
   it("gets its word from an action that declares none", () => {
     expect(shownResult(dialog, { returnPoms: [] })).toStrictEqual({
