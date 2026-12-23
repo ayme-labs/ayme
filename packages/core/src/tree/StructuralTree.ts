@@ -24,7 +24,7 @@ type NodeMatch = {
 type ReconciledChildren = {
   children: StructuralChild[];
   childListChanged: boolean;
-  childListOrderRelevant: boolean;
+  childrenReordered: boolean;
 };
 
 type ParsedAttributeMap = {
@@ -247,7 +247,7 @@ export class StructuralTree {
 
     return node.copy({
       status: undefined,
-      childListOrderRelevant: false,
+      childrenReordered: false,
       children,
     });
   }
@@ -741,16 +741,20 @@ export class StructuralTree {
       afterChildren,
       matches
     );
-    const childListOrderRelevant =
-      StructuralTree._hasOrderRelevantChildListChange(afterChildren, matches);
+    const childrenReordered = StructuralTree._areChildrenReordered(
+      afterChildren,
+      matches
+    );
     return {
       children: output.map((entry) => entry.child),
       childListChanged,
-      childListOrderRelevant,
+      childrenReordered,
     };
   }
 
-  private static _hasOrderRelevantChildListChange(
+  /** Whether the child elements that stayed are now in another order. One
+   * that came or went changes no order by itself. */
+  private static _areChildrenReordered(
     afterChildren: StructuralChild[],
     matches: ReadonlyMap<number, number>
   ): boolean {
@@ -761,12 +765,6 @@ export class StructuralTree {
         return beforeIndex === undefined ? [] : [beforeIndex];
       }
     );
-    const afterStructuralCount = afterChildren.filter(
-      (child) => typeof child !== "string"
-    ).length;
-
-    if (afterStructuralCount !== matchedBeforeStructuralIndices.length)
-      return true;
     return matchedBeforeStructuralIndices.some(
       (beforeIndex, index) =>
         index > 0 && beforeIndex <= matchedBeforeStructuralIndices[index - 1]!
@@ -857,7 +855,7 @@ export class StructuralTree {
     const reconciled = afterNode.copy({
       ref: reconciledRef,
       status,
-      childListOrderRelevant: reconciledChildren.childListOrderRelevant,
+      childrenReordered: reconciledChildren.childrenReordered,
       children: reconciledChildren.children,
     });
     if (status.kind === "updated") beforeByRef.set(reconciled.ref, beforeNode);
@@ -885,7 +883,7 @@ export class StructuralTree {
     return afterNode.copy({
       ref: StructuralTree._reconciledRef(beforeNode.ref, afterNode.ref),
       status: { kind: "unchanged" },
-      childListOrderRelevant: false,
+      childrenReordered: false,
       children: reconciledChildren,
     });
   }
@@ -950,7 +948,7 @@ export class StructuralTree {
     return afterNode.copy({
       ref: context.refAllocator.resolve(afterNode.ref),
       status: { kind: "added" },
-      childListOrderRelevant: false,
+      childrenReordered: false,
       children: afterNode.children.map((child) =>
         typeof child === "string"
           ? child
@@ -1014,7 +1012,7 @@ export class StructuralTree {
 
     return beforeNode.copy({
       status: { kind: "removed" },
-      childListOrderRelevant: false,
+      childrenReordered: false,
       children,
     });
   }
@@ -1065,11 +1063,13 @@ export class StructuralTree {
     };
   }
 
+  // The line patterns below match content with [^\r\n], not ".": YAML breaks
+  // lines only at \n and \r, and "." would also refuse U+2028 and U+2029.
   private static _parsePropertyLine(trimmedLine: string): {
     name: string;
     value: string;
   } {
-    const match = /^- \/([^:]+):(?:\s(.*))?$/.exec(trimmedLine);
+    const match = /^- \/([^:]+):(?:\s([^\r\n]*))?$/.exec(trimmedLine);
     if (!match) throw new Error(`Invalid property line: ${trimmedLine}`);
     return {
       name: match[1]!,
@@ -1078,7 +1078,7 @@ export class StructuralTree {
   }
 
   private static _parseTextLine(trimmedLine: string): string {
-    const match = /^- text:(?:\s(.*))?$/.exec(trimmedLine);
+    const match = /^- text:(?:\s([^\r\n]*))?$/.exec(trimmedLine);
     if (!match) throw new Error(`Invalid text line: ${trimmedLine}`);
     return StructuralTree._parseScalar(match[1] ?? "");
   }
@@ -1086,13 +1086,13 @@ export class StructuralTree {
   private static _parseNodeLine(trimmedLine: string): ParsedNodeLine {
     // Playwright single-quotes a whole YAML key that contains ` #`, `: `,
     // braces or backticks, e.g. - 'button "Fix #1" [ref=e2]':
-    const quotedKey = /^- '((?:[^']|'')*)'(:.*)?$/.exec(trimmedLine);
+    const quotedKey = /^- '((?:[^']|'')*)'(:[^\r\n]*)?$/.exec(trimmedLine);
     if (quotedKey)
       trimmedLine = `- ${quotedKey[1]!.replace(/''/g, "'")}${quotedKey[2] ?? ""}`;
     // Playwright prints a name unquoted when it starts and ends with "/",
     // e.g. - link / [ref=e3] or - link /docs/
     const match =
-      /^- ([^"[\]:/]+?)(?: "((?:[^"\\]|\\.)*)"| (\/(?:.*?\/)?(?= \[|:|$)))?((?: \[[^\]]+\])*)(?::(?:\s(.*))?)?$/.exec(
+      /^- ([^"[\]:/]+?)(?: "((?:[^"\\]|\\.)*)"| (\/(?:[^\r\n]*?\/)?(?= \[|:|$)))?((?: \[[^\]]+\])*)(?::(?:\s([^\r\n]*))?)?$/.exec(
         trimmedLine
       );
     if (!match) throw new Error(`Invalid aria node line: ${trimmedLine}`);

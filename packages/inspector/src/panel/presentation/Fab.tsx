@@ -1,8 +1,9 @@
 import { useRef, type CSSProperties, type Ref } from "react";
 
+import { AymeMark } from "@ayme-dev/design-system/components/ayme-mark";
+import { Tip } from "@ayme-dev/design-system/components/tip";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
-import { AymeMark, Tip } from "../../shared/view";
 import { usePointerDrag } from "../../shared/presentation";
 import { fitLogo, type Viewport } from "../domain/geometry";
 import type { Point } from "../domain/preferences";
@@ -74,7 +75,7 @@ export function Fab({
             else onOpen();
           }}
         >
-          <AymeMark className="size-full fill-primary-foreground" />
+          <AymeMark tone="on-primary" className="size-full" />
         </button>
       </Tip>
     </div>

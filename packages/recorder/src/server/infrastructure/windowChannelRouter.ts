@@ -7,15 +7,23 @@ import type {
   RecorderCommand,
   RecorderCommandType,
   RecorderUpdate,
+  ThemePreference,
 } from "../../contract";
 
-/** What the window's channel reaches of the recorder: its handle's commands
- * and its updates, as promises and callbacks. */
-export type WindowTarget = {
+/** What the window's channel and the toolbar's bridge reach of the recorder:
+ * its handle's commands and its updates, as promises and callbacks. */
+export type RecorderTarget = {
   send(command: RecorderCommand): Promise<CommandResult>;
   /** Calls the listener at once with the full state, then with every
    * change. Returns "unsubscribe". */
   subscribe(listener: (update: RecorderUpdate) => void): () => void;
+};
+
+/** What the window's channel reaches: the recorder, and the toolbar for the
+ * theme it shows. */
+export type WindowTarget = RecorderTarget & {
+  /** The window is on this theme now. */
+  showTheme(theme: ThemePreference): void;
 };
 
 const COMMAND_TYPES = [
@@ -48,6 +56,13 @@ export const CommandSchema = z.union([
   }),
 ]);
 
+/** A theme, as the window and the toolbar send it. */
+export const ThemeSchema = z.enum([
+  "system",
+  "light",
+  "dark",
+] as const satisfies readonly ThemePreference[]);
+
 /** The windows' subscriptions, which the server waits for when it closes. */
 export type Subscriptions = {
   /** Resolves when the server closes: a subscription then sends the update
@@ -67,14 +82,18 @@ const t = initTRPC
 
 /**
  * The window's channel, as the contract names it: the mutation `send` takes
- * a command and answers it, and the subscription `updates` gives the full
- * state first and then every change. Only the newest update waiting to be
- * sent is sent: each is the full state.
+ * a command and answers it, the mutation `showTheme` takes the theme the
+ * window is on, and the subscription `updates` gives the full state first and
+ * then every change. Only the newest update waiting to be sent is sent: each
+ * is the full state.
  */
 export const windowChannelRouter = t.router({
   send: t.procedure
     .input(CommandSchema)
     .mutation(async ({ ctx, input }) => (await ctx.target).send(input)),
+  showTheme: t.procedure
+    .input(ThemeSchema)
+    .mutation(async ({ ctx, input }) => (await ctx.target).showTheme(input)),
   updates: t.procedure.subscription(async function* ({ ctx, signal }) {
     const { open, closing } = ctx.subscriptions;
     let ended!: () => void;

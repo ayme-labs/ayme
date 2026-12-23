@@ -21,11 +21,11 @@ Nothing checks these:
 
 [`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. [`playwrightRange.check.test.ts`](src/playwrightRange.check.test.ts) names every place that states either one. Below it, finding the project's Playwright fails; above it, it succeeds, and `placeInRange` says so, which the recorder shows the person.
 
-To verify a new Playwright minor, run this package's compatibility suite, the recorder's and the recorder's main end-to-end test on it, then move `lastVerified`.
+To verify a new Playwright minor, run on it what CI's per-version job runs (`recorder-playwright` in [`ci.yml`](../../.github/workflows/ci.yml)), then move `lastVerified`.
 
 ## Testing
 
 How to run tests here, and what each lane measures: [docs/testing.md](../../docs/testing.md#local-runs-and-ci).
 
-- Integration tests drive the front door on a stand-in for the project's Playwright: [a folder with its own `node_modules`](src/projectPlaywright.integration.test.ts) or [an in-memory Chromium](src/browser.integration.test.ts). Unit tests check the plain logic: [range placement](src/placeInRange.test.ts), [unavailable browsers](src/browserRequest.test.ts), [the verdict line](src/compatRunCheck.test.ts).
+- Integration tests drive the front door on a stand-in for the project's Playwright: [a folder with its own `node_modules`](src/projectPlaywright.integration.test.ts) or [an object in memory](src/browser.integration.test.ts). Unit tests check the plain logic: [range placement](src/placeInRange.test.ts), [unavailable browsers](src/browserRequest.test.ts), [the verdict line](src/compatRunCheck.test.ts).
 - [The compatibility suite](src/infrastructure/live/browser.compat.test.ts) runs real Chromium, with `pnpm test:compat` ([`vitest.compat.config.ts`](vitest.compat.config.ts)), not `pnpm test`, on the Playwright in the folder `AYME_PLAYWRIGHT_PROJECT` names, else this package's own. A run counts only with the verdict line [`compatRunCheck.js`](../test-config/compatRunCheck.js) prints, which says why.

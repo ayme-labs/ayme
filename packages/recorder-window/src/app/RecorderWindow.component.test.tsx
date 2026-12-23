@@ -7,13 +7,14 @@ import type {
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  ThemePreference,
   TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, page as browserPage, userEvent } from "vitest/browser";
 
-import type { RecorderChannel } from "../channel";
+import type { WindowChannel } from "../channel";
 import { RecorderWindow, type Entry } from "../../testing";
 import { channelUrl, mountWindow } from "./mountWindow";
 import { entryId } from "../../testing/ids";
@@ -41,7 +42,9 @@ function scriptedChannel(
   const sent: RecorderCommand[] = [];
   let revision = 0;
   let latest: RecorderUpdate | undefined;
-  const channel: RecorderChannel = {
+  const themes: ThemePreference[] = [];
+  const channel: WindowChannel = {
+    showTheme: (theme) => void themes.push(theme),
     send: (command) => {
       sent.push(command);
       return answer();
@@ -57,6 +60,8 @@ function scriptedChannel(
   return {
     channel,
     sent,
+    /** The themes the window told, in order. */
+    themes,
     /** Tells the window a state, under the next revision or the one given. */
     tell(state: Partial<RecorderState>, at = ++revision) {
       const update = {
@@ -74,7 +79,7 @@ function scriptedChannel(
   };
 }
 
-function mount(channel: RecorderChannel) {
+function mount(channel: WindowChannel) {
   const root = document.createElement("div");
   document.body.append(root);
   const unmount = mountWindow(root, channel);
@@ -1117,18 +1122,16 @@ it("lists no row for an element whose only change is the cursor, and does not sh
   expect(await recorderWindow.timeline.lines.count()).toBe(1);
 });
 
-it("shows a chip that can highlight its element with a border and a crosshair, and one that cannot as before", async () => {
+it("shows a chip that can highlight its element with a crosshair, and one that cannot without, in the same border", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
-  /** How a chip shows that it can be hovered: its border always takes
-   * its width, and shows only then. */
+  /** How a chip shows that it can be hovered: by the pointer over it. */
   const look = (chip: Entry["target"]) =>
     chip.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
         cursor: style.cursor,
-        border: style.borderTopWidth,
-        shown: style.borderTopColor !== "rgba(0, 0, 0, 0)",
+        border: `${style.borderTopWidth} ${style.borderTopStyle}`,
       };
     });
   tell({
@@ -1142,13 +1145,11 @@ it("shows a chip that can highlight its element with a border and a crosshair, a
 
   expect(await look(click!.target)).toEqual({
     cursor: "crosshair",
-    border: "1px",
-    shown: true,
+    border: "1px solid",
   });
   expect(await look(row!.element)).toEqual({
     cursor: "crosshair",
-    border: "1px",
-    shown: true,
+    border: "1px solid",
   });
 
   tell({ phase: "paused", visits: [login, inventory], commands: ["continue"] });
@@ -1156,17 +1157,15 @@ it("shows a chip that can highlight its element with a border and a crosshair, a
     .poll(() => look(click!.target))
     .toEqual({
       cursor: "auto",
-      border: "1px",
-      shown: false,
+      border: "1px solid",
     });
   expect(await look(row!.element)).toEqual({
     cursor: "auto",
-    border: "1px",
-    shown: false,
+    border: "1px solid",
   });
 });
 
-it("shows a chip whose highlight finds no element on the page without a border or a crosshair, and with them again once one is found, at the one size throughout", async () => {
+it("shows a chip whose highlight finds no element on the page dashed and without a crosshair, and as before once one is found, at the one size throughout", async () => {
   let result: CommandResult = "notFound";
   const { channel, tell } = scriptedChannel(async () => result);
   mount(channel);
@@ -1176,7 +1175,7 @@ it("shows a chip whose highlight finds no element on the page without a border o
       const { width, height } = element.getBoundingClientRect();
       return {
         cursor: style.cursor,
-        shown: style.borderTopColor !== "rgba(0, 0, 0, 0)",
+        border: style.borderTopStyle,
         size: { width, height },
       };
     });
@@ -1192,14 +1191,14 @@ it("shows a chip whose highlight finds no element on the page without a border o
   await click!.target.hover();
   await expect
     .poll(() => look(click!.target))
-    .toEqual({ cursor: "auto", shown: false, size });
+    .toEqual({ cursor: "auto", border: "dashed", size });
 
   result = "applied";
   await (await visits())[0]!.heading.hover();
   await click!.target.hover();
   await expect
     .poll(() => look(click!.target))
-    .toEqual({ cursor: "crosshair", shown: true, size });
+    .toEqual({ cursor: "crosshair", border: "solid", size });
 });
 
 it("leaves a chip as the last answer left it when a hover is answered 'ignored', as one a later highlight replaced", async () => {
@@ -1544,11 +1543,37 @@ it("says where an ended recorder saved its package, and offers nothing more", as
 
   await expect
     .poll(() => recorderWindow.controls.status.textContent())
-    .toBe("Saved /project/ayme/recordings/rec_1/package.yaml");
-  expect(await recorderWindow.controls.offered()).toEqual([]);
-  expect(await recorderWindow.controls.assertVisibility.isEnabled()).toBe(
-    false
-  );
+    .toBe("Recording saved/project/ayme/recordings/rec_1/package.yaml");
+  // What can never be pressed again is gone; the theme still switches.
+  const { controls } = recorderWindow;
+  expect(await controls.root.getByRole("button").count()).toBe(1);
+  expect(await controls.themeSwitch.isEnabled()).toBe(true);
+});
+
+it("says how the recorder ended line by line, with no empty line for what there is nothing to say of", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const lines = () =>
+    recorderWindow.controls.status.locator("p").allTextContents();
+  const folder = "/project/ayme/recordings/rec_1";
+
+  tell({ phase: "ended", outcome: { kind: "saved", folder } } as never);
+  await expect
+    .poll(lines)
+    .toEqual(["Recording saved", `${folder}/package.yaml`]);
+
+  tell({ phase: "ended", outcome: { kind: "empty" } });
+  await expect
+    .poll(lines)
+    .toEqual([
+      "Recording ended",
+      "Nothing was recorded, so nothing was saved.",
+    ]);
+
+  tell({ phase: "ended", outcome: { kind: "failed", reason: "ENOSPC" } });
+  await expect
+    .poll(lines)
+    .toEqual(["Recording failed", "The recording was not saved.", "ENOSPC"]);
 });
 
 it("goes on after a command the recorder could not be asked", async () => {
@@ -1630,6 +1655,24 @@ it("takes the theme chosen with its switch, and keeps it when it opens again", a
   expect(isDark()).toBe(false);
 });
 
+it("tells the toolbar on the page its theme as it opens, and each one chosen", async () => {
+  scheme(true);
+  const { channel, tell, themes } = scriptedChannel();
+  mount(channel);
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect.poll(() => recorderWindow.controls.theme()).toBe("System");
+  // The choice, not the scheme it stands for: the page has its own.
+  expect(themes).toEqual(["system"]);
+
+  await recorderWindow.controls.chooseTheme("Dark");
+  expect(themes).toEqual(["system", "light", "dark"]);
+
+  for (const unmount of unmounts.splice(0)) unmount();
+  const reloaded = scriptedChannel();
+  mount(reloaded.channel);
+  await expect.poll(() => reloaded.themes).toEqual(["dark"]);
+});
+
 it("names the page that is open in its title, recording or not", async () => {
   const { channel, tell } = scriptedChannel();
   mount(channel);
@@ -1680,3 +1723,185 @@ it("opens its channel on the server that serves it, at /channel", () => {
     "ws://127.0.0.1:53124/channel"
   );
 });
+
+it("says how to start only while Record can be pressed", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const empty = recorderWindow.timeline.empty;
+
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect
+    .poll(() => empty.textContent())
+    .toBe("No interactions recorded yet. Press Record, then use the page.");
+
+  tell({ phase: "recording", commands: ["stop"] });
+  await expect
+    .poll(() => empty.textContent())
+    .toBe("No interactions recorded yet.");
+});
+
+it("keeps the keyboard's focus on an entry's button as Discard becomes Restore", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const paused = (discarded: boolean) =>
+    tell({
+      phase: "paused",
+      visits: [
+        {
+          ...inventory,
+          entries: [
+            {
+              ...inventory.entries[0]!,
+              ...(discarded ? { discarded: true } : {}),
+            },
+          ],
+        },
+      ],
+      commands: ["continue", "discard", "restore"],
+    });
+  paused(false);
+  await expect.poll(async () => (await visits()).length).toBe(1);
+  const [click] = await (await visits())[0]!.entries();
+  await click!.discardButton.focus();
+
+  paused(true);
+
+  await expect.poll(() => click!.restoreButton.count()).toBe(1);
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Restore");
+});
+
+it("reads on its main button what pressing it does, shortened to Continue where the window is narrow", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const { recordButton, stopButton, continueButton } = recorderWindow.controls;
+  const seen = (button: typeof stopButton) =>
+    button.evaluate((shown) => (shown as HTMLElement).innerText.trim());
+  try {
+    await browserPage.viewport(800, height);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => seen(recordButton)).toBe("Record");
+    tell({ phase: "recording", commands: ["stop"] });
+    await expect.poll(() => seen(stopButton)).toBe("Stop");
+    tell({ phase: "paused", commands: ["continue"] });
+    await expect.poll(() => seen(continueButton)).toBe("Continue recording");
+
+    await browserPage.viewport(360, height);
+    await expect.poll(() => seen(continueButton)).toBe("Continue");
+  } finally {
+    await browserPage.viewport(width, height);
+  }
+});
+
+it("draws no line under a page's address while nothing follows it", async () => {
+  const { channel, tell } = scriptedChannel();
+  mount(channel);
+  const visit = { cause: "record", url: "http://localhost/", entries: [] };
+
+  tell({ phase: "recording", commands: ["stop"], visits: [visit] } as never);
+
+  await expect
+    .poll(() => recorderWindow.timeline.visitSections.count())
+    .toBe(1);
+  expect(await recorderWindow.timeline.lines.count()).toBe(0);
+});
+
+it("fits a narrow window, with why the recorder failed to be read in full", async () => {
+  const width = innerWidth;
+  const height = innerHeight;
+  await browserPage.viewport(360, height);
+  try {
+    const { channel, tell } = scriptedChannel();
+    mount(channel);
+    const overflow = () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth;
+
+    tell({ phase: "paused", commands: ["continue", "clear", "finish"] });
+    await expect
+      .poll(() => recorderWindow.controls.offered())
+      .toEqual(["Continue recording", "Clear", "Finish"]);
+    expect(overflow()).toBe(0);
+
+    const reason = `write '/project/${"recordings".repeat(12)}/trace.zip'`;
+    tell({ phase: "ended", outcome: { kind: "failed", reason } });
+    const status = recorderWindow.controls.status;
+    await expect.poll(() => status.textContent()).toContain(reason);
+    expect(overflow()).toBe(0);
+    expect(
+      await status.evaluate(({ scrollWidth, clientWidth }) => ({
+        cut: scrollWidth > clientWidth,
+      }))
+    ).toEqual({ cut: false });
+
+    // One that runs on and on scrolls, and leaves the recording its room.
+    tell({
+      phase: "ended",
+      outcome: { kind: "failed", reason: "no space left. ".repeat(80) },
+    });
+    await expect
+      .poll(() =>
+        status.evaluate((shown) => shown.scrollHeight > shown.clientHeight)
+      )
+      .toBe(true);
+    const bar = (await recorderWindow.controls.root.boundingBox())!;
+    expect(bar.height).toBeLessThan(height / 3);
+  } finally {
+    await browserPage.viewport(width, height);
+  }
+});
+
+/** Has the browser play every animation, or the few it does for a person who
+ * asks for less motion, as these tests' browser is asked to. */
+const reducedMotion = (value: "reduce" | "no-preference") =>
+  cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value }],
+  });
+
+/** What eases from now on, as "entry: property", for the timeline's rows. */
+function easedRows() {
+  const eased: string[] = [];
+  const note = (event: TransitionEvent) => {
+    const row = event.target as Element;
+    const entry = row.querySelector("[data-entry]")?.getAttribute("data-entry");
+    if (entry) eased.push(`${entry}: ${event.propertyName}`);
+  };
+  document.addEventListener("transitionrun", note);
+  unmounts.push(() => document.removeEventListener("transitionrun", note));
+  return eased;
+}
+
+it.each([
+  ["no-preference", ["interaction_3: opacity", "interaction_3: translate"]],
+  ["reduce", ["interaction_3: opacity"]],
+] as const)(
+  "eases in only a step that arrives while the person watches, with motion %s",
+  async (motion, expected) => {
+    await reducedMotion(motion);
+    try {
+      const { channel, tell } = scriptedChannel();
+      mount(channel);
+      const eased = easedRows();
+      const record = (count: number, changed = true) =>
+        tell({
+          phase: "recording",
+          visits: [clicks(count, changed)],
+          commands: [],
+        });
+      record(2);
+      await expect.poll(async () => (await visits()).length).toBe(1);
+      await wait(100);
+      expect(eased).toEqual([]);
+
+      record(3, false);
+      await expect.poll(() => eased.toSorted()).toEqual(expected);
+      // What it changed comes later, and the row does not come in again.
+      record(3);
+      await wait(100);
+      expect(eased).toHaveLength(expected.length);
+    } finally {
+      await reducedMotion("reduce");
+    }
+  }
+);

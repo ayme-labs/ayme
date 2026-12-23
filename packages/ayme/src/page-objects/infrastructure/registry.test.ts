@@ -59,11 +59,10 @@ import type { TestSession } from "../../../testing/session.testSupport";
 import "../../../testing/session.testSupport";
 
 /**
- * The Page State Session a Run hands these tools: a capture reads nothing,
- * and an action performs at once on a page that never changes.
+ * The Page State Session a Run hands these tools: an action performs at once
+ * on a page that never changes.
  */
 const pageStateSession = {
-  look: async () => ({}),
   runAction: async (perform: () => unknown) => {
     const rawResult: unknown = await perform();
     const out: Record<string, unknown> = { settled: true };
@@ -1378,9 +1377,7 @@ describe("live Page Object registry", () => {
     session.register(Unseen);
 
     await expect(
-      registry
-        .listRegisteredPomTools()[0]!
-        .tool.execute({ args: {} }, pomRunContext())
+      registry.listRegisteredPomTools()[0]!.tool.execute({}, pomRunContext())
     ).rejects.toThrow(
       "Unseen.save is unavailable: its Page Object is not on the page."
     );
@@ -1782,11 +1779,12 @@ describe("live Page Object registry", () => {
       result: "replacement",
     });
     expect(replacementArchive).toHaveBeenCalledOnce();
-    // Each observation read the collection once; the calls read nothing.
-    expect(getItems).toHaveBeenCalledTimes(2);
+    // Each observation read the collection once: the two of the page, and the
+    // one each call takes before it is judged.
+    expect(getItems).toHaveBeenCalledTimes(4);
   });
 
-  it("refuses a collection call on an item the last observation did not find, rather than running it", async () => {
+  it("runs a collection call on an item the Page Object got since the last observation, which the call reads first", async () => {
     const { registry, session, rooted } = await setup();
 
     const knownElement = { isConnected: true } as Element;
@@ -1831,12 +1829,9 @@ describe("live Page Object registry", () => {
     );
     const addedId = await idAt(registry, "Item", "e2");
 
-    await expect(
-      tool.execute({ id: addedId, args: {} }, pomRunContext())
-    ).rejects.toThrow(
-      `Cannot call Item.archive on Page Object "${addedId}": it is not an Item on the page.`
-    );
-    expect(addedArchive).not.toHaveBeenCalled();
+    await tool.execute({ id: addedId, args: {} }, pomRunContext());
+
+    expect(addedArchive).toHaveBeenCalledOnce();
   });
 
   it("refuses a call whose root no longer resolves to the one element the observation found, rather than running it", async () => {
@@ -2071,7 +2066,8 @@ describe("live Page Object registry", () => {
         tool.execute({ ref: "e2", args: {} }, pomRunContext())
       ).rejects.toMatchObject({
         name: "ToolInputError",
-        message: "Input property id is required.",
+        message:
+          "Input property ref is not supported. Input property id is required.",
       });
       expect(archives[1]).not.toHaveBeenCalled();
     });
