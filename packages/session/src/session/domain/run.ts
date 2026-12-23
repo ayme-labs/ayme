@@ -20,13 +20,15 @@ export type RunAnswer = {
  * `going` is the Run's own work when it is still under way, as after an
  * error its code left uncaught: it keeps the Tab's turn until it settles.
  * `failures` are the Page Object Code that threw on the page a refusal was
- * judged against, which the refusal's JSON answer lists. */
+ * judged against, which the refusal's JSON answer lists. `invalidUrl` says
+ * the browser refused to go to a URL that is not a whole one. */
 export class RunError extends Error {
   constructor(
     message: string,
     readonly changes?: string,
     readonly going?: Promise<unknown>,
-    readonly failures?: readonly PageObjectCodeFailure[]
+    readonly failures?: readonly PageObjectCodeFailure[],
+    readonly invalidUrl?: true
   ) {
     super(message);
   }

@@ -298,7 +298,7 @@ Item po2
     - checkbox "Pick" → checkbox "Pick" [checked]
 ```
 
-When the action starts loading a new document, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
+When a new document starts loading while the action runs or while the page settles after it, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. The load need not be the action's own: one the page's code starts, such as after its router navigated, is answered the same way. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
 
 ### ToolInfo
 

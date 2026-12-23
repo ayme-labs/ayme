@@ -1,3 +1,5 @@
+import { navigatedToInvalidUrl } from "@ayme-dev/browser";
+
 import {
   ActionNotStarted,
   RunError,
@@ -18,8 +20,11 @@ import { LeftUncaught } from "./runUncaught";
 export function runErrorOf(cause: unknown, acted = true): RunError {
   const Failed = acted ? RunError : ActionNotStarted;
   if (cause instanceof LeftUncaught) {
-    const { message, changes, failures } = runErrorOf(cause.error, acted);
-    return new Failed(message, changes, cause.ended, failures);
+    const { message, changes, failures, invalidUrl } = runErrorOf(
+      cause.error,
+      acted
+    );
+    return new Failed(message, changes, cause.ended, failures, invalidUrl);
   }
   if (!(cause instanceof Error)) return new Failed(String(cause));
   const { name, message } = cause;
@@ -28,7 +33,8 @@ export function runErrorOf(cause: unknown, acted = true): RunError {
     !name || name === "Error" ? message : `${name}: ${message}`,
     typeof changes === "string" && changes !== "" ? changes : undefined,
     undefined,
-    acted ? undefined : failuresOf(cause)
+    acted ? undefined : failuresOf(cause),
+    navigatedToInvalidUrl(message) || undefined
   );
 }
 
