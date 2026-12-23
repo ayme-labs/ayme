@@ -506,6 +506,280 @@ describe("renderPageObjectTreeChanges", () => {
     ).toBeUndefined();
   });
 
+  // Issue #1834.
+  describe("for a declared element whose content only changed order", () => {
+    const single = (name: string, yaml: string[]) =>
+      treeRead(yaml.join("\n"), (elements) => [
+        { className: "ShoppingList", children: [elements(name, "e1")] },
+      ]);
+    const list = (...items: [string, string][]) =>
+      single("list", [
+        "- list [ref=e1]:",
+        ...items.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+      ]);
+    const [milk, bread, apples] = [
+      ["e2", "Milk"],
+      ["e3", "Bread"],
+      ["e4", "Apples"],
+    ] satisfies [string, string][];
+
+    it("marks the child (reordered), with its content in the new order", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          list(milk!, bread!, apples!),
+          list(apples!, bread!, milk!)
+        )
+      ).toBe(
+        [
+          "ShoppingList",
+          "  list: (reordered)",
+          "    - listitem: Apples",
+          "    - listitem: Bread",
+          "    - listitem: Milk",
+        ].join("\n")
+      );
+    });
+
+    it("marks the child when the order changed deeper in it, as the rows of a table in a card", () => {
+      const card = (...rows: [string, string][]) =>
+        single("card", [
+          `- region "Quotes" [ref=e1]:`,
+          `  - heading "Quotes" [ref=e2]`,
+          `  - table [ref=e3]:`,
+          ...rows.flatMap(([ref, name]) => [
+            `    - row "${name}" [ref=${ref}]:`,
+            `      - cell "${name}" [ref=${ref}1]`,
+          ]),
+        ]);
+      expect(
+        renderPageObjectTreeChanges(
+          card(["e4", "ZZZ"], ["e5", "AAA"]),
+          card(["e5", "AAA"], ["e4", "ZZZ"])
+        )
+      ).toBe(
+        [
+          "ShoppingList",
+          "  card: (reordered)",
+          `    - heading "Quotes"`,
+          "    - table:",
+          `      - row "AAA":`,
+          `        - cell "AAA"`,
+          `      - row "ZZZ":`,
+          `        - cell "ZZZ"`,
+        ].join("\n")
+      );
+    });
+
+    it("lists what else changed in it and says nothing of the order then, as for a collection", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          list(milk!, bread!),
+          list(bread!, milk!, ["e5", "Eggs"])
+        )
+      ).toBe(["ShoppingList", "  list:", "    + - listitem: Eggs"].join("\n"));
+    });
+
+    // Core pairs an element the page made anew by its content, which two
+    // that read alike do not tell apart.
+    it("lists items that read alike as gone and new when the page made them anew, in a collection too", () => {
+      const [old, now] = [
+        [milk!, bread!, ["e4", "Milk"]],
+        [
+          ["e5", "Bread"],
+          ["e6", "Milk"],
+          ["e7", "Milk"],
+        ],
+      ] satisfies [string, string][][];
+      const lines = [
+        "    - listitem: Milk (removed)",
+        "    - listitem: Milk (removed)",
+        "    + - listitem: Milk",
+        "    + - listitem: Milk",
+      ];
+      const sorted = (changes: string | undefined) =>
+        changes!.split("\n").sort();
+      expect(
+        sorted(renderPageObjectTreeChanges(list(...old!), list(...now!)))
+      ).toEqual(["ShoppingList", "  list:", ...lines].sort());
+      expect(
+        sorted(
+          renderPageObjectTreeChanges(shoppingList(old!), shoppingList(now!))
+        )
+      ).toEqual(["ShoppingList", "  items:", ...lines].sort());
+    });
+
+    it("lists what changed in elements of a collection, though others did not change and the same lines then stand in another order", () => {
+      const rows = (...checked: string[]) =>
+        treeRead(
+          ["e1", "e2", "e3"]
+            .flatMap((ref) => [
+              `- row "${ref}" [ref=${ref}]:`,
+              `  - checkbox${checked.includes(ref) ? " [checked]" : ""} [ref=${ref}1]`,
+            ])
+            .join("\n"),
+          (elements) => [
+            {
+              className: "Table",
+              children: [elements("rows", ["e1", "e2", "e3"])],
+            },
+          ]
+        );
+      expect(renderPageObjectTreeChanges(rows("e1"), rows("e2"))).toBe(
+        [
+          "Table",
+          "  rows:",
+          `    - row "e1":`,
+          "      - checkbox [checked] → checkbox",
+          `    - row "e2":`,
+          "      - checkbox → checkbox [checked]",
+        ].join("\n")
+      );
+    });
+
+    // A click on a sort button in the element moves the focus to it.
+    describe("when its table is sorted by a button in it", () => {
+      const table = (
+        button: string,
+        ...rows: [ref: string, name: string, checkbox?: string][]
+      ) =>
+        single("table", [
+          "- table [ref=e1]:",
+          `  - button "Name"${button} [ref=e2]`,
+          ...rows.flatMap(([ref, name, checkbox]) => [
+            `  - row "${name}" [ref=${ref}]${checkbox ? ":" : ""}`,
+            ...(checkbox ? [`    - ${checkbox} [ref=${ref}1]`] : []),
+          ]),
+        ]);
+
+      it("marks the child, with the focus where it is now", () => {
+        expect(
+          renderPageObjectTreeChanges(
+            table("", ["e3", "Pear"], ["e4", "Fig"]),
+            table(" [active]", ["e4", "Fig"], ["e3", "Pear"])
+          )
+        ).toBe(
+          [
+            "ShoppingList",
+            "  table: (reordered)",
+            `    - button "Name" [active]`,
+            `    - row "Fig"`,
+            `    - row "Pear"`,
+          ].join("\n")
+        );
+      });
+
+      it("says where the focus went when the order did not change", () => {
+        expect(
+          renderPageObjectTreeChanges(
+            table("", ["e3", "Pear"], ["e4", "Fig"]),
+            table(" [active]", ["e3", "Pear"], ["e4", "Fig"])
+          )
+        ).toBe(
+          [
+            "ShoppingList",
+            "  table:",
+            `    - button "Name" → button "Name" [active]`,
+          ].join("\n")
+        );
+      });
+
+      it("lists a row that came or went and says nothing of the order", () => {
+        const [pear, fig, plum] = [
+          ["e3", "Pear"],
+          ["e4", "Fig"],
+          ["e5", "Plum"],
+        ] satisfies [string, string][];
+        expect(
+          renderPageObjectTreeChanges(
+            table("", pear!, fig!),
+            table(" [active]", fig!, pear!, plum!)
+          )
+        ).toContain(`+ - row "Plum"`);
+        expect(
+          renderPageObjectTreeChanges(
+            table("", pear!, fig!, plum!),
+            table(" [active]", fig!, pear!)
+          )
+        ).toContain(`- row "Plum" (removed)`);
+      });
+
+      it("lists what changed in rows that stayed, though the same lines then stand in another order", () => {
+        expect(
+          renderPageObjectTreeChanges(
+            table(
+              "",
+              ["e3", "Pear", "checkbox [checked]"],
+              ["e4", "Fig", "checkbox"]
+            ),
+            table(
+              "",
+              ["e3", "Pear", "checkbox"],
+              ["e4", "Fig", "checkbox [checked]"]
+            )
+          )
+        ).toBe(
+          [
+            "ShoppingList",
+            "  table:",
+            `    - row "Pear":`,
+            "      - checkbox [checked] → checkbox",
+            `    - row "Fig":`,
+            "      - checkbox → checkbox [checked]",
+          ].join("\n")
+        );
+      });
+    });
+
+    it("says nothing when items that read alike swapped places", () => {
+      expect(
+        renderPageObjectTreeChanges(
+          list(["e2", "Milk"], ["e3", "Milk"]),
+          list(["e3", "Milk"], ["e2", "Milk"])
+        )
+      ).toBeUndefined();
+    });
+
+    it("marks the child when the order changed only past the lines the tree shows of it", () => {
+      const rows = Array.from(
+        { length: 60 },
+        (_, at) => [`e${at + 2}`, `Row ${at}`] satisfies [string, string]
+      );
+      const changes = renderPageObjectTreeChanges(
+        list(...rows),
+        list(...rows.slice(0, 58), rows[59]!, rows[58]!)
+      )!.split("\n");
+      expect(changes[1]).toBe("  list: (reordered)");
+      expect(changes.at(-1)).toMatch(/more lines not shown/);
+    });
+
+    it("marks a collection whose own elements stand as they did, with the order changed inside one", () => {
+      const columns = (...items: [string, string][]) =>
+        treeRead(
+          [
+            "- list [ref=e1]:",
+            ...items.map(([ref, name]) => `  - listitem [ref=${ref}]: ${name}`),
+          ].join("\n"),
+          (elements) => [
+            { className: "Board", children: [elements("columns", ["e1"])] },
+          ]
+        );
+      expect(
+        renderPageObjectTreeChanges(
+          columns(milk!, bread!),
+          columns(bread!, milk!)
+        )
+      ).toBe(
+        [
+          "Board",
+          "  columns: (reordered)",
+          "    - list:",
+          "      - listitem: Bread",
+          "      - listitem: Milk",
+        ].join("\n")
+      );
+    });
+  });
+
   it("shows a collection whose Page Objects only changed order as (reordered), with them in their new order", () => {
     expect(
       renderPageObjectTreeChanges(

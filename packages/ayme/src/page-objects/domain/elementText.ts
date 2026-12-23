@@ -194,6 +194,19 @@ function changedLine(
   };
 }
 
+/** Whether nothing in the subtree of `node` came, and what stayed changed
+ * no more than where the focus is. */
+function focusOnly(node: StructuralNode): boolean {
+  return (
+    // Stryker disable next-line OptionalChaining: every node of a Change Tree has a status
+    node.status?.kind !== "added" &&
+    selfChangesOf(node).every(({ property }) => property === "active") &&
+    node.children.every(
+      (child) => typeof child === "string" || focusOnly(child)
+    )
+  );
+}
+
 function childChanges(
   reconciled: StructuralTree,
   node: StructuralNode,
@@ -282,8 +295,10 @@ export type ChildElement = {
 export type ElementChanges = {
   readonly head: string | undefined;
   readonly lines: readonly string[];
-  /** Whether the elements that stayed are now in another order. */
-  readonly reordered?: boolean;
+  /** Whether nothing came, and what stayed changed no more than where the
+   * focus is, which a click moves whatever else it does. What only went is
+   * not looked for: the child's text lacks its lines then. */
+  readonly focusOnly?: boolean;
 };
 
 /** The captures a declared child's elements were read from: `before`, `after`, and the two reconciled. */
@@ -301,8 +316,7 @@ export type ElementCaptures = {
  * each element that stayed. Empty when nothing changed. A `single`
  * element's own line reads after the child's name only when the element
  * itself changed, as the tree shows its first line there; a change inside
- * it reads below. An element keeps its ref when it moves, so `reordered`
- * says whether the ones that stayed changed order.
+ * it reads below.
  */
 export function elementChanges(
   captures: ElementCaptures,
@@ -313,9 +327,10 @@ export function elementChanges(
   const { reconciled } = captures;
   const was = new Set(before.map(({ ref }) => ref));
   const byElement = new Map(before.map((old) => [old.element, old]));
-  // In the after order, by the ref each had before.
+  // By the ref each had before.
   const stayed = new Set<string>();
   const changes: string[] = [];
+  const pairs: StructuralNode[] = [];
   let head: string | undefined;
   for (const element of after) {
     if (!element.text) continue;
@@ -329,6 +344,7 @@ export function elementChanges(
           : undefined;
     if (pair) {
       stayed.add(pair.before);
+      pairs.push(pair.node);
       const inside = single
         ? singleChanges(pair.tree, pair.node)
         : { head: undefined, lines: subtreeChanges(pair.tree, pair.node, 0) };
@@ -339,9 +355,11 @@ export function elementChanges(
   const left = before
     .filter(({ ref, text }) => !stayed.has(ref) && text)
     .flatMap(({ text }) => removed(text.split("\n")));
-  const order = before.flatMap(({ ref }) => (stayed.has(ref) ? [ref] : []));
-  const reordered = [...stayed].some((ref, index) => ref !== order[index]);
-  return { head, lines: [...left, ...changes], reordered };
+  return {
+    head,
+    lines: [...left, ...changes],
+    focusOnly: pairs.length === after.length && pairs.every(focusOnly),
+  };
 }
 
 /**

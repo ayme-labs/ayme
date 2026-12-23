@@ -83,9 +83,13 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 - `url`: the new URL, when the action changed it.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared
   is shown in full, with its children and its id; one that went away is
-  marked removed; a value that changed reads old → new; a collection whose
-  items only changed order is marked reordered, with its items in their new
-  order.
+  marked removed; a value that changed reads old → new; a declared child
+  whose content only changed order, such as a list that was sorted, is marked
+  `(reordered)`, with its content in the new order. When something else in
+  the child changed too, only that is listed: run `ayme page-objects` when
+  you need the new order. A focus that moved does not count as such a
+  change: the child is still marked `(reordered)`, with `[active]` where the
+  focus is now.
 
 Read the answer before you wait: put no sleep or wait in the command that
 runs `ayme call`, since the answer usually shows the next screen already.

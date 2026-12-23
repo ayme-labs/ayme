@@ -60,6 +60,9 @@ export type ChildRun = {
    * such as that the page started loading.
    */
   cause?: string;
+  /** What ayme says under its error of why it failed, beyond what the
+   * error says, as the Session adds it. */
+  note?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   durationMs?: number;

@@ -187,8 +187,8 @@ function sameNode(left: PageObjectTreeNode, right: PageObjectTreeNode) {
  * How the Page Object Tree changed from `before` to `after`, in the tree's
  * own notation: a changed value as `old → new`, a Page Object or child that
  * went away marked `(removed)`, one that appeared shown in full after `+`,
- * with its children and id, and a collection that only changed order
- * marked `(reordered)`. An element child's changes are read from the
+ * with its children and id, and a declared child whose content only changed
+ * order marked `(reordered)`. An element child's changes are read from the
  * two captures reconciled, so only what changed in it shows. Unchanged Page
  * Objects and children are left out. Undefined when nothing changed.
  */
@@ -241,8 +241,24 @@ function removedChild(child: PageObjectTreeChild): string {
 }
 
 /**
- * A collection that only changed order: marked `(reordered)` after its name,
- * its items listed below in their new order, as the tree lists them.
+ * Whether two reads of a child list the same lines in another order, the
+ * focus aside. Read from each element in full, since the tree cuts a long
+ * child. Several elements of a child that is no collection are its Locator's
+ * mistake, so their order says nothing.
+ */
+function sameLinesReordered(before: ElementsChild, after: ElementsChild) {
+  if (!after.collection && after.elements.length > 1) return false;
+  const [old, now] = [before, after].map(({ elements }) =>
+    elements.flatMap(({ text }) => text.replaceAll(" [active]", "").split("\n"))
+  ) as [string[], string[]];
+  const same = (left: string[], right: string[]) =>
+    left.join("\n") === right.join("\n");
+  return !same(old, now) && same(old.sort(), now.sort());
+}
+
+/**
+ * A child whose content only changed order: marked `(reordered)` after its
+ * name, its content listed below in the new order, as the tree lists it.
  */
 function reorderedLines(after: PageObjectTreeChild): string[] {
   return [
@@ -307,14 +323,16 @@ class TreeChanges {
 
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
-    const { head, lines, reordered } = elementChanges(
+    const { head, lines, focusOnly } = elementChanges(
       this.captures,
       before.elements,
       after.elements,
       one
     );
-    if (head === undefined && lines.length === 0) {
-      if (reordered && after.collection) return reorderedLines(after);
+    const unchanged = head === undefined && lines.length === 0;
+    if ((unchanged || focusOnly) && sameLinesReordered(before, after))
+      return reorderedLines(after);
+    if (unchanged) {
       // A child that came to hold nothing, or something again.
       const [old, now] = [linesOf(before), linesOf(after)];
       if (old?.[0] === now?.[0] || !old || !now) return [];

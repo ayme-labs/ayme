@@ -1,4 +1,5 @@
 export {
+  actionFacts,
   actionInputViolations,
   inputSchemaFor,
   typeRequires,

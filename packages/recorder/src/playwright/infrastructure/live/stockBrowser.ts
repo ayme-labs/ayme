@@ -725,6 +725,7 @@ async function openPage(
       seq: sent.seq,
       count: Math.max(1, sent.detail),
       button: sent.button ?? "left",
+      ...(sent.selectedText ? { selectedText: true } : {}),
       ...(untouched ? { untouched } : {}),
     };
     awaited.set(page, sentOn(awaited.get(page) ?? [], click));
