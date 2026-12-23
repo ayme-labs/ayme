@@ -16,13 +16,14 @@ import {
   openAddress,
   READ_LIMIT_MS,
   shown,
-  step,
+  step as lifecycleStep,
   STORAGE_SAVE_LIMIT_MS,
   TRACE_STOP_LIMIT_MS,
   WRAP_UP_LIMIT_MS,
   type Happening,
   type LifecycleState,
   type ArrivalId,
+  type BrowserRequest,
   type DialogAnswer,
   type HeldInput,
   type HighlightTarget,
@@ -233,6 +234,12 @@ const holdNoMore: ToDo = {
   kind: "browser",
   ask: { kind: "holdInputs", on: false },
 };
+/** The request as the second stretch of recording asks it: after a first
+ * Record, that of Continue, or of Record again. */
+const again = (asked: ToDo): ToDo => {
+  if (asked.kind !== "browser") throw new Error("Not a request.");
+  return { ...asked, ask: { ...asked.ask, stretch: 2 } as BrowserRequest };
+};
 const startTimeLimit: ToDo = { kind: "startTimeLimit", ms: WRAP_UP_LIMIT_MS };
 /** A wrap-up with nothing under way: the pages hold inputs back no more at
  * once. */
@@ -365,6 +372,30 @@ function showingIn(state: LifecycleState): ReadonlySet<string> {
       .filter((input) => input.held.kind === "reported" && input.told !== null)
       .map((input) => `${input.before}:${input.id}`)
   );
+}
+
+/** The lifecycle's step, told as the browser tells it: an answer names the
+ * stretch of recording its request named. A row says which only for an
+ * answer to an earlier stretch; any other is of the one under way. */
+function step(state: LifecycleState, happening: Happening) {
+  const { stretch, recordedFrom } = state;
+  switch (happening.kind) {
+    case "reportingInteractions":
+    case "inputsHeld":
+      return lifecycleStep(state, { stretch, ...happening });
+    case "traceStarted":
+      return lifecycleStep(state, { stretch: recordedFrom, ...happening });
+    case "requestFailed": {
+      const { request } = happening;
+      const of = request.kind === "startTrace" ? recordedFrom : stretch;
+      return lifecycleStep(state, {
+        ...happening,
+        request: { stretch: of, ...request } as BrowserRequest,
+      });
+    }
+    default:
+      return lifecycleStep(state, happening);
+  }
 }
 
 /** Everything the lifecycle asked for along the way, which fills show after
@@ -1076,7 +1107,7 @@ describe("the lifecycle", () => {
     {
       name: "Continue goes on in the trace that is running",
       happened: [...stopped, resume],
-      todo: [[reportInteractions, { kind: "deferReply" }]],
+      todo: [[again(reportInteractions), { kind: "deferReply" }]],
       state: { phase: "paused" },
     },
     {
@@ -1124,7 +1155,7 @@ describe("the lifecycle", () => {
     {
       name: "a new recording after Clear starts a new trace",
       happened: [...stopped, clear, traceDiscarded, record],
-      todo: [[startVisit, startTrace, { kind: "deferReply" }]],
+      todo: [[startVisit, again(startTrace), { kind: "deferReply" }]],
       state: { phase: "notRecording" },
     },
 
@@ -1182,7 +1213,7 @@ describe("the lifecycle", () => {
         traceDiscarded,
         record,
       ],
-      todo: [[startVisit, startTrace, { kind: "deferReply" }]],
+      todo: [[startVisit, again(startTrace), { kind: "deferReply" }]],
       state: { phase: "notRecording" },
     },
     {
@@ -1449,7 +1480,7 @@ describe("the lifecycle", () => {
         ],
         [
           visitAt("http://shop.test/cart", "navigate"),
-          reportInteractions,
+          again(reportInteractions),
           { kind: "deferReply" },
         ],
       ],
@@ -1495,7 +1526,7 @@ describe("the lifecycle", () => {
         [],
         [
           visitAt("http://shop.test/help", "openPage", page2),
-          reportInteractions,
+          again(reportInteractions),
           { kind: "deferReply" },
         ],
       ],
@@ -1710,13 +1741,13 @@ describe("the lifecycle", () => {
     {
       name: "Continue has Playwright report Interactions again, starts no Visit, and its answer waits",
       happened: [...stopped, resume],
-      todo: [[reportInteractions, { kind: "deferReply" }]],
+      todo: [[again(reportInteractions), { kind: "deferReply" }]],
       state: { phase: "paused" },
     },
     {
       name: "Continue is answered once the pages hold inputs back again, and the page is read as it stands then",
       happened: [...stopped, resume, reporting, holding],
-      todo: [[holdInputs], [recordApplied, readAfter(snapshot2)]],
+      todo: [[again(holdInputs)], [recordApplied, readAfter(snapshot2)]],
       state: { phase: "recording" },
     },
     {
@@ -1807,9 +1838,9 @@ describe("the lifecycle", () => {
         [gaveUpOnInput(20, snapshot1), stopReporting, discardTrace],
         [],
         [{ kind: "clear" }],
-        [startVisit, startTrace, { kind: "deferReply" }],
-        [reportInteractions],
-        [holdInputs],
+        [startVisit, again(startTrace), { kind: "deferReply" }],
+        [again(reportInteractions)],
+        [again(holdInputs)],
         [recordApplied, arrivalWait(page1, 1)],
         [],
       ],
@@ -1831,9 +1862,9 @@ describe("the lifecycle", () => {
         clickHeld(input1),
       ],
       todo: [
-        [startVisit, startTrace, { kind: "deferReply" }],
-        [reportInteractions],
-        [holdInputs],
+        [startVisit, again(startTrace), { kind: "deferReply" }],
+        [again(reportInteractions)],
+        [again(holdInputs)],
         [recordApplied, arrivalWait(page1, 1)],
         [takeSnapshot(snapshot2)],
       ],
@@ -1976,8 +2007,8 @@ describe("the lifecycle", () => {
       ],
       todo: [
         [
-          wrapUp[0]!,
-          stopReporting,
+          again(holdNoMore),
+          again(stopReporting),
           { kind: "replyDeferred", result: "ignored" },
         ],
         [],
@@ -3366,7 +3397,7 @@ describe("the lifecycle, for discard and restore", () => {
     {
       name: "Continue after a discard goes on as it does without one: the decision is the timeline's, and nothing is thrown away",
       happened: [...stopped, discard(interaction1), resume],
-      todo: [reportInteractions, { kind: "deferReply" }],
+      todo: [again(reportInteractions), { kind: "deferReply" }],
       state: { phase: "paused" },
     },
     {
@@ -5361,7 +5392,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
       name: "Continue has each page read once the pages hold inputs back: where recording resumes is the new point to compare from (rule 13)",
       happened: [...stopped, resume, reporting, holding, taken(snapshot2)],
       todo: [
-        [holdInputs],
+        [again(holdInputs)],
         [recordApplied, readAfter(snapshot2)],
         [resumesAt(snapshot2), letThrough(null)],
       ],
@@ -5420,7 +5451,7 @@ describe("the lifecycle, for what the review against the spec found", () => {
       ],
       todo: [
         [readAfter(snapshot3)],
-        [resumesAt(snapshot3), stopReporting],
+        [resumesAt(snapshot3), again(stopReporting)],
         [],
         [],
       ],
@@ -5871,7 +5902,7 @@ describe("the lifecycle, with more than one page", () => {
     {
       name: "Continue starts no Visit for a page that opened while paused and is still blank",
       happened: [...stopped, blank(page2), resume],
-      todo: [[reportInteractions, { kind: "deferReply" }]],
+      todo: [[again(reportInteractions), { kind: "deferReply" }]],
       state: { phase: "paused" },
     },
     {
@@ -6745,6 +6776,161 @@ describe("the lifecycle, for what is told twice or out of turn", () => {
     const result = run(happened);
     expect(writes(result).slice(-todo.length)).toEqual(todo);
     expect(result.state).toMatchObject(state);
+  });
+});
+
+describe("the lifecycle, for an answer to an earlier stretch of recording", () => {
+  // A wrap-up that gives up leaves these unanswered: the browser stalls, and
+  // answers once Record or Continue has asked again (#2002).
+  const late = (answer: Happening): Happening =>
+    answer.kind === "requestFailed"
+      ? {
+          ...answer,
+          request: { ...answer.request, stretch: 1 } as BrowserRequest,
+        }
+      : ({ ...answer, stretch: 1 } as Happening);
+  const gaveUp: Happening = { kind: "timeLimitPassed" };
+  const recordAgain = [clear, gaveUp, traceDiscarded, record];
+  const continued = [stop, gaveUp, resume];
+
+  it.each<{ name: string; happened: Happening[]; state: RecorderPhase }>([
+    {
+      name: "a trace started for a Record that was cleared does not start the next one's",
+      happened: [opened, record, ...recordAgain, late(traceStarted)],
+      state: { phase: "notRecording" },
+    },
+    {
+      name: "Playwright reporting for a Record that was cleared does not report for the next one, whose trace is not started",
+      happened: [opened, record, traceStarted, ...recordAgain, late(reporting)],
+      state: { phase: "notRecording" },
+    },
+    {
+      name: "the pages holding inputs for a Record that was cleared do not answer the next one",
+      happened: [
+        opened,
+        record,
+        traceStarted,
+        reporting,
+        ...recordAgain,
+        late(holding),
+      ],
+      state: { phase: "notRecording" },
+    },
+    ...[
+      { what: "the trace", ask: startTrace, before: [] },
+      {
+        what: "Playwright's recorder",
+        ask: reportInteractions,
+        before: [traceStarted],
+      },
+      {
+        what: "the pages",
+        ask: holdInputs,
+        before: [traceStarted, reporting],
+      },
+    ].map(({ what, ask, before }) => ({
+      name: `a Record that was cleared, and fails to start by ${what} only then, does not end the next one`,
+      happened: [opened, record, ...before, ...recordAgain, late(failed(ask))],
+      state: { phase: "notRecording" as const },
+    })),
+    {
+      name: "Playwright reporting for a Record that was stopped does not report for Continue",
+      happened: [opened, record, traceStarted, ...continued, late(reporting)],
+      state: { phase: "paused" },
+    },
+    {
+      name: "the pages holding inputs for a Record that was stopped do not answer Continue",
+      happened: [
+        opened,
+        record,
+        traceStarted,
+        reporting,
+        ...continued,
+        late(holding),
+      ],
+      state: { phase: "paused" },
+    },
+    {
+      name: "the pages holding nothing back since an earlier Stop do not say so for the next one: its last read waits",
+      happened: [
+        opened,
+        ...started,
+        ...continued,
+        reporting,
+        holding,
+        stop,
+        late(gateOff),
+      ],
+      state: { phase: "wrappingUp", then: "pause" },
+    },
+    {
+      name: "Playwright's recorder switched off by an earlier Stop is not off for the next one, which waits for its last reports",
+      happened: [
+        opened,
+        ...started,
+        ...continued,
+        reporting,
+        holding,
+        stop,
+        gateOff,
+        taken(snapshot2),
+        late(reportingOff),
+      ],
+      state: { phase: "wrappingUp", then: "pause" },
+    },
+  ])("$name", ({ happened, state }) => {
+    const result = run(happened);
+    expect(result.todo.at(-1)).toEqual([]);
+    expect(result.state).toEqual(state);
+  });
+
+  it("answers Record once its own trace is started, its own reports come and its own holding is confirmed", () => {
+    const { todo } = run([
+      opened,
+      record,
+      traceStarted,
+      ...recordAgain,
+      late(reporting),
+      traceStarted,
+      reporting,
+      holding,
+    ]);
+
+    expect(todo.slice(-4)).toEqual([
+      [],
+      [again(reportInteractions)],
+      [again(holdInputs)],
+      [recordApplied, arrivalWait(page1, 1)],
+    ]);
+  });
+
+  it("ends the recorder when the next Record's own trace cannot be started, whatever the cleared one's requests answered first", () => {
+    const { todo } = run([
+      opened,
+      record,
+      traceStarted,
+      ...recordAgain,
+      late(reporting),
+      late(gateOff),
+      failed(startTrace),
+    ]);
+
+    expect(todo.at(-1)).toEqual([
+      { kind: "replyDeferred", result: "ignored" },
+      cannotStart,
+    ]);
+  });
+
+  it("answers Continue 'ignored' when the trace Record asked for fails only then: the recording has one trace, and Continue asks for none", () => {
+    const { todo, state } = run([
+      opened,
+      record,
+      ...continued,
+      failed(startTrace),
+    ]);
+
+    expect(todo.at(-1)).toEqual([{ kind: "replyDeferred", result: "ignored" }]);
+    expect(state).toEqual({ phase: "paused" });
   });
 });
 

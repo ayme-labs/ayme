@@ -1094,9 +1094,9 @@ async function openPage(
   async function carryOut(request: BrowserRequest): Promise<void> {
     switch (request.kind) {
       case "reportInteractions":
-        return reportInteractions(request.on);
+        return reportInteractions(request);
       case "holdInputs":
-        return holdInputs(request.on);
+        return holdInputs(request);
       case "takeSnapshot":
         return takeSnapshot(request);
       case "passOn":
@@ -1104,7 +1104,7 @@ async function openPage(
       case "letInputsThrough":
         return letInputsThrough(request);
       case "startTrace":
-        return startTrace();
+        return startTrace(request);
       case "stopTrace":
         return stopTrace(request.keep);
       case "saveStorage":
@@ -1129,7 +1129,7 @@ async function openPage(
     tell({ kind: "storageSaved" });
   }
 
-  async function holdInputs(on: boolean) {
+  async function holdInputs({ on, ...of }: Asked<"holdInputs">) {
     // A document that starts from now on starts so.
     await unlessDialog(
       undefined,
@@ -1144,7 +1144,7 @@ async function openPage(
         )
       )
     );
-    tell({ kind: "inputsHeld", on });
+    tell({ ...of, kind: "inputsHeld", on });
     // Record is applied: the page opened to start recording goes to its
     // URL now, inside the recording and its trace.
     if (on && opening) {
@@ -1227,7 +1227,7 @@ async function openPage(
     );
   }
 
-  async function startTrace() {
+  async function startTrace(of: Asked<"startTrace">) {
     marked = new Set();
     // No name, so Playwright gives each trace a file of its own: under one
     // name, a trace started after a discard appends to the discarded one's.
@@ -1235,7 +1235,7 @@ async function openPage(
       snapshots: true,
       screenshots: false,
     });
-    tell({ kind: "traceStarted" });
+    tell({ ...of, kind: "traceStarted" });
   }
 
   async function settle(request: Asked<"waitForSettled">) {
@@ -1262,7 +1262,10 @@ async function openPage(
    * and started again on the same context reports nothing afterwards.
    * Switching the mode leaves a trace that is being recorded alone.
    */
-  async function reportInteractions(on: boolean) {
+  async function reportInteractions({
+    on,
+    ...of
+  }: Asked<"reportInteractions">) {
     // A click made just before is reported before the answer, not after:
     // what every document already told Playwright's recorder reaches it
     // first. Switching off reports a click it holds back to see whether a
@@ -1302,7 +1305,7 @@ async function openPage(
         ]).then(() => tell({ kind: "picking", on }));
       });
     }
-    tell({ kind: "reportingInteractions", on });
+    tell({ ...of, kind: "reportingInteractions", on });
   }
 
   /**
