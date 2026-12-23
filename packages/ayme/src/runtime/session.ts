@@ -19,11 +19,11 @@ import {
 } from "../page-objects/domain";
 import { pageObjectsTool } from "../tools/application";
 import { assertAvailable, unavailableError } from "../page-state/domain";
+import type { PageStateSession } from "../page-state/application";
 import {
   configurePageStateIgnoreOf,
   geometryReach,
   elementKeyOfLocator,
-  type PageStateStore,
 } from "../page-state/infrastructure";
 import { type Reach } from "../page-state/application";
 import { listTools, resolveTools, type ToolInfo } from "./toolResolution";
@@ -310,7 +310,7 @@ export type SessionTarget = {
    */
   readonly page: Page;
   /** The Page State Session and captures of the key's page. */
-  pageState(): PageStateStore;
+  pageStateSession(): PageStateSession;
   /** The Page Object registry of the key's page. */
   registry(): PomRegistry;
   /** The project folder of a Session, the only Host that maps a failure's
@@ -384,14 +384,9 @@ export function createAymeOn(
         readonly failures: readonly PageObjectCodeFailure[];
       }
     | undefined;
-  /**
-   * The Page Object Tree now, its element children read from one capture
-   * of the page that keeps each of them as a node.
-   */
+  /** The Page Object Tree now. */
   const readPageObjectTreeNow = async () => {
-    const read = await target
-      .registry()
-      .readPageObjectTree((keep) => target.pageState().session.look({ keep }));
+    const read = await target.registry().readPageObjectTree();
     return { ...read, threw: [...droppedClasses.values(), ...read.threw] };
   };
   function stop() {
@@ -595,7 +590,7 @@ export function createAymeOn(
             ? answer.tree
             : `${answer.threw}\n${answer.tree}`;
         },
-        pageStateSession: target.pageState().session,
+        pageStateSession: target.pageStateSession(),
         reach,
         ...(target.actionCalls ? { actionCalls: target.actionCalls } : {}),
       });
@@ -735,7 +730,7 @@ export function createAymeOn(
       owner = target.registry().claim();
       reach = sessionReach(ayme);
       // Creating the page's Page State Session binds its in-page module.
-      void target.pageState().session;
+      void target.pageStateSession();
       configurePageStateIgnoreOf(key, prepared.ignore);
       try {
         const registry = target.registry();

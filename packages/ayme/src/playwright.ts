@@ -29,9 +29,6 @@ export {
 } from "./in-page";
 export type {
   Bound,
-  Capture,
-  CaptureOptions,
-  ElementInputs,
   InPage,
   InPageAction,
   InPageHost,

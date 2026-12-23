@@ -192,14 +192,13 @@ describe("one Run at a time per page", () => {
       return present.mock.calls.length;
     };
 
-    // A probe of the page asks it once; the read probes the page and walks
-    // the Page Object Tree it answers with, which asks it once more. The
-    // probe an action's Run ends with would ask it a third time.
+    // A probe of the page asks it once, and the read probes the page once.
+    // The probe an action's Run ends with would ask it again.
     expect(await asked(() => observePageObjects(ayme))).toBe(1);
-    expect(await asked(() => agentCall(ayme, "page_objects", {}))).toBe(2);
+    expect(await asked(() => agentCall(ayme, "page_objects", {}))).toBe(1);
     expect(
       await asked(() => ayme.tools.run("Probed.touch", {}))
-    ).toBeGreaterThan(2);
+    ).toBeGreaterThan(1);
   });
 
   it("has a read started during an action wait for it", async () => {

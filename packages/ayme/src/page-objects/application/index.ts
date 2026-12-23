@@ -11,7 +11,6 @@ export type {
 export { createPomRegistry, reachableClasses } from "./pomRegistry";
 export type {
   CallerAwarePomTool,
-  PomPageStates,
   PomRegistry,
   RootedToolInstance,
   RegisteredPom,

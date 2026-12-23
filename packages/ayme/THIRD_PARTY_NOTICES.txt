@@ -1,8 +1,7 @@
-Playwright browser runtime
+Playwright's hit test
 Source: https://github.com/microsoft/playwright/blob/26a9e470a7b3c7822084b09fb7f13902c5f37b51/packages/injected/src/injectedScript.ts
 
-This package bundles an adaptation of the InjectedScript that Playwright v1.62.1 (https://github.com/microsoft/playwright/tree/26a9e470a7b3c7822084b09fb7f13902c5f37b51) generates from the source linked above. ayme adds dual ARIA capture to that source with a patch, packages/ayme/build/generated/injectedScriptSource.patch in https://github.com/ayme-labs/ayme.
-ayme further adapts the script at build time, including keeping ARIA refs local to each document.
+This package bundles code that follows how Playwright v1.62.1 (https://github.com/microsoft/playwright/tree/26a9e470a7b3c7822084b09fb7f13902c5f37b51) finds the element a click would hit, from the source linked above: packages/ayme/src/in-page/page/hitTarget.ts in https://github.com/ayme-labs/ayme.
 The upstream license and notice follow unchanged.
 
 Playwright

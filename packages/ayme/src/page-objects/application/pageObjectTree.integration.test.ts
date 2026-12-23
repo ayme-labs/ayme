@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from "vitest";
-import {
-  StructuralTree,
-  SyntheticAriaRefFactory,
-} from "@ayme-dev/core/structural-observation";
 
 import { createPage } from "@ayme-dev/playwright-lite";
 import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
+import { mintedRefs } from "../domain/elementForest";
 import { pageObjectCodeBlock } from "../domain/pageObjectCodeFailure";
 import { renderPageObjectTree } from "../domain/pageObjectTreeText";
 import { availabilityOf } from "../domain/pomInstance";
@@ -24,9 +21,7 @@ const HEAD =
   "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
 
 const ids = { rootsOf: async () => [] } as unknown as PageObjectIds;
-const capture = async () => ({
-  tree: StructuralTree.fromAriaSnapshotYaml("", new SyntheticAriaRefFactory()),
-});
+const refs = mintedRefs();
 
 const failing = {
   throws: (message: string) => {
@@ -57,7 +52,7 @@ async function read(instance: object, manifest: PomManifest) {
     driver,
     [{ id: manifest.className, manifest, ...observed }],
     ids,
-    capture
+    refs
   );
   return {
     tree: renderPageObjectTree(objects),
@@ -84,7 +79,7 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
     driver,
     [{ id: manifest.className, manifest, ...observed }],
     everyone,
-    capture
+    refs
   );
 
   expect(renderPageObjectTree(objects)).toBe("Plain");
@@ -120,7 +115,7 @@ describe("ayme's own diagnostics in the tree read", () => {
         },
       ],
       ids,
-      capture
+      refs
     );
 
     expect(pageObjectCodeBlock(threw)).toBe(
@@ -146,7 +141,7 @@ describe("ayme's own diagnostics in the tree read", () => {
         },
       ],
       ids,
-      capture
+      refs
     );
 
     expect(threw).toEqual([]);
@@ -166,7 +161,7 @@ describe("ayme's own diagnostics in the tree read", () => {
         driver,
         [{ id: "Shell", manifest, ...observed }],
         ids,
-        capture
+        refs
       );
       return pageObjectCodeBlock(threw);
     };
@@ -194,7 +189,7 @@ describe("ayme's own diagnostics in the tree read", () => {
       driver,
       [{ id: manifest.className, manifest, ...observed }],
       ids,
-      capture
+      refs
     );
 
     expect(threw).toEqual([]);

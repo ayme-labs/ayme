@@ -1,9 +1,4 @@
 import type { Locator } from "@playwright/test";
-import {
-  parseStructuralRef,
-  type AriaRef,
-} from "@ayme-dev/core/structural-observation";
-import type { PageStateCapture } from "../../page-state/domain";
 import type {
   PomComponentManifest,
   PomManifest,
@@ -11,7 +6,8 @@ import type {
 } from "../../shared";
 import type { PomInstanceObservation } from "../domain/pomInstance";
 import { componentsOf, type PomTargetSource } from "../domain/pomTree";
-import { elementText, type ChildElement } from "../domain/elementText";
+import { elementText } from "../domain/elementText";
+import { elementForest, type MintedRefs } from "../domain/elementForest";
 import type {
   PageObjectTreeChild,
   PageObjectTreeNode,
@@ -38,20 +34,17 @@ export type TreeRegistration = {
  * Package-internal: the Page Object Tree of `registrations`, as their last
  * observation found them: each present Page Object, nested as the models
  * nest (a present one inside one that is not takes its place), one with a
- * root with its Page Object id, and each declared element
- * child as its elements' subtrees in a capture of the page that `capture`
- * takes after that observation, keeping each of those elements as a node;
- * its elements are the ones the child's Locator resolves to now. Ids are
- * given in the order the tree shows the roots.
+ * root with its Page Object id, and each declared element child as the aria
+ * snapshot of each element its Locator resolves to now. Ids are given in the
+ * order the tree shows the roots.
  */
 export async function readPageObjectTree(
-  driver: Pick<PageDriver, "refs" | "currentRefs">,
+  driver: Pick<PageDriver, "snapshots">,
   registrations: readonly TreeRegistration[],
   ids: PageObjectIds,
-  capture: (keep: readonly string[]) => Promise<PageStateCapture>
+  refs: MintedRefs
 ): Promise<PageObjectTreeRead> {
   const pending: PendingChild[] = [];
-  // Read before the capture, which may commit a newer observation.
   const threw = registrations.flatMap(
     ({ id, instances = [], memberObservations }) => [
       ...pageObjectCodeFailures(instances),
@@ -83,19 +76,18 @@ export async function readPageObjectTree(
   const tree: PageObjectTreeNode[] = [];
   for (const { read, page, manifest } of reads)
     tree.push(...readNodes(read, page, manifest));
-  // The elements each element child's Locator resolves to now, then one
-  // capture that keeps every one of them as a node, read in its place.
-  const refs = await Promise.all(
-    pending.map(({ locator }) => driver.refs(locator).catch(() => []))
+  const snapshots = await Promise.all(
+    pending.map(({ locator }) => driver.snapshots(locator).catch(() => []))
   );
-  const captured = await capture(refs.flat());
-  // A ref minted before the capture gives way to the one it marked the
-  // element with, such as after the element's name changed.
-  const current = await driver.currentRefs(refs.flat());
-  let at = 0;
+  const forest = elementForest(
+    pending.map(({ path }, index) => ({ path, elements: snapshots[index]! })),
+    refs
+  );
   pending.forEach(({ child, siblings }, index) => {
-    const named = refs[index]!.map((ref) => current[at++] ?? ref);
-    child.elements = elementsIn(captured, named);
+    child.elements = forest.refs[index]!.flatMap((ref) => {
+      const text = ref === undefined ? "" : elementText(forest.tree, ref);
+      return ref !== undefined && text.trim() ? [{ ref, text }] : [];
+    });
     if (!child.collection && child.elements.length === 0)
       siblings.splice(siblings.indexOf(child), 1);
   });
@@ -108,15 +100,16 @@ export async function readPageObjectTree(
     const id = given[index]?.id;
     if (id) node.id = id;
   });
-  return { objects: tree, tree: captured.tree, threw };
+  return { objects: tree, tree: forest.tree, threw };
 }
 
 type MutableNode = {
   -readonly [K in keyof PageObjectTreeNode]: PageObjectTreeNode[K];
 };
 
-/** An element child of the tree, whose elements the capture gives. */
+/** An element child of the tree, whose elements are read last. */
 type PendingChild = {
+  path: string;
   child: { -readonly [K in keyof ElementsChild]: ElementsChild[K] };
   locator: Locator;
   /** The children it is one of, which drop a single child with no element. */
@@ -126,7 +119,7 @@ type PendingChild = {
 type ElementsChild = Extract<PageObjectTreeChild, { kind: "elements" }>;
 
 type Read = {
-  /** The element children of the tree, read once the capture is taken. */
+  /** The element children of the tree, read once it stands. */
   pending: PendingChild[];
   label: string;
   components: ReadonlyMap<string, PomComponentManifest>;
@@ -179,7 +172,12 @@ function readNode(
         elements: [],
       };
       children.push(child);
-      read.pending.push({ child, locator: source.locator, siblings: children });
+      read.pending.push({
+        path: source.path,
+        child,
+        locator: source.locator,
+        siblings: children,
+      });
       continue;
     }
     const component = read.components.get(member.componentClassName);
@@ -256,38 +254,4 @@ function readNodes(
       nodes.push(...readNodes(read, child, component));
   }
   return nodes;
-}
-
-/**
- * The elements `refs` name, by the ref `capture` gives each, with its
- * subtree there. One the capture holds no node of, such as one in an
- * excluded subtree, is left out.
- */
-function elementsIn(
-  capture: PageStateCapture,
-  refs: readonly string[]
-): ChildElement[] {
-  return refs.flatMap((ref) => {
-    const named = capturedRef(capture, ref);
-    if (named === undefined) return [];
-    const text = elementText(capture.tree, named);
-    return text.trim() ? [{ ref: named, text }] : [];
-  });
-}
-
-/**
- * The ref `capture` gives the element the page names `ref` now: `ref` itself
- * while the capture holds it, or the one it gave the element a probe named
- * by `ref` first.
- */
-function capturedRef(
-  capture: PageStateCapture,
-  ref: string
-): AriaRef | undefined {
-  for (const candidate of [ref, capture.renamed?.get(ref)]) {
-    const parsed =
-      candidate === undefined ? undefined : parseStructuralRef(candidate);
-    if (parsed !== undefined && capture.tree.hasNode(parsed)) return parsed;
-  }
-  return undefined;
 }

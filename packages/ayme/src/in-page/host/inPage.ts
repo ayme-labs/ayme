@@ -13,9 +13,10 @@ import {
   contextDestroyed,
   RuntimeStateError,
   type ActionOutcome,
-  type Capture,
   type DocumentToken,
   type FilterCheck,
+  type ReachMeasurement,
+  type RootState,
 } from "../../shared";
 import type { CallName, CallResult } from "../page/call";
 import type { CallOnName, CallOnResult } from "../page/callOn";
@@ -23,27 +24,22 @@ import type {
   Begun,
   Bound,
   ChangeState,
-  ElementInputs,
   HostKey,
   HostMessage,
+  MeasuredReach,
+  ProbedRoot,
   ReachAnswer,
-  ReachMeasurement,
   ReachRequest,
-  RootState,
   Settled,
 } from "../page/install";
 
-export type {
-  Bound,
-  Capture,
-  DocumentToken,
-  ElementInputs,
-  HostKey,
-  ReachMeasurement,
-  RootState,
-} from "../page/install";
+export type { Bound, DocumentToken, HostKey } from "../page/install";
+export type { ReachMeasurement, RootState } from "../../shared";
 
-const gone: ReachMeasurement = { present: false, available: false };
+/** How long a read waits for an element that left between its two calls. */
+const SNAPSHOT_TIMEOUT_MS = 1_000;
+
+const absent: MeasuredReach = { present: false, available: false };
 const reached: ReachMeasurement = { present: true, available: true };
 
 /** The document runs another version's in-page module, so this host cannot use it. */
@@ -56,27 +52,16 @@ export class InPageVersionError extends AymeError {
 export type InPage = {
   /** Installs the module, or binds to the one there, and says what is there. */
   bound(): Promise<Bound>;
-  /**
-   * A capture of the document the Page shows now, binding to its module
-   * first when needed. Records nothing.
-   */
-  capture(options?: CaptureOptions): Promise<Capture>;
   /** Checks a selector filter as a registration does: whether it parses in the page. */
   checkFilter(filter: { selector: string }): Promise<FilterCheck>;
   /**
    * Hands the module the elements `target` matches now, as this host's
-   * matches of `key`: the filter data `{ matches: key }` reads them in its
-   * captures from now on, until it hands that key's matches again. One call
-   * into the page. The elements of a Locator into a frame count as none: a
-   * capture reads the Page's own document alone.
+   * matches of `key`: the filter data `{ matches: key }` names them from now
+   * on, until it hands that key's matches again. One call into the page. The
+   * elements of a Locator into a frame count as none: ayme reads the Page's
+   * own document alone.
    */
   match(target: Locator, key: string): Promise<void>;
-  /**
-   * Drops the matches this host handed under `keys` in the document it last
-   * bound, whose captures read them. Never installs the module: a document
-   * without one holds none.
-   */
-  forget(keys: readonly string[]): Promise<void>;
   /**
    * Reach (ADR-0062) of the element `ref` names, measured in the page: what
    * a click would reach, and what blocks or takes it, named by its role
@@ -93,10 +78,9 @@ export type InPage = {
    * whether it is on the page (Page Object Presence) and a click would reach
    * it (Page Object Availability), measured with the Locator resolved in one
    * task in the page, never scrolling or sending input (ADR-0061,
-   * ADR-0062). Called inside a probe run of `watch`, it also labels this
-   * host's roots with `label` in its later captures.
+   * ADR-0062).
    */
-  probe(root: Locator, label: string): Promise<RootState>;
+  probe(root: Locator): Promise<RootState>;
   /**
    * Runs `probe` now and after every change of the page, one run at a time;
    * changes during a run coalesce into one follow-up. The run follows the
@@ -113,7 +97,8 @@ export type InPage = {
    * Resolves once the document has finished parsing and no probe run is due:
    * the running one and at most one follow-up, so a page that never rests
    * can still be read. Rejects with
-   * what a run it awaited failed with. Without a watch it resolves at once.
+   * what a run it awaited failed with. Without a watch no run
+   * is due.
    */
   probed(): Promise<void>;
   /**
@@ -122,16 +107,24 @@ export type InPage = {
    */
   mint(target: Locator): Promise<string[]>;
   /**
-   * The ref each of `refs` names its element by now, in the order given: one
-   * a probe or a reach gave before a capture marked the element gives way to
-   * the capture's. Undefined for a ref whose element left the document.
+   * Each element `target` matches, by its Structural Ref, with Playwright's
+   * own aria snapshot of it, and of each element inside it an agent does not
+   * see: one in an excluded subtree or that `ignored` matches. An element in
+   * one of those is no part of the answer.
    */
-  currentRefs(refs: readonly string[]): Promise<(string | undefined)[]>;
+  snapshots(target: Locator, ignored?: Locator): Promise<ElementSnapshot[]>;
+  /**
+   * The label of the element each of `refs` names, for the Inspector: none
+   * for one the page does not render, or that an agent does not see.
+   */
+  labels(
+    refs: readonly string[],
+    ignored?: Locator
+  ): Promise<(string | undefined)[]>;
   /**
    * The key of the element each of `refs`, now or before, names, and the ref
    * it has now, in the order given: a key names its element for as long as
-   * it lives, however often captures rename it, and never an element of
-   * another document. Undefined for a ref whose element left the document.
+   * it lives, and never an element of another document. Undefined for a ref whose element left the document.
    */
   elementKeys(
     refs: readonly string[]
@@ -143,8 +136,7 @@ export type InPage = {
   keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /**
    * Whether `ref`, now or before, names the one element `target` matches:
-   * what tells that a root found earlier is still the root, although a
-   * capture since has marked it, or its name has changed.
+   * what tells that a root found earlier is still the root.
    */
   names(target: Locator, ref: string): Promise<boolean>;
   /**
@@ -152,6 +144,13 @@ export type InPage = {
    * call into the page.
    */
   begin(): Promise<InPageAction>;
+};
+
+/** An element by its Structural Ref, its aria snapshot, and those of what to leave out of it. */
+export type ElementSnapshot = {
+  ref: string;
+  yaml: string;
+  leftOut: readonly string[];
 };
 
 /** An action begun on a document. */
@@ -171,13 +170,6 @@ export type InPageAction = {
    * several seconds slower, and the answers no better.
    */
   perform<T>(perform: () => T | Promise<T>): Promise<ActionOutcome<T>>;
-};
-
-export type CaptureOptions = {
-  /** The refs of elements the capture keeps as nodes of their own (`Capture.kept`). */
-  keep?: readonly string[];
-  /** The host's inputs, plain data (`ElementInputs`). */
-  elements?: ElementInputs;
 };
 
 /** A host: one side that drives pages through Playwright's Page. */
@@ -384,26 +376,50 @@ export function createInPageHost(version = packageVersion): InPageHost {
         inFrame
       );
 
+    /** Playwright's own aria snapshot of the element `ref` names; empty once it left. */
+    function snapshot(ref: string): Promise<string> {
+      const element = page.locator(selectorForRef(ref));
+      const timeout = SNAPSHOT_TIMEOUT_MS;
+      return (
+        element
+          .ariaSnapshot({ mode: "ai", timeout })
+          // Playwright 1.59 to 1.61 look the element up outside the page's
+          // own world in this mode, where `ayme-ref` finds nothing.
+          .catch(() => element.ariaSnapshot({ timeout }))
+          .catch(() => "")
+      );
+    }
+
+    /**
+     * `measured` with what is in the way named as Playwright's snapshot
+     * names it: by the first of its elements the snapshot gives a role.
+     */
+    async function named<T extends { inTheWay?: string[] }>(
+      measured: T
+    ): Promise<Omit<T, "inTheWay"> & { inTheWay?: string }> {
+      const { inTheWay: elements = [], ...rest } = measured;
+      for (const ref of elements) {
+        const inTheWay = roleAndName(await snapshot(ref));
+        if (inTheWay !== undefined) return { ...rest, inTheWay };
+      }
+      return rest;
+    }
+
+    /** The filter of the elements `ignored` matches now, handed to the module. */
+    async function leavingOut(ignored: Locator | undefined) {
+      if (!ignored) return [];
+      const key = "ignored";
+      await inPage.match(ignored, key);
+      return [{ matches: key }];
+    }
+
     const inPage: InPage = {
       bound,
-      capture: ({ elements, keep } = {}) =>
-        call<Capture>("capture", [elements, keep && { keep }]),
       checkFilter: (filter) => call<FilterCheck>("check", [filter]),
       async match(target, key) {
-        // A Locator into a frame matches in the frame's document, which no
-        // capture reads: its matches count as none.
+        // A Locator into a frame matches in the frame's document, which
+        // ayme does not read: its matches count as none.
         await callOn<void>(target, "match", key, () => undefined);
-      },
-      async forget(keys) {
-        await page.evaluate(callInPage, {
-          version,
-          host,
-          binding,
-          token: current,
-          strict: true,
-          name: "forget" as const,
-          args: [keys],
-        });
       },
       async begin() {
         const begun = await call<Begun>("begin", []);
@@ -413,10 +429,12 @@ export function createInPageHost(version = packageVersion): InPageHost {
       async measureReach(ref, { atCall = false } = {}) {
         const measure = (stage: ReachRequest["stage"]) =>
           call<ReachAnswer>("measure", [{ ref, stage }]);
-        const answered = (answer: ReachAnswer): ReachMeasurement =>
-          answer.kind === "measured" && answer.measurement !== "scroll"
-            ? answer.measurement
-            : gone;
+        const answered = (answer: ReachAnswer): Promise<ReachMeasurement> =>
+          named(
+            answer.kind === "measured" && answer.measurement !== "scroll"
+              ? answer.measurement
+              : absent
+          );
         if (!atCall) return answered(await measure("current"));
         const before = await measure("before-scroll");
         if (before.kind !== "measured" || before.measurement !== "scroll")
@@ -430,20 +448,37 @@ export function createInPageHost(version = packageVersion): InPageHost {
         }
         return answered(await measure("after-scroll"));
       },
-      async probe(root, label) {
-        const round = watcher.round;
-        const request = { label, ...(round !== undefined && { round }) };
-        return callOn<RootState>(root, "probe", request, () => ({
-          count: 0,
-          present: false,
-          available: false,
-          framed: true,
-        }));
-      },
+      probe: async (root) =>
+        named(
+          await callOn<ProbedRoot>(root, "probe", undefined, () => ({
+            count: 0,
+            present: false,
+            available: false,
+            framed: true,
+          }))
+        ),
       mint: (target) => callOn<string[]>(target, "mint"),
-      async currentRefs(refs) {
+      async snapshots(target, ignored) {
+        const leaveOut = await leavingOut(ignored);
+        const seen = await callOn<{ ref: string; leftOut: string[] }[]>(
+          target,
+          "seen",
+          leaveOut
+        );
+        return Promise.all(
+          seen.map(async ({ ref, leftOut }) => ({
+            ref,
+            yaml: await snapshot(ref),
+            leftOut: await Promise.all(leftOut.map(snapshot)),
+          }))
+        );
+      },
+      async labels(refs, ignored) {
         if (refs.length === 0) return [];
-        return call<(string | undefined)[]>("currentRefs", [refs]);
+        return call<(string | undefined)[]>("labels", [
+          refs,
+          await leavingOut(ignored),
+        ]);
       },
       async elementKeys(refs) {
         if (refs.length === 0) return [];
@@ -462,9 +497,6 @@ export function createInPageHost(version = packageVersion): InPageHost {
           probe,
           watching: (on) => call<ChangeState>("watch", [{ binding, on }]),
           changes: () => call<ChangeState>("changes", []),
-          endRound: async (round) => {
-            await call("endRound", [round]);
-          },
           loads: (listener) => {
             page.on("domcontentloaded", listener);
             return () => page.off("domcontentloaded", listener);
@@ -476,6 +508,8 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // A read can start while the document is still parsing, before the
         // app renders; past the page's navigation timeout it reads anyway.
         await page.waitForLoadState("domcontentloaded").catch(() => {});
+        // Without a watch, only whether the page runs this module's version.
+        if (!watcher.watches()) await call("changes", []);
         return watcher.probed();
       },
     };
@@ -491,12 +525,19 @@ export function createInPageHost(version = packageVersion): InPageHost {
   };
 }
 
+/** The role and name on the first line of an aria snapshot, as `dialog "Delete"`; none for text or a plain container. */
+function roleAndName(yaml: string): string | undefined {
+  const [, role, name] =
+    /^- (?:')?([a-z]+)(?: ("(?:[^"\\]|\\.)*"))?/.exec(yaml) ?? [];
+  if (!role || role === "generic" || role === "text") return undefined;
+  return name ? `${role} ${name}` : role;
+}
+
 type WatcherPage = {
   probe(signal: AbortSignal): Promise<void>;
   /** Whether the document tells this host of changes, and where they stand. */
   watching(on: boolean): Promise<ChangeState>;
   changes(): Promise<ChangeState>;
-  endRound(round: number): Promise<void>;
   /** Calls `listener` when a document has loaded, until the returned function is called. */
   loads(listener: () => void): () => void;
 };
@@ -518,8 +559,6 @@ function createWatcher() {
     timer?: ReturnType<typeof setTimeout>;
   };
   let watch: (Run & { controller: AbortController }) | undefined;
-  let round: number | undefined;
-  let rounds = 0;
 
   const moved = (from: ChangeState | undefined, to: ChangeState | undefined) =>
     to !== undefined &&
@@ -545,16 +584,13 @@ function createWatcher() {
     if (run.timer !== undefined) clearTimeout(run.timer);
     run.timer = undefined;
     run.refreshed = false;
-    const mine = (round = ++rounds);
     run.running = (async () => {
       try {
         run.began = await run.page.watching(true);
         note(run, run.began);
         await run.page.probe(run.signal);
-        if (!run.signal.aborted) await run.page.endRound(mine);
       } finally {
         run.running = undefined;
-        if (round === mine) round = undefined;
         if (!run.signal.aborted && isDue(run)) schedule(run);
       }
     })();
@@ -562,10 +598,7 @@ function createWatcher() {
   }
 
   return {
-    /** The probe run in progress: what a `probe` belongs to. */
-    get round() {
-      return round;
-    },
+    watches: () => watch !== undefined,
     heard(document: DocumentToken, message: HostMessage): void {
       if (!watch || message.kind !== "change") return;
       note(watch, { document, seq: message.seq });
@@ -646,13 +679,12 @@ const registered = new WeakSet<Selectors>();
  * Registers the `ayme-ref` selector engine on a runtime's `selectors`,
  * Playwright Lite's or Playwright's, in the page's main world: `ayme-ref=e5`
  * then resolves through the document's in-page module, whichever host
- * captured it. Once per registry, before the pages that use it.
+ * named it. Once per registry, before the pages that use it.
  *
- * Not Playwright's `aria-ref`: it resolves only the refs Playwright's own
- * latest snapshot minted, so a synthetic ref, or one for an element that
- * snapshot gave no ref, would find nothing. Playwright Lite calls the engine
- * as a function in the page's world, so a Content Security Policy that
- * forbids evaluation leaves it working.
+ * Not Playwright's `aria-ref`: it resolves only the refs of the latest
+ * snapshot anyone took of the page, and only elements that take a click.
+ * Playwright Lite calls the engine as a function in the page's world, so a
+ * Content Security Policy that forbids evaluation leaves it working.
  */
 export async function registerAymeRef(selectors: Selectors): Promise<void> {
   if (registered.has(selectors)) return;

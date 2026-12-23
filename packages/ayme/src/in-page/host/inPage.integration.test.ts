@@ -77,14 +77,17 @@ async function bundlePageRuntime(): Promise<string> {
         load: (id) =>
           id === entry
             ? [
-                'import { createPage } from "@ayme-dev/playwright-lite";',
-                `import { inPage } from ${JSON.stringify(join(dist, "internal.mjs"))};`,
+                'import { createPage, selectors } from "@ayme-dev/playwright-lite";',
+                `import { createNodeHost, inPage } from ${JSON.stringify(join(dist, "internal.mjs"))};`,
                 "const page = createPage();",
                 "window.aymePageRuntime = {",
                 "  bound: () => inPage(page).bound(),",
                 "  elementKeys: (refs) => inPage(page).elementKeys(refs),",
-                // The full capture the page's host reads, as its Inspector would.
-                "  snapshot: async () => (await inPage(page).capture()).fullText,",
+                "  async snapshots(selector) {",
+                // Starting registers the engine a snapshot finds its element by.
+                "    await createNodeHost({ page }, selectors).start();",
+                "    return inPage(page).snapshots(page.locator(selector));",
+                "  },",
                 "};",
               ].join("\n")
             : undefined,
@@ -98,17 +101,8 @@ async function bundlePageRuntime(): Promise<string> {
 type PageRuntime = {
   bound(): Promise<Playwright.Bound>;
   elementKeys: Playwright.InPage["elementKeys"];
-  snapshot(): Promise<string>;
+  snapshots(selector: string): ReturnType<Playwright.InPage["snapshots"]>;
 };
-
-const pageRuntimeOf = (page: Page) => ({
-  snapshot: () =>
-    page.evaluate(() =>
-      (
-        window as unknown as { aymePageRuntime: PageRuntime }
-      ).aymePageRuntime.snapshot()
-    ),
-});
 
 const pageRuntimeBound = (page: Page) =>
   page.evaluate(() =>
@@ -212,13 +206,13 @@ describe("an action in Node", () => {
   it("answers a load it starts itself as a load of where the page went", async () => {
     const page = await newPage();
     const node = built.inPage(page);
-    const before = await node.capture();
+    const before = await node.bound();
 
     const action = await node.begin();
     const outcome = await action.perform(() => page.goto(`${origin}/next`));
 
     expect(outcome).toMatchObject({ kind: "loading", url: `${origin}/next` });
-    expect((await node.capture()).document).not.toBe(before.document);
+    expect((await node.bound()).document).not.toBe(before.document);
   });
 
   it("answers a load that destroys the page's context while it settles as a load", async () => {
@@ -350,64 +344,29 @@ describe("a host in the page and a Node host on one document", () => {
     expect((await built.inPage(page).bound()).installedBy).toBe(runtime.host);
   });
 
-  it("the page's host and a Node host share one ref world over 100 additions", async () => {
+  it("the page's host, over Playwright Lite, and a Node host read the same snapshot of an element by one ref", async () => {
     const page = await newPage();
     await page.evaluate(() => {
-      document.body.innerHTML = '<ul aria-label="Items"></ul>';
+      document.body.innerHTML =
+        "<ul><li>One <button>Add</button></li><li>Two</li></ul>";
     });
-    const runtime = pageRuntimeOf(page);
     const node = built.inPage(page);
-    // Elements only one side ever sees, which a ref counter per copy of the
-    // capture code would count on that side alone.
-    const seenBy = async (capture: () => Promise<unknown>) => {
-      await page.evaluate(() =>
-        document.body.insertAdjacentHTML(
-          "beforeend",
-          '<div id="passing"><button>Passing</button><button>By</button></div>'
-        )
-      );
-      await capture();
-      await page.evaluate(() => document.getElementById("passing")!.remove());
-    };
-    await seenBy(() => node.capture());
 
-    for (let item = 1; item <= 100; item += 1) {
-      await page.evaluate((item) => {
-        document
-          .querySelector("ul")!
-          .insertAdjacentHTML(
-            "afterbegin",
-            `<li><button>Item ${item}</button></li>`
-          );
-      }, item);
-      // Node sees each new element before the page's host does, every
-      // other time.
-      const nodeFirst = item % 2 === 1;
-      if (item === 50) await seenBy(() => runtime.snapshot());
-      const pageText = nodeFirst ? undefined : await runtime.snapshot();
-      const { fullText } = await node.capture();
-      const text = pageText ?? (await runtime.snapshot());
+    const fromRuntime = await page.evaluate(
+      (selector) =>
+        (
+          window as unknown as { aymePageRuntime: PageRuntime }
+        ).aymePageRuntime.snapshots(selector),
+      "li"
+    );
+    const fromNode = await node.snapshots(page.locator("li"));
 
-      const refs = [...fullText.matchAll(/\[ref=([^\]]+)\]/g)].map(
-        ([, ref]) => ref
-      );
-      expect(new Set(refs).size, fullText).toBe(refs.length);
-      const nodeRef = /- button "Item (\d+)" \[ref=(e\d+)\]/.exec(
-        fullText.split("\n").find((line) => line.includes(`"Item ${item}"`))!
-      )?.[2];
-      expect(text).toContain(`button "Item ${item}" [ref=${nodeRef}]`);
-    }
-
-    for (const item of [1, 50, 100]) {
-      const { distilledText } = await node.capture();
-      const ref = /\[ref=(e\d+)\]/.exec(
-        distilledText
-          .split("\n")
-          .find((line) => line.includes(`"Item ${item}"`))!
-      )![1];
-      expect(await page.locator(`ayme-ref=${ref}`).textContent()).toBe(
-        `Item ${item}`
-      );
-    }
-  }, 120_000);
+    const withoutRefs = (
+      found: Awaited<ReturnType<Playwright.InPage["snapshots"]>>
+    ) => found.map(({ ref, yaml }) => [ref, yaml.replace(/ \[ref=\w+\]/g, "")]);
+    expect(withoutRefs(fromRuntime)).toEqual(withoutRefs(fromNode));
+    expect(fromRuntime.map(({ yaml }) => yaml).join("\n")).toContain(
+      'button "Add"'
+    );
+  });
 });

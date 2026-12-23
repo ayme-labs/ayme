@@ -1,27 +1,5 @@
-import { isJsonValue, type ActionOutcome, type Capture } from "../../shared";
+import { isJsonValue, type ActionOutcome } from "../../shared";
 import type { ActionResult } from "../domain/actionResult";
-import { structureCapture, treeRefAllocator } from "../domain/capturedPage";
-import {
-  renderPageState,
-  type PageCapture,
-  type PageStateLook,
-} from "../domain/structuralPageState";
-
-/**
- * The Page State Session's port: a capture of the page as it is now, as
- * plain data from the document's in-page module, whose refs, synthetic ones
- * included, are the document's own, whoever captures.
- */
-export type CapturePage = (keep?: readonly string[]) => Promise<Capture>;
-
-/** What a reader of a capture asks of it besides its tree. */
-export type CaptureAsk = {
-  /**
-   * The refs of elements the capture keeps as nodes of their own, such as
-   * a Page Object's declared span of text.
-   */
-  keep?: readonly string[];
-};
 
 /**
  * The Page State Session's port for its actions: `begin` arms the watch for
@@ -39,40 +17,9 @@ export type PageAction = {
   perform<T>(perform: () => T | Promise<T>): Promise<ActionOutcome<T>>;
 };
 
-/**
- * A document's Page State Session: the looks it takes at the page and the
- * actions it runs. It reads the page only through `captureDocument` and
- * `actionPage`.
- */
+/** A document's Page State Session: the actions it runs, through `actionPage`. */
 export class PageStateSession {
-  // The synthetic refs this session's trees mint for themselves.
-  private readonly refFactory = treeRefAllocator();
-
-  constructor(
-    private readonly captureDocument: CapturePage,
-    private readonly actionPage: ActionPage
-  ) {}
-
-  /** `capture` as the session reads it: its tree and marks. */
-  private read(capture: Capture): PageCapture {
-    const { tree, pomRootMarks } = structureCapture(capture, this.refFactory);
-    return {
-      tree,
-      pomRootMarks,
-      ...(capture.renamed
-        ? { renamed: new Map(Object.entries(capture.renamed)) }
-        : {}),
-    };
-  }
-
-  /**
-   * Capture the page. Its refs, `e` and `s_` alike, are the document's own,
-   * so a ref a look showed names the element it showed.
-   */
-  async look({ keep }: CaptureAsk = {}): Promise<PageStateLook> {
-    const capture = this.read(await this.captureDocument(keep));
-    return { ...capture, ...renderPageState(capture) };
-  }
+  constructor(private readonly actionPage: ActionPage) {}
 
   /**
    * Run `perform` as an action: wait for a Settled Page after it and answer

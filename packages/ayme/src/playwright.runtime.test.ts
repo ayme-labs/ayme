@@ -6,11 +6,9 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { renderCompactStructuralNodeForest } from "@ayme-dev/core/structural-observation";
 import { chromium, selectors, type Browser, type Page } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { InspectorLook } from "./inspector";
 import type {
   AymeModelOptions,
   PageObjectCodeKind,
@@ -97,12 +95,21 @@ async function startedOn(
   return ayme;
 }
 
-/** The page state of the session's page, as its Inspector's look reads it. */
-async function structure(ayme: Playwright.PlaywrightAyme): Promise<string> {
-  const look = (await internal
-    .inspectorPortOf(ayme)
-    .request("look", undefined)) as InspectorLook;
-  return renderCompactStructuralNodeForest(look.projected);
+/** A Page Object that declares the page's parts as its element children. */
+function pageParts() {
+  class Parts {
+    constructor(private readonly page: Page) {}
+    get parts() {
+      return this.page.locator("main, aside, iframe");
+    }
+  }
+  built.registerCompiledPom(Parts, {
+    className: "Parts",
+    members: [{ memberName: "parts", kind: "locator", access: "getter" }],
+    tools: [],
+    components: [],
+  });
+  return Parts;
 }
 
 /** The Page Object Tree of the session's page, as `page_objects` answers it. */
@@ -209,45 +216,47 @@ describe("ayme over a Playwright Page", () => {
       const page = await pageShowing(panels);
       const assistant = "Assistant";
       const ayme = await startedOn(page, {
+        pageObjects: [pageParts()],
         ignore: (session) =>
           session.getByRole("complementary", { name: assistant }),
       });
 
-      const text = await structure(ayme);
+      const text = await pageObjects(ayme);
 
       expect(text).toContain("Save");
       expect(text).toContain("Read notes");
       expect(text).not.toContain("Get help");
     });
 
-    it("leaves out an element added after the session started, once its Locator matches it at the next capture", async () => {
+    it("leaves out an element added after the session started, once its Locator matches it at the next read", async () => {
       const page = await pageShowing("<main><button>Save</button></main>");
       const ayme = await startedOn(page, {
+        pageObjects: [pageParts()],
         ignore: (session) =>
           session.getByRole("complementary", { name: "Assistant" }),
       });
-      expect(await structure(ayme)).toContain("Save");
+      expect(await pageObjects(ayme)).toContain("Save");
 
       await page.evaluate(
         `document.body.insertAdjacentHTML("beforeend", '<aside aria-label="Assistant"><button>Get help</button></aside>')`
       );
 
-      const text = await structure(ayme);
+      const text = await pageObjects(ayme);
       expect(text).toContain("Save");
       expect(text).not.toContain("Get help");
     });
 
-    // The page state covers the top-level document only: each document numbers its own refs, and no rule yet composes one document's refs with another's.
-    it("matches nothing inside a frame, whose document no capture reads, and the page is still read", async () => {
+    it("matches nothing inside a frame, whose document ayme does not read, and the page is still read", async () => {
       const page = await pageShowing(
         '<main><button>Save</button></main><iframe srcdoc="<button>Inside the frame</button><div class=private>Secret</div>"></iframe>'
       );
       await page.frameLocator("iframe").getByRole("button").waitFor();
       const ayme = await startedOn(page, {
+        pageObjects: [pageParts()],
         ignore: (session) => session.frameLocator("iframe").locator(".private"),
       });
 
-      const text = await structure(ayme);
+      const text = await pageObjects(ayme);
 
       expect(text).toContain("Save");
       expect(text).toContain("iframe");
@@ -270,11 +279,12 @@ describe("ayme over a Playwright Page", () => {
       expect(await page.evaluate("window.evaluates")).toBe(false);
 
       const ayme = await startedOn(page, {
+        pageObjects: [pageParts()],
         ignore: (session) =>
           session.getByRole("complementary", { name: "Assistant" }),
       });
 
-      const text = await structure(ayme);
+      const text = await pageObjects(ayme);
       expect(text).toContain("Read notes");
       expect(text).not.toContain("Get help");
     });
@@ -318,10 +328,11 @@ describe("ayme over a Playwright Page", () => {
     );
     const FirstModel = pageObjectRootedAt("FirstModel", "#counter");
     const firstAyme = await startedOn(first, { pageObjects: [FirstModel] });
-    const secondAyme = await startedOn(second);
+    const SecondModel = pageObjectRootedAt("SecondModel", "#counter");
+    const secondAyme = await startedOn(second, { pageObjects: [SecondModel] });
 
-    const firstSees = await structure(firstAyme);
-    const secondSees = await structure(secondAyme);
+    const firstSees = await pageObjects(firstAyme);
+    const secondSees = await pageObjects(secondAyme);
 
     expect(firstSees).toContain('button "First"');
     expect(firstSees).not.toContain("Second");
@@ -1651,9 +1662,8 @@ describe("a Session's Node Host, through the internal entry", () => {
     });
 
     it("names the failure the tree was read with, though the predicate recovers before the read ends", async () => {
-      // The read probes the page, builds the tree from that observation,
-      // then captures the page, which probes again: the predicate throws in
-      // the first and holds in the second.
+      // The read probes the page and builds the tree from that observation:
+      // the predicate throws in it and holds in any probe after it.
       let calls = 0;
       let throwsAt = -1;
       const page = await pageShowing("<h1>Probe</h1>");

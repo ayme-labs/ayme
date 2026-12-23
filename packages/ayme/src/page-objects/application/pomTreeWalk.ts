@@ -197,7 +197,7 @@ async function observeInstance(
     walk.instances.push(observed);
     return { observed, walk: false };
   }
-  const root = await observeRoot(walk, instance, place.className, label);
+  const root = await observeRoot(walk, instance, label);
   if (root) {
     observed.root = root.root;
     observed.rootLocator = root.locator;
@@ -468,7 +468,6 @@ type RootObservation = {
 async function observeRoot(
   { driver, projectDir }: Walk,
   instance: object,
-  label: string,
   where: string
 ): Promise<RootObservation | undefined> {
   const answered = await askRoot(instance, where, driver.isLocator, projectDir);
@@ -479,7 +478,7 @@ async function observeRoot(
   const locator = answered.value;
   if (!locator) return { root: absentPomRoot, count: 0 };
   const { count, present, available, ref, inTheWay, framed } =
-    await driver.probe(locator, label);
+    await driver.probe(locator);
   if (framed) return { root: absentPomRoot, count: 0, framed };
   const root: ObservedPomRoot = {
     ref,
