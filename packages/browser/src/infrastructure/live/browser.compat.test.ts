@@ -87,7 +87,7 @@ const prefersDark = (page: { evaluate<T>(fn: () => T): Promise<T> }) =>
   page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
 
 it(`finds the Playwright under test, with the version it has installed (Playwright ${underTest.version})`, () => {
-  const installed = ["playwright", "@playwright/test", "playwright-core"]
+  const installed = ["@playwright/test", "playwright", "playwright-core"]
     .map((name) => {
       try {
         return JSON.parse(

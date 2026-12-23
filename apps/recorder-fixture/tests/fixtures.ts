@@ -244,7 +244,7 @@ export function personAt(session: CDPSession): Person {
 const chromiumUnderTest = ((): typeof chromium => {
   const project = process.env.AYME_RECORDER_PLAYWRIGHT_PROJECT;
   if (!project) return chromium;
-  for (const name of ["playwright", "@playwright/test", "playwright-core"])
+  for (const name of ["@playwright/test", "playwright", "playwright-core"])
     for (let dir = resolve(project); ; dir = dirname(dir)) {
       const folder = join(dir, "node_modules", name);
       if (existsSync(folder))

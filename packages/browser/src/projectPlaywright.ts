@@ -18,10 +18,12 @@ export type ProjectPlaywright = {
 };
 
 // The names a project installs Playwright under, in the order they are
-// looked for. Each exports the same browser types.
+// looked for. Each exports the same browser types. The one other tools do not
+// depend on comes first: npm may put the `playwright` of such a tool, such as
+// @playwright/mcp, where the project's own would be.
 const PLAYWRIGHT_PACKAGES = [
-  "playwright",
   "@playwright/test",
+  "playwright",
   "playwright-core",
 ];
 
@@ -34,17 +36,40 @@ const requireFile = createRequire(import.meta.url);
  * own store, so a project without Playwright would get someone else's.
  */
 function installedIn(projectDir: string, name: string): string | undefined {
-  for (let dir = resolve(projectDir); ; dir = dirname(dir)) {
-    const folder = join(dir, "node_modules", name);
-    if (existsSync(folder)) return folder;
-    if (dirname(dir) === dir) return undefined;
+  return foldersUp(projectDir)
+    .map((dir) => join(dir, "node_modules", name))
+    .find((folder) => existsSync(folder));
+}
+
+/** The nearest first. */
+function foldersUp(projectDir: string): string[] {
+  const dir = resolve(projectDir);
+  return dirname(dir) === dir ? [dir] : [dir, ...foldersUp(dirname(dir))];
+}
+
+/** The names of Playwright the package.json in `dir` depends on. */
+function namedIn(dir: string): string[] {
+  try {
+    const { dependencies, devDependencies } = JSON.parse(
+      readFileSync(join(dir, "package.json"), "utf8")
+    ) as Record<string, object | undefined>;
+    const named = { ...dependencies, ...devDependencies };
+    return PLAYWRIGHT_PACKAGES.filter((name) => name in named);
+  } catch {
+    // None there, or not JSON: the installed packages decide.
+    return [];
   }
 }
 
-/** The folder of the Playwright installed in the project, under the first of
- * its names found. */
+/**
+ * The folder of the Playwright installed in the project. The nearest
+ * package.json that names one decides, since a monorepo's root may name it
+ * for its packages. A name nothing is installed under is passed over, and
+ * without any the order above decides.
+ */
 function installedPlaywright(projectDir: string): string | undefined {
-  for (const name of PLAYWRIGHT_PACKAGES) {
+  const named = foldersUp(projectDir).flatMap(namedIn);
+  for (const name of [...named, ...PLAYWRIGHT_PACKAGES]) {
     const folder = installedIn(projectDir, name);
     if (folder) return folder;
   }
