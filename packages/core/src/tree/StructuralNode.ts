@@ -1,9 +1,4 @@
 import { AriaRefSchema, type AriaRef } from "./StructuralTypes";
-import type {
-  JsonValue,
-  StructuralEnrichmentEntry,
-  StructuralEnrichmentKind,
-} from "./StructuralEnrichment";
 import type { StructuralPropertyChange } from "./StructuralSelfChange";
 import type { AriaNode, AriaRole } from "./StructuralTypes";
 
@@ -53,14 +48,6 @@ export type StructuralNodeStatus =
 
 export type StructuralNodeStatusKind = StructuralNodeStatus["kind"];
 
-/**
- * The subset of reconciliation statuses that represent a node entering or
- * leaving the tree, i.e. the only statuses that carry visibility meaning.
- */
-export type VisibilityChangeStatus = Extract<
-  StructuralNodeStatus,
-  { kind: "added" | "removed" }
->["kind"];
 export type StructuralRole = AriaRole | "fragment" | "iframe";
 
 // Stryker disable all: a table of ARIA roles; a missing entry is a table
@@ -187,7 +174,6 @@ type StructuralNodeConstructorData = {
   cursorPointer: boolean;
   props?: Record<string, string>;
   children?: StructuralChild[];
-  enrichments?: readonly StructuralEnrichmentEntry[];
 };
 
 export class StructuralNode {
@@ -200,8 +186,6 @@ export class StructuralNode {
   readonly cursorPointer: boolean;
   readonly props: Readonly<Record<string, string>>;
   readonly children: readonly StructuralChild[];
-
-  private readonly _enrichments: readonly StructuralEnrichmentEntry[];
 
   private readonly _ariaNode: AriaNode;
 
@@ -216,133 +200,10 @@ export class StructuralNode {
     this.cursorPointer = data.cursorPointer;
     this.props = Object.freeze({ ...(data.props ?? {}) });
     this.children = Object.freeze([...(data.children ?? [])]);
-    this._enrichments = Object.freeze([...(data.enrichments ?? [])]);
     this._ariaNode = StructuralNode._toAriaNode(this);
   }
 
-  /** Creates a structural node from ARIA-shaped evidence with an allocated structural ref. */
-  static fromAriaNode(
-    ariaNode: AriaNode,
-    syntheticRef: AriaRef
-  ): StructuralNode {
-    return new StructuralNode({
-      ref:
-        ariaNode.ref === undefined
-          ? syntheticRef
-          : AriaRefSchema.parse(ariaNode.ref),
-      role: ariaNode.role,
-      name: ariaNode.name,
-      state: {
-        checked: ariaNode.checked,
-        disabled: ariaNode.disabled,
-        expanded: ariaNode.expanded,
-        active: ariaNode.active,
-        invalid: ariaNode.invalid,
-        selected: ariaNode.selected,
-        pressed: ariaNode.pressed,
-        required: ariaNode.required,
-        level: ariaNode.level,
-      },
-      cursorPointer: ariaNode.box.cursor === "pointer",
-      props: ariaNode.props,
-      children: [],
-    });
-  }
-
-  attachEnrichment<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>,
-    value: T
-  ): StructuralNode {
-    const parsedValue = kind.schema.parse(value);
-    const enrichments = this._enrichments.filter(
-      (entry) => entry.kind.key !== kind.key
-    );
-    enrichments.push({ kind, value: parsedValue });
-    return new StructuralNode({
-      ref: this.ref,
-      status: this.status,
-      childListOrderRelevant: this.childListOrderRelevant,
-      role: this.role,
-      name: this.name,
-      state: this.state,
-      cursorPointer: this.cursorPointer,
-      props: { ...this.props },
-      children: [...this.children],
-      enrichments,
-    });
-  }
-
-  enrichmentValue<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>
-  ): T | undefined {
-    const entry = this._enrichments.find(
-      (candidate) => candidate.kind.key === kind.key
-    );
-    return entry === undefined ? undefined : kind.schema.parse(entry.value);
-  }
-
-  enrichmentProperties<T extends JsonValue>(
-    kind: StructuralEnrichmentKind<T>,
-    propertyKeys: readonly string[] | null
-  ): readonly Readonly<{ key: string; value: string | readonly string[] }>[] {
-    const value = this.enrichmentValue(kind);
-    return value === undefined ? [] : kind.properties(value, propertyKeys);
-  }
-
-  hasChangedEnrichment(other: StructuralNode): boolean {
-    return this.enrichmentChanges(other).length > 0;
-  }
-
-  /** How each enrichment of this node's kinds changed in `other`, under
-   * the kind's key, its values written as JSON. */
-  enrichmentChanges(other: StructuralNode): StructuralPropertyChange[] {
-    const kinds = new Map<string, StructuralEnrichmentKind>();
-    for (const entry of [...this._enrichments, ...other._enrichments])
-      kinds.set(entry.kind.key, entry.kind);
-    return [...kinds.values()].flatMap((kind) => {
-      const [from, to] = [
-        this.enrichmentValue(kind),
-        other.enrichmentValue(kind),
-      ];
-      if (!kind.hasChanged(from, to)) return [];
-      return [
-        {
-          property: kind.key,
-          ...(from === undefined ? {} : { from: JSON.stringify(from) }),
-          ...(to === undefined ? {} : { to: JSON.stringify(to) }),
-        },
-      ];
-    });
-  }
-
-  /** Retains prior values only for kinds that declare their disappearance structurally unchanged. */
-  preserveUnchangedEnrichmentsFrom(previous: StructuralNode): StructuralNode {
-    const existingKeys = new Set(
-      this._enrichments.map((entry) => entry.kind.key)
-    );
-    const missing = previous._enrichments.filter(
-      (entry) =>
-        !existingKeys.has(entry.kind.key) &&
-        !entry.kind.hasChanged(entry.value, undefined)
-    );
-    if (missing.length === 0) return this;
-    return new StructuralNode({
-      ref: this.ref,
-      status: this.status,
-      childListOrderRelevant: this.childListOrderRelevant,
-      role: this.role,
-      name: this.name,
-      state: this.state,
-      cursorPointer: this.cursorPointer,
-      props: { ...this.props },
-      children: [...this.children],
-      enrichments: [...this._enrichments, ...missing],
-    });
-  }
-
-  copy(
-    data: Partial<Omit<StructuralNodeConstructorData, "enrichments">>
-  ): StructuralNode {
+  copy(data: Partial<StructuralNodeConstructorData>): StructuralNode {
     return new StructuralNode({
       ref: this.ref,
       status: this.status,
@@ -354,7 +215,6 @@ export class StructuralNode {
       props: this.props,
       children: [...this.children],
       ...data,
-      enrichments: this._enrichments,
     });
   }
 
@@ -379,15 +239,6 @@ export class StructuralNode {
     return (
       this._attributesEqual(other) &&
       StructuralNode._directText(this) === StructuralNode._directText(other)
-    );
-  }
-
-  hasChangedDescendant(): boolean {
-    return this.children.some(
-      (child) =>
-        typeof child !== "string" &&
-        ((child.status !== undefined && child.status.kind !== "unchanged") ||
-          child.hasChangedDescendant())
     );
   }
 
