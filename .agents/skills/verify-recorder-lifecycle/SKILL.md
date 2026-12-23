@@ -71,7 +71,7 @@ each function named in a comment beside the operator that models it (search
   `pressOnly` and the `pressed` press it keeps, the `request` and
   `framenavigated` handlers (`leaving`),
   `everyReportDelivered`, `saveStorage`, `pick` (Playwright's mode first,
-  then the gates),
+  then the gates) with `stopPicking`,
   `inModeOrder`, `takeSnapshot`, `settle`, `letGo` (with `putBackPage`), the dialog listener
   (`dialogOpened`, `dialogClosed`, `unlessDialog`), the page opened blank to
   start recording (`opening`, which goes to its address in `holdInputs`), and

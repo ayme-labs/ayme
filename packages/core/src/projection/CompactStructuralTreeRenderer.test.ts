@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import type { AriaRef } from "../tree/StructuralTypes";
 import { AriaRefSchema } from "../tree/StructuralTypes";
 import { projectStructuralNodeForest } from "./StructuralProjection";
 import { renderCompactStructuralNodeForest } from "./CompactStructuralTreeRenderer";
 import { structuralNodeForest } from "./StructuralNodeForest";
-import { defineStructuralEnrichment } from "../tree/StructuralEnrichment";
 import { SyntheticAriaRefFactory } from "../tree/SyntheticAriaRefFactory";
 import { StructuralTree } from "../tree/StructuralTree";
 
@@ -146,6 +144,27 @@ describe("CompactStructuralTreeRenderer", () => {
     );
   });
 
+  it("lists a node's own structural properties before the properties the projection adds", () => {
+    const tree = parse('- link "Docs" [ref=e1]:\n  - /url: /docs');
+
+    const rendered = renderCompactStructuralNodeForest(
+      projectStructuralNodeForest(
+        {
+          roots: [tree.root],
+          structuralNode: (node) => node,
+          children: (node) => node.children,
+        },
+        {
+          properties: () => [{ key: "pom", label: "pom", value: ["A", "B"] }],
+        }
+      )
+    );
+
+    expect(rendered).toBe(
+      '- [ref=e1] link "Docs":\n  - /url: /docs\n  - /pom: ["A","B"]'
+    );
+  });
+
   it("uses the projection to select nodes and omit structural identities", () => {
     const tree = parse('- button "Keep" [ref=e1]\n- link "Omit" [ref=e2]');
 
@@ -164,39 +183,6 @@ describe("CompactStructuralTreeRenderer", () => {
     );
 
     expect(rendered).toBe('- button "Keep"');
-  });
-
-  it("formats only the enrichment properties selected by the projection", () => {
-    const component = defineStructuralEnrichment({
-      key: "component",
-      schema: z.object({ name: z.string(), category: z.string() }),
-      properties: {
-        name: (value) => value.name,
-        category: (value) => value.category,
-      },
-      hasChanged: () => false,
-    });
-    const tree = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      new SyntheticAriaRefFactory()
-    );
-    const root = tree.root.attachEnrichment(component, {
-      name: "SaveButton",
-      category: "form",
-    });
-
-    const rendered = renderCompactStructuralNodeForest(
-      projectStructuralNodeForest(
-        {
-          roots: [root],
-          structuralNode: (node) => node,
-          children: (node) => node.children,
-        },
-        { enrichment: [component.pick("name")] }
-      )
-    );
-
-    expect(rendered).toBe('- [ref=e1] button "Save":\n  - /name: SaveButton');
   });
 
   it("preserves the compact path to a descendant with a projected property", () => {
@@ -340,45 +326,6 @@ describe("CompactStructuralTreeRenderer", () => {
     expect(rendered).toBe("- [ref=e1]");
   });
 
-  it("renders selected typed enrichment from the reconciled current tree", () => {
-    const component = defineStructuralEnrichment({
-      key: "component",
-      schema: z.object({ name: z.string() }),
-      properties: { name: (value) => value.name },
-      hasChanged: (before, after) => before?.name !== after?.name,
-    });
-    const factory = new SyntheticAriaRefFactory();
-    const before = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      factory
-    );
-    const after = StructuralTree.fromAriaSnapshotYaml(
-      '- button "Save" [ref=e1]',
-      factory
-    );
-    const reconciled = StructuralTree.reconcile(
-      before,
-      new StructuralTree(
-        after.root.attachEnrichment(component, { name: "SaveButton" }),
-        factory
-      )
-    );
-    const current = reconciled.toCurrentTree();
-
-    expect(
-      renderCompactStructuralNodeForest(
-        projectStructuralNodeForest(
-          {
-            roots: [current.root],
-            structuralNode: (node) => node,
-            children: (node) => node.children,
-          },
-          { enrichment: [component.pick("name")] }
-        )
-      )
-    ).toBe('- [ref=e1] button "Save":\n  - /name: SaveButton');
-  });
-
   it("formats status tokens, trigger paths, and collapsed unchanged nodes from the projection", () => {
     const factory = new SyntheticAriaRefFactory();
     const before = StructuralTree.fromAriaSnapshotYaml(
@@ -453,20 +400,16 @@ describe("CompactStructuralTreeRenderer", () => {
     );
   });
 
-  it("keeps adjacent text children and roots left by an exploded node separate", () => {
-    const tree = parse(
-      "- paragraph [ref=e1]:\n" +
-        "  - generic [ref=e2]: a\n" +
-        "  - generic [ref=e3]: b\n" +
-        '  - button "Go" [ref=e4]\n' +
-        "  - generic [ref=e5]: c\n" +
-        "  - text: d\n" +
-        "- generic [ref=e6]: e\n" +
-        "- generic [ref=e7]: f"
-    );
-    const forest = structuralNodeForest(tree.getRootNodes()).explode(
-      (_entry, node) => node.role === "generic"
-    );
+  it("keeps adjacent text children and adjacent text roots separate", () => {
+    const paragraph = parse(
+      '- paragraph [ref=e1]:\n  - button "Go" [ref=e4]'
+    ).root;
+    const [go] = paragraph.children;
+    const forest = structuralNodeForest([
+      paragraph.copy({ children: ["a", "b", go!, "c", "d"] }),
+      "e",
+      "f",
+    ]);
 
     expect(
       renderCompactStructuralNodeForest(projectStructuralNodeForest(forest))
@@ -483,11 +426,10 @@ describe("CompactStructuralTreeRenderer", () => {
   });
 
   it("renders a run of text children in block form, one entry each", () => {
-    const forest = structuralNodeForest(
-      parse(
-        '- button "Go" [ref=e1]:\n  - generic [ref=e2]: G\n  - generic [ref=e3]: o'
-      ).getRootNodes()
-    ).explode((_entry, node) => node.role === "generic");
+    const button = parse('- button "Go" [ref=e1]').root;
+    const forest = structuralNodeForest([
+      button.copy({ children: ["G", "o"] }),
+    ]);
 
     expect(
       renderCompactStructuralNodeForest(projectStructuralNodeForest(forest))

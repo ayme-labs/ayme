@@ -81,7 +81,7 @@ Elements are named by their role and name, such as `button "Add project"`. Many 
 
 ### Leave steps out
 
-To leave a step out of the recording, hover it and press **Discard**, at any time between **Record** and **Finish**. A change without a step can be discarded the same way, and so can a Recording Gap's row. A discarded row shows struck through, with **Restore**, which brings it back.
+To leave a step out of the recording, hover it and press **Discard**, the cross on its right, at any time between **Record** and **Finish**. A change without a step can be discarded the same way, and so can a Recording Gap's row. A discarded row shows struck through, with **Restore**, which brings it back.
 
 To do again something a Recording Gap missed: press **Stop**, put the page back as it was, press **Continue recording**, do it again, and discard the row. Your agent sees the row was discarded.
 

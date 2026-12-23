@@ -160,14 +160,17 @@ function createRunLog() {
      * its answer. `execute` is handed the Run's id. When `stopped` fails, the
      * Run is recorded failed with what its Host told its Caller: at once
      * while it runs, so what it answers later is never recorded, and in
-     * place of how it ended once a top-level Run has ended.
+     * place of how it ended once a top-level Run has ended. With
+     * `inPage`, its code runs in the page, not through this Host's
+     * Playwright: it gains no Interaction, and those of a Run it overlaps
+     * stay that Run's.
      */
     record<T>(
       tool: string,
       input: unknown,
       origin: RunOrigin,
       execute: (id: string) => Promise<T>,
-      options?: { stopped?: Promise<never> }
+      options?: { stopped?: Promise<never>; inPage?: boolean }
     ): Promise<T>;
     /**
      * Records `interaction` as the innermost running Run's. Outside every
@@ -182,7 +185,7 @@ function createRunLog() {
         listeners.delete(listener);
       };
     },
-    async record(tool, input, origin, execute, { stopped } = {}) {
+    async record(tool, input, origin, execute, { stopped, inPage } = {}) {
       const id = String(nextId++);
       const started = performance.now();
       publish(
@@ -202,12 +205,12 @@ function createRunLog() {
           ) as Run,
         ])
       );
-      running.push(id);
+      if (!inPage) running.push(id);
       let over = false;
       const end = (ended: Partial<RunFields>) => {
         if (over) return;
         over = true;
-        running.splice(running.lastIndexOf(id), 1);
+        if (!inPage) running.splice(running.lastIndexOf(id), 1);
         publish(
           runs.map((run) =>
             run.id === id
