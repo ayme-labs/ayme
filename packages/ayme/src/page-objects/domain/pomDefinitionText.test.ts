@@ -102,6 +102,24 @@ describe("renderPomDefinitions", () => {
     ).toBe(["LoginPage", "  signIn(): this | HomePage"].join("\n"));
   });
 
+  it("renders a returned list of Page Objects as an array, its own class as this", () => {
+    expect(
+      renderPomDefinitions([
+        {
+          name: "Row",
+          children: [],
+          actions: [
+            {
+              ...action("search", []),
+              returnPoms: ["Row", "Cell", "EmptyState"],
+              returnPomLists: ["Row", "Cell"],
+            },
+          ],
+        },
+      ])
+    ).toBe("Row\n  search(): this[] | Cell[] | EmptyState");
+  });
+
   it("renders a destructured parameter in the shape of its pattern", () => {
     const text = renderPomDefinitions([
       {

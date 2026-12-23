@@ -145,7 +145,12 @@ export function actionFacts(
   const authorDescription = action.description?.trim()
     ? action.description
     : undefined;
-  const agentDescription = describeAction(authorDescription, returnPoms);
+  const agentDescription = describeAction(
+    authorDescription,
+    returnPoms.map((name) =>
+      returnedAs(name, !!action.returnPomLists?.includes(name))
+    )
+  );
   return {
     ...(authorDescription === undefined ? {} : { authorDescription }),
     ...(agentDescription === undefined ? {} : { agentDescription }),
@@ -154,18 +159,23 @@ export function actionFacts(
   };
 }
 
+/** A returned Page Object's class as its action's type writes it: `Row`, or `Row[]` in a list. */
+export function returnedAs(className: string, list: boolean): string {
+  return list ? `${className}[]` : className;
+}
+
 /**
  * The author's description, then the Page Objects the page shows
- * afterwards, by class: `Shows A or B.` alone, `Then shows A or B.` after
- * the author's text. None when the action says nothing beyond its name and
- * schema.
+ * afterwards, as `returned` writes them: `Shows A or B[].` alone,
+ * `Then shows A or B[].` after the author's text. None when the action says
+ * nothing beyond its name and schema.
  */
 function describeAction(
   authorDescription: string | undefined,
-  returnPoms: readonly string[]
+  returned: readonly string[]
 ): string | undefined {
-  if (!returnPoms.length) return authorDescription;
-  const shown = returnPoms.join(" or ");
+  if (!returned.length) return authorDescription;
+  const shown = returned.join(" or ");
   return authorDescription === undefined
     ? `Shows ${shown}.`
     : `${authorDescription} Then shows ${shown}.`;

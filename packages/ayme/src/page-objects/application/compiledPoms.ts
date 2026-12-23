@@ -37,6 +37,49 @@ const rootsRead = new WeakMap<object, Map<string, boolean>>();
 const declarationKey = (manifest: PomComponentManifest) =>
   JSON.stringify([manifest.file, manifest.className]);
 
+/** Whether `PomClass` was compiled, as a class without `@ayme` is not. */
+export function isCompiledPom(PomClass: object): boolean {
+  return compiledPoms.has(PomClass);
+}
+
+/** `manifest`'s class, as the compiled `PomClass` reaches it: the one of
+ * `PomClass`'s build, or else of the shared classes. Undefined when neither
+ * has registered it yet. */
+function declaredClass(
+  PomClass: object,
+  manifest: PomComponentManifest
+): object | undefined {
+  const key = declarationKey(manifest);
+  return declarationsOf.get(PomClass)!.get(key) ?? sharedDeclarations.get(key);
+}
+
+/** Whether `manifest`'s class, as the compiled `PomClass` reaches it, is a
+ * shared one, as an installed package's is in a Session. */
+export function isSharedPom(
+  PomClass: object,
+  manifest: PomComponentManifest
+): boolean {
+  // One that has not registered is in no build, so the lookup finds none.
+  const declared = declaredClass(PomClass, manifest)!;
+  return declarationsOf.get(declared) === sharedDeclarations;
+}
+
+/** The names of the compiled classes that `manifest`'s class, as the compiled
+ * `PomClass` reaches it, is or extends. */
+export function compiledAncestry(
+  PomClass: object,
+  manifest: PomComponentManifest
+): string[] {
+  const names = [manifest.className];
+  let declared: object | null | undefined = declaredClass(PomClass, manifest);
+  while (declared) {
+    const compiled = compiledPoms.get(declared);
+    if (compiled) names.push(compiled.className);
+    declared = Object.getPrototypeOf(declared) as object | null;
+  }
+  return names;
+}
+
 /** Whether `manifest`'s class, as `PomClass` reaches it, declares a root: the
  * class of that file and name in `PomClass`'s build, or else among the
  * shared classes, read on the class as it runs. Undefined when neither has
