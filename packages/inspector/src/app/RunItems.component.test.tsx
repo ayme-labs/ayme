@@ -144,9 +144,8 @@ afterEach(() => {
 });
 
 it("scopes an agent's collection Run to the item its id named when it started", async () => {
-  // A Run's item is read from the latest look at the page when the Run
-  // appears, so the first look has to land before the Run starts: the run
-  // card's items come from it.
+  // The first look lands before the Run starts, so that it is the one that
+  // names the item: the run card's items come from it.
   const card = await inspector.tool("ListItem.archive");
   await card.openArguments();
   await expect.poll(() => card.items.count()).toBe(2);
@@ -159,6 +158,70 @@ it("scopes an agent's collection Run to the item its id named when it started", 
     .succeed();
 
   await objects.object("ListPage.items[1]").click();
+  await expect.poll(() => inspector.runs.runs.count()).toBe(1);
+  await objects.object("ListPage.items[0]").click();
+  await expect.poll(() => inspector.runs.runs.count()).toBe(0);
+});
+
+it("names the item of an agent's Run on an item just added, once a look has it", async () => {
+  await inspector.navigator.showObjects();
+  const objects = inspector.navigator.page;
+  await expect.poll(() => objects.object("ListPage.items[1]").count()).toBe(1);
+
+  startedAyme.runs
+    .start("ListItem.archive", { id: "po4", args: {} }, "webmcp")
+    .succeed();
+  // Two that name no item: a tool no item has, and a Run without an input.
+  startedAyme.runs.start("ListItem.inspect", { id: "po4" }, "webmcp").succeed();
+  startedAyme.runs.start("place-order", undefined, "webmcp").succeed();
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 3");
+
+  const bread = document.createElement("li");
+  bread.textContent = "Bread";
+  startedAyme.setPage({
+    projected: forest(
+      node(
+        { ref: "e1", role: "list", name: "Items" },
+        node({ ref: "e2", role: "listitem" }, "Milk"),
+        node({ ref: "e3", role: "listitem" }, "Eggs"),
+        node({ ref: "e4", role: "listitem" }, "Bread")
+      )
+    ),
+    elementsByRef: new Map([...fixture.elementsByRef!, ["e4", bread]]),
+    targets: [
+      ...fixture.targets!,
+      {
+        path: "ListPage.items[2].@root",
+        element: bread,
+        locator: "locator('li').nth(2)",
+      },
+    ],
+    rootedInstances: {
+      [archive.name]: [
+        ...fixture.rootedInstances![archive.name]!,
+        { id: "po4", element: bread, available: true },
+      ],
+    },
+  });
+  startedAyme.setRegistry({
+    pageObjects: [
+      {
+        ...listPage,
+        memberObservations: [
+          { memberName: "items", kind: "component-collection", count: 3 },
+          ...[0, 1, 2].map((index) => ({
+            memberName: `items[${index}].root`,
+            kind: "component-root" as const,
+            count: 1,
+          })),
+        ],
+        presentPaths: ["", "items[0]", "items[1]", "items[2]"],
+      },
+    ],
+  });
+  document.querySelector("ul")!.append(bread);
+
+  await objects.object("ListPage.items[2]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(1);
   await objects.object("ListPage.items[0]").click();
   await expect.poll(() => inspector.runs.runs.count()).toBe(0);

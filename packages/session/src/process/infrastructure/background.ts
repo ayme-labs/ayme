@@ -57,16 +57,19 @@ const messageOf = (cause: unknown) =>
  * Starts the Session named `name` and serves it on `socket`: once this
  * returns, commands reach it there, and a request waits for the start. With
  * `inspectorScript`, the Inspector's built script, it also serves the
- * Session's Inspector window. The scope ends it.
+ * Session's Inspector window. `onEnd` is {@link openSession}'s. The scope
+ * ends it.
  */
 export const serveSession = ({
   socket,
   request,
   name,
   inspectorScript,
+  onEnd,
 }: Omit<ProcessOptions, keyof SessionPlace> & {
   readonly name: string;
   readonly inspectorScript?: string;
+  readonly onEnd?: Effect.Effect<void>;
 }): Effect.Effect<
   Session,
   SessionStartError,
@@ -115,16 +118,13 @@ export const serveSession = ({
             }),
             (served) => Effect.promise(() => served.close())
           );
-    const session = yield* openSession(
-      request,
-      name,
-      window
-        ? {
-            inspector: window.address,
-            agentApp: window.agentAppSocket,
-          }
-        : {}
-    );
+    const session = yield* openSession(request, name, {
+      ...(window && {
+        inspector: window.address,
+        agentApp: window.agentAppSocket,
+      }),
+      ...(onEnd && { onEnd }),
+    });
     yield* Deferred.succeed(served, session);
     return session;
   });
@@ -194,27 +194,40 @@ export async function serveProcess(
   const generation = await claimed(opener);
   if (generation === undefined) return 1;
   catchWhatNothingCaught();
+  // Once: a newer start of the name clears this claim, and a second release
+  // would leave its end marker behind.
+  let released = false;
+  const release = Effect.sync(() => {
+    if (!released) releaseRecord(options, generation);
+    released = true;
+  });
   return Effect.runPromise(
     Effect.gen(function* () {
       yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          rmSync(dirname(options.socket), { recursive: true, force: true });
-          releaseRecord(options, generation);
-        })
+        Effect.sync(() =>
+          rmSync(dirname(options.socket), { recursive: true, force: true })
+        ).pipe(Effect.andThen(release))
       );
-      const session = yield* serveSession({
-        ...options,
-        name: nameOf(options),
-      });
       // The process is told to end as a Caller's stop, and so is a start
-      // whose command went away before its answer.
-      const stop = () => void Effect.runPromise(session.ask({ stop: {} }));
-      for (const signal of SIGNALS) process.once(signal, stop);
+      // whose command went away before its answer. Until the rest of its end
+      // is done, a signal sent again, as by a second ayme close, is the same
+      // stop, where Node's default would cut that end short.
+      let stop = () => {};
       yield* Effect.addFinalizer(() =>
         Effect.sync(() => {
           for (const signal of SIGNALS) process.off(signal, stop);
         })
       );
+      // The name is free before the end is told, so that a command run
+      // right after it does not find the Session still open; the rest of
+      // the shutdown, such as Inspector windows, finishes after.
+      const session = yield* serveSession({
+        ...options,
+        name: nameOf(options),
+        onEnd: release,
+      });
+      stop = () => void Effect.runPromise(session.ask({ stop: {} }));
+      for (const signal of SIGNALS) process.on(signal, stop);
       opener.once("disconnect", stop);
       // An opener gone before that has no disconnect left to tell.
       if (!opener.connected) stop();

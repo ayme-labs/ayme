@@ -171,6 +171,11 @@ export const openedAnswer = (address: string, name: string): SessionAnswer => ({
   data: { address },
 });
 
+/** That a browser ayme joined does not get the `unapplied` options of the
+ * project's Playwright config. */
+const notAppliedOnJoin = (unapplied: readonly string[]) =>
+  `ayme does not apply your Playwright config's ${unapplied.join(" and ")} to a browser it attaches to.`;
+
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
  * project's Playwright config. */
@@ -182,11 +187,7 @@ export const joinedAnswer = (
   ok: true,
   text: [
     `A Session started on the browser at ${address}.`,
-    ...(unapplied.length === 0
-      ? []
-      : [
-          `ayme does not apply your Playwright config's ${unapplied.join(" and ")} to a browser it attaches to.`,
-        ]),
+    ...(unapplied.length === 0 ? [] : [notAppliedOnJoin(unapplied)]),
     `${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
   ].join("\n"),
   data: { address },
@@ -295,16 +296,20 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
 
 /** The answer to `ayme call` when its Run was refused or failed, followed
  * by the tree of its changes. A refusal also carries, as data, the Page
- * Object Code that threw on its page. */
-export function runFailed({
-  message,
-  changes,
-  failures,
-}: RunError): SessionAnswer {
+ * Object Code that threw on its page. When the browser refused a URL and
+ * the Session's browser does not get the `unapplied` baseURL, it says why. */
+export function runFailed(
+  { message, changes, failures, invalidUrl }: RunError,
+  unapplied: readonly string[]
+): SessionAnswer {
+  const why =
+    invalidUrl && unapplied.includes("baseURL")
+      ? `${message.trimEnd()}\n${notAppliedOnJoin(["baseURL"])} Use a full URL, or start the Session with ayme open.`
+      : message;
   const text =
     changes === undefined
-      ? message
-      : [message, "", ...changesLines(changes)].join("\n");
+      ? why
+      : [why, "", ...changesLines(changes)].join("\n");
   return failures?.length
     ? { ok: false, text, data: { pageObjectCodeFailures: failures } }
     : failed(text);

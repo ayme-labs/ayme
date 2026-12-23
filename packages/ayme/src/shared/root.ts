@@ -19,4 +19,9 @@ export type RootState = {
    * names as in the way, by role and name (see `ReachMeasurement`).
    */
   inTheWay?: string;
+  /**
+   * The Locator resolves inside a frame, whose document ayme does not read
+   * (#845), so nothing else is known of it.
+   */
+  framed?: true;
 };

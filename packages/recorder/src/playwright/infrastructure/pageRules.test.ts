@@ -236,8 +236,10 @@ describe("the element under a point, through open shadow roots", () => {
 
 describe("whether a page's calls reach Playwright", () => {
   const stringify = (value: unknown) => JSON.stringify(value);
+  /** The function Playwright gives the page to call. */
+  const binding = () => {};
   const reaches = (write: (value: unknown) => string) =>
-    reachesPlaywright(write, JSON.parse);
+    reachesPlaywright(write, JSON.parse, binding);
   /** Runs `check` while `proto` has this `toJSON`. */
   const withToJSON = (
     proto: object,
@@ -273,11 +275,20 @@ describe("whether a page's calls reach Playwright", () => {
     const throwing = () => {
       throw new Error("tampered JSON.parse");
     };
-    expect(reachesPlaywright(stringify, throwing)).toBe(true);
+    expect(reachesPlaywright(stringify, throwing, binding)).toBe(true);
     expect(
-      reachesPlaywright((value) => JSON.stringify(value, null, 2), throwing)
+      reachesPlaywright(
+        (value) => JSON.stringify(value, null, 2),
+        throwing,
+        binding
+      )
     ).toBe(true);
-    expect(reachesPlaywright(stringify, () => ({}))).toBe(true);
+    expect(reachesPlaywright(stringify, () => ({}), binding)).toBe(true);
+  });
+
+  it("fails where the page has no function to call, as when it took the global Playwright keeps its bindings in", () => {
+    for (const none of [undefined, {}])
+      expect(reachesPlaywright(stringify, JSON.parse, none)).toBe(false);
   });
 
   it("fails for a JSON.stringify the page replaced, or one that writes no JSON", () => {
@@ -299,7 +310,7 @@ describe("whether a page's calls reach Playwright", () => {
       throw new RangeError("Maximum call stack size exceeded");
     };
     expect(reaches(throwing)).toBe(false);
-    expect(reachesPlaywright(throwing, () => null)).toBe(false);
+    expect(reachesPlaywright(throwing, () => null, binding)).toBe(false);
   });
 
   it("fails while arrays have a toJSON that writes them as a string, as Prototype.js 1.6 gives them", () => {
