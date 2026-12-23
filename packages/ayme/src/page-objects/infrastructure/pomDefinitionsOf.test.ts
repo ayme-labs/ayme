@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { renderPomDefinitions } from "../domain/pomDefinitionText";
 import type { PomManifest, ToolManifest } from "../../shared";
 import type { TestSession } from "../../../testing/session.testSupport";
 
@@ -115,7 +116,9 @@ describe("POM definition catalog", () => {
           actions: [
             {
               name: "open",
+              toolName: "open",
               description: "Open a dialog.",
+              agentDescription: "Open a dialog. Then shows HiddenDialog.",
               inputSchema: {
                 type: "object",
                 properties: { value: { type: "string" } },
@@ -278,7 +281,9 @@ describe("POM definition catalog", () => {
           actions: [
             {
               name: "run",
+              toolName: callable?.name,
               description: callable?.authorDescription,
+              agentDescription: callable?.agentDescription,
               inputSchema: callable?.inputSchema,
               parameters: [
                 { name: "value", optional: false, schema: { type: "string" } },
@@ -310,6 +315,57 @@ describe("POM definition catalog", () => {
     expect(definition?.actions[0]).not.toHaveProperty("description");
     expect(registry.listAvailablePomTools()[0]).not.toHaveProperty(
       "description"
+    );
+  });
+
+  it("describes an action as its tool does, with no blank description, and keeps every Page Object it returns", async () => {
+    const { definitions, registry, session } = await setup();
+    class WizardPage {
+      next(value: string) {
+        return value;
+      }
+      stay(value: string) {
+        return value;
+      }
+    }
+    registry.registerCompiledPom(
+      WizardPage,
+      manifest("WizardPage", {
+        tools: [
+          action("WizardPage.next", " ", ["WizardPage", "DonePage"]),
+          action("WizardPage.stay", " ", ["WizardPage"]),
+        ],
+      })
+    );
+    session.register(WizardPage);
+    await registry.probeRegisteredPomMembers();
+
+    const result = definitions.getPomDefinitions("WizardPage").definitions;
+    expect(result[0]?.actions).toEqual([
+      expect.objectContaining({
+        toolName: "WizardPage.next",
+        agentDescription: "Shows DonePage.",
+        returnPoms: ["WizardPage", "DonePage"],
+      }),
+      expect.not.objectContaining({ agentDescription: expect.anything() }),
+    ]);
+    expect(
+      result[0]?.actions.map(({ toolName, agentDescription }) => [
+        toolName,
+        agentDescription,
+      ])
+    ).toEqual(
+      registry
+        .listAvailablePomTools()
+        .map(({ name, agentDescription }) => [name, agentDescription])
+    );
+    expect(renderPomDefinitions(result)).toBe(
+      [
+        "WizardPage",
+        "  next(value: string): this | DonePage",
+        "",
+        "  stay(value: string): this",
+      ].join("\n")
     );
   });
 });

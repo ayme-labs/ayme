@@ -13,12 +13,13 @@ export type { InputNote };
  * report has not come: which it is, its count and its button, for one that
  * reached it untouched, the input it is to the lifecycle, and whether it
  * went to an element above the one pressed, whose press is recorded in its
- * place (#1552). */
+ * place (#1552), and whether it selected text (#1558). */
 export type AwaitedClick = HeldClick & {
   readonly count: number;
   readonly button: "left" | "right" | "middle";
   readonly untouched?: InputId;
   readonly stray?: true;
+  readonly selectedText?: true;
 };
 
 /** Only left clicks carry a gesture count because the gate gives context menus and auxiliary clicks count one. */
@@ -31,6 +32,7 @@ export function heldClickOf(
     document: click.document as ClickDocumentId,
     seq: click.seq,
     count: click.count,
+    ...(click.selectedText ? { selectedText: true } : {}),
   };
 }
 

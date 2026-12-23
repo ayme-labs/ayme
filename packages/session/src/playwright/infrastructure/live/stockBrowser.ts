@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   browser,
+  navigatedToInvalidUrl,
   projectPlaywright,
   type ProjectPlaywright,
 } from "@ayme-dev/browser";
@@ -149,6 +150,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         return {
           address,
           unapplied,
+          refusedUrlIn: navigatedToInvalidUrl,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build
           // gave.

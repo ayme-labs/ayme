@@ -42,6 +42,8 @@ const HeldByPageSchema = z.union([
       detail: z.int().check(z.nonnegative()),
       /** The button, the left one when it is not said. */
       button: z.optional(z.enum(["right", "middle"])),
+      /** The double click it ends selected text (`clickSelectsText`). */
+      selectedText: z.optional(z.literal(true)),
       modifiers: ModifiersSchema,
       document: DocumentSchema,
       /** It was not held: it reached the page untouched, and is only told
