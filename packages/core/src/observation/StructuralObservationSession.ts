@@ -187,10 +187,6 @@ export class StructuralObservationSession {
     );
   }
 
-  getVisits(): StructuralVisitSnapshot[] {
-    return [...this._timeline.visits()];
-  }
-
   private _pageIdentities(pageId: PageId): PageIdentities {
     let page = this._identities.get(pageId);
     if (!page) {

@@ -24,7 +24,13 @@ const structure = buildStructureTree(
 );
 const within = (path: string) => index.within(path);
 const nothingKnown = () => false;
-const read = { structure, pageStateRead: true, within, known: nothingKnown };
+const read = {
+  structure,
+  pageStateRead: true,
+  within,
+  known: nothingKnown,
+  ofPage: () => false,
+};
 
 it("keeps a member that is on the page, even when no lens shows it", () => {
   expect(
@@ -57,6 +63,23 @@ it("keeps a member the page model knows, though it is not on the page", () => {
   ).toBe(false);
 });
 
+it.each([
+  ["keeps a page's child", true],
+  ["drops a model's child", false],
+])("%s the page model knows while no lens shows it", (_, ofPage) => {
+  expect(
+    isStaleSelection(
+      { kind: "member", path: "ListPage.newItemInput" },
+      {
+        ...read,
+        hasView: false,
+        known: (path) => path === "ListPage.newItemInput",
+        ofPage: (path) => ofPage && path === "ListPage.newItemInput",
+      }
+    )
+  ).toBe(!ofPage);
+});
+
 it("keeps a member until the page state has been read", () => {
   expect(
     isStaleSelection(
@@ -67,6 +90,7 @@ it("keeps a member until the page state has been read", () => {
         hasView: false,
         within,
         known: nothingKnown,
+        ofPage: () => false,
       }
     )
   ).toBe(false);
