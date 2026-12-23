@@ -85,21 +85,21 @@ export function waitForSettled(options: {
         .sort((a, b) => b - a)[0];
     };
 
+    const untilQuiet = () => quietMs - (clock.now() - lastActivityAt);
+
     const scheduleQuietCheck = () => {
       if (finished) return;
       clearTimeout(quietTimer);
-      let remaining = quietMs - (clock.now() - lastActivityAt);
-      if (remaining <= 0) {
+      if (untilQuiet() <= 0) {
         const left = longestUnderWay();
         if (left === undefined) {
           finish("quiet");
           return;
         }
         lastActivityAt = clock.now() + left;
-        remaining = left + quietMs;
       }
       // When it fires, activity may have moved the quiet window on: check again.
-      quietTimer = setTimeout(scheduleQuietCheck, remaining);
+      quietTimer = setTimeout(scheduleQuietCheck, untilQuiet());
     };
 
     try {

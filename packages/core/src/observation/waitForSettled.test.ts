@@ -76,12 +76,15 @@ describe("waitForSettled", () => {
   describe("with something under way", () => {
     /** Waits on a page with work that ends at `ends`, in milliseconds from the call. */
     const waitingOn = (...ends: number[]) => {
-      const harness = createHarness();
+      const startAt = 1_000;
+      const harness = createHarness(startAt);
       const result = waitForSettled({
         activity: {
           ...harness.activity,
           underWay: () =>
-            ends.map((end) => end - harness.now()).filter((left) => left > 0),
+            ends
+              .map((end) => startAt + end - harness.now())
+              .filter((left) => left > 0),
         },
         clock: harness.clock,
         quietMs: 250,
@@ -92,7 +95,7 @@ describe("waitForSettled", () => {
 
     it.each([
       ["waits until it ended and the page was quiet after it", [400], 650],
-      ["waits for the last of several to end", [900, 400], 1_150],
+      ["waits for the last of several to end", [400, 600, 500], 850],
       ["waits for nothing that has no end", [Infinity], 250],
       ["waits for nothing that ends at the deadline or later", [2_000], 250],
       ["waits for what ends in time beside what does not", [5_000, 400], 650],
