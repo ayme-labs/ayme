@@ -795,7 +795,7 @@
     "containers": [
       {
         "name": "Node host runtime",
-        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, Structural Page State and interaction history and the Page Object Tools, and captures the page and runs its actions through the In-page Module it installs in the document, over that Page",
+        "responsibility": "the ayme session in a Node process that drives a browser `Page` it is handed, such as a Playwright script or test: it keeps the Page Object registry, the interaction history and the Page Object Tools, reads the elements Page Objects declare with Playwright's own snapshots, and finds elements and runs actions through the In-page Module it installs in the document, over that Page",
         "technology": "`createAyme({ page })` from `@ayme-dev/ayme/playwright`, over a real Playwright `Page` (`@playwright/test`)",
         "evidence": {
           "text": "verified: `packages/ayme/src/playwright.ts`, `packages/ayme/src/runtime/playwrightRuntime.ts`, `packages/ayme/src/in-page/`, `docs/adr/0049-one-in-page-module-per-document.md`",
@@ -956,7 +956,7 @@
           },
           {
             "dir": "←",
-            "text": "the page structure captured into Structural Page State, and action results"
+            "text": "the snapshots Playwright takes of the elements Page Objects declare, and action results"
           }
         ],
         "evidence": {
