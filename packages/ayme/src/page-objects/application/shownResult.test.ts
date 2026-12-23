@@ -246,7 +246,9 @@ describe("a result JSON has no form for", () => {
   );
 
   it("names a class of the project's own as the project does", () => {
-    class _Row2 extends Dialog {}
+    class _Row2 extends Dialog {
+      _type = "a field of the project's own";
+    }
 
     expect(shown(new _Row2(new _Page()))).toStrictEqual({
       resultText: "[_Row2]",
