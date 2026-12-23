@@ -503,6 +503,41 @@ async function openPage(
   /** The held input each page is being passed on, with the first dialog
    * the page opened meanwhile. */
   const passing = new Map<Page, Passing>();
+  /** The latest pass-on asked for on each page, resolved once it is over. */
+  const passedOn = new Map<Page, Promise<unknown>>();
+  /** It lets go of the pages: what one still held then is passed on as it
+   * is told of. */
+  let lettingGo = false;
+  /** The pages put back behind a dialog as it lets go. */
+  const releasedBehindDialog = new Set<Page>();
+
+  /** Passes an input on to `page` once every one before it is over: a gate
+   * takes one at a time, and would hold a second one again, with every input
+   * after it, and a page and its frames share one mouse. What waits for its
+   * turn on a page put back behind a dialog is dropped, as `letGo` says. */
+  function passOnInTurn(
+    page: Page,
+    pass: () => Promise<boolean>
+  ): Promise<boolean> {
+    const turn = (passedOn.get(page) ?? Promise.resolve()).then(() =>
+      releasedBehindDialog.has(page) ? false : pass()
+    );
+    passedOn.set(
+      page,
+      turn.catch(() => {})
+    );
+    return turn;
+  }
+
+  /** Passes on an input no answer is told of, as it lets go. */
+  const passOnUnasked = ({
+    frame,
+    input,
+  }: {
+    frame: Frame;
+    input: HeldByPage;
+  }) =>
+    void passOnInTurn(frame.page(), () => passOn(frame, input)).catch(() => {});
 
   /** Hears the page's dialogs on its own DevTools session, which answers
    * none: Playwright's own connection leaves them to the person
@@ -650,6 +685,7 @@ async function openPage(
       // report can come from now on.
       const untouched = input.kind === "click" && input.untouched;
       if (untouched) awaitReport(page, input, id);
+      else if (lettingGo) passOnUnasked({ frame, input });
       else held.set(id, { frame, input });
       heldBy.set(pageId, [
         ...(heldBy.get(pageId) ?? []),
@@ -1135,6 +1171,8 @@ async function openPage(
       undefined,
       context.addInitScript(startGate, { on, change: ++gateChanges })
     );
+    // It lets go meanwhile: nothing would open the gates again.
+    if (on && lettingGo) return;
     // A frame that is gone holds nothing back.
     await Promise.all(
       everyFrame().map((frame) =>
@@ -1185,11 +1223,14 @@ async function openPage(
     held.delete(id);
     if (!input) return;
     const page = input.frame.page();
-    const click = awaitReport(page, input.input);
     const pass: Passing = { id };
-    passing.set(page, pass);
-    const reached = await passOn(input.frame, input.input).finally(() => {
-      if (passing.get(page) === pass) passing.delete(page);
+    let click: AwaitedClick | undefined;
+    const reached = await passOnInTurn(page, () => {
+      click = awaitReport(page, input.input);
+      passing.set(page, pass);
+      return passOn(input.frame, input.input).finally(() =>
+        passing.delete(page)
+      );
     });
     if (!reached) {
       reportNotAwaited(page, click);
@@ -1377,10 +1418,11 @@ async function openPage(
 
   /** Switching the mode of Playwright's recorder, one after the other, in
    * the order asked: picking that is left right after it is asked ends
-   * left. */
+   * left. None once it lets go, which switches the recorder off for good:
+   * nothing would end picking switched on after that. */
   let modeChanges: Promise<unknown> = Promise.resolve();
   const inModeOrder = (run: () => Promise<void>): Promise<void> => {
-    const done = modeChanges.then(run);
+    const done = modeChanges.then(() => (lettingGo ? undefined : run()));
     modeChanges = done.catch(() => {});
     return done;
   };
@@ -1498,41 +1540,92 @@ async function openPage(
    * stays open: nothing held back or watched any more, and Playwright's
    * recorder switched off in every document, since its in-page part keeps
    * the last mode it heard of once the connection is gone. A click still
-   * held is passed on, except on a page whose dialog is open, or opens
-   * meanwhile: such a page carries out nothing until the person answers,
-   * which may be after the connection closed, so it is not waited for, and
-   * a click held there is dropped, as nothing could pass it on then
-   * (`putBackBehindDialog`).
+   * held, waiting for its turn, or told of only now, is passed on, except on
+   * a page whose dialog is open, or opens meanwhile: such a page carries out
+   * nothing until the person answers, which may be after the connection
+   * closed, so it is not waited for, and a click held there is dropped, as
+   * nothing could pass it on then (`putBackBehindDialog`).
    */
   async function letGo(): Promise<void> {
-    const frames = everyFrame();
+    lettingGo = true;
+    const work: Promise<void>[] = [];
     // A dialog can open while it lets go, as one a click passed on here
     // opens: the calls already sent to its page wait behind it.
-    const behindDialogs: Promise<void>[] = [];
-    const opened = (page: Page) =>
-      void behindDialogs.push(putBackBehindDialog(page));
+    const opened = (page: Page) => void work.push(putBackBehindDialog(page));
     dialogWaits.add(opened);
-    const putBack = Promise.all([
-      ...frames.map((frame) =>
-        unlessDialog(
-          frame.page(),
-          frame.evaluate(putBackCalls()).catch(() => {})
-        )
-      ),
-      ...[...dialogsOpen].map(putBackBehindDialog),
-      ...[...held.values()].map(({ frame, input }) =>
-        unlessDialog(frame.page(), passOn(frame, input)).catch(() => {})
-      ),
-      switchPlaywrightRecorderOff(frames),
-    ]).then(() => Promise.all(behindDialogs));
+    // A document that starts from now on holds nothing.
+    const startsOff = unlessDialog(
+      undefined,
+      context.addInitScript(startGate, { on: false, change: ++gateChanges })
+    ).catch(() => {});
+    const recorderOff = recorderMode?.setMode("none").catch(() => {});
+    held.forEach(passOnUnasked);
     held.clear();
+    const letGoOf = (page: Page, holdsNothing: Promise<unknown>) => {
+      const putBackAgain = () =>
+        void work.push(putBackPage(page, holdsNothing));
+      // Each document that loads, whatever the other pages still wait for.
+      page.on("framenavigated", putBackAgain);
+      putBackAgain();
+      void work.push(leftByPlaywrightRecorder(page, recorderOff));
+    };
+    [...pages.values()].forEach((page) => letGoOf(page, startsOff));
+    // Playwright tells of a tab once its address answers, and gives one
+    // opened before that, but not told of, no start script added since: its
+    // document holds until it is put back, and so would each later one
+    // without a script of the tab's own. Heard for as long as the connection
+    // lasts, which is a little longer than this.
+    context.on("page", (page) =>
+      letGoOf(
+        page,
+        unlessDialog(
+          page,
+          page.addInitScript(startGate, { on: false, change: ++gateChanges })
+        ).catch(() => {})
+      )
+    );
+    [...dialogsOpen].forEach(opened);
+    const putBack = allOver(work);
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      putBack,
-      new Promise((resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS))),
+    const late = await Promise.race([
+      putBack.then(() => false),
+      new Promise<boolean>(
+        (resolve) => (timer = setTimeout(resolve, LET_GO_LIMIT_MS, true))
+      ),
     ]);
     clearTimeout(timer);
     dialogWaits.delete(opened);
+    // A gate open for a click that never comes would take the person's next
+    // press at its place for that click's.
+    if (late)
+      for (const frame of everyFrame())
+        void frame.evaluate(closeGate).catch(() => {});
+  }
+
+  /** Puts a page's documents back, once more after each input passed on: a
+   * document has told of all it held when it answers. Begun again for each
+   * document that loads, as it starts with the recorder's scripts, its
+   * toolbar among them. `holdsNothing`: from then on, one that loads holds
+   * nothing. */
+  async function putBackPage(
+    page: Page,
+    holdsNothing: Promise<unknown>
+  ): Promise<void> {
+    for (let over: Promise<unknown> | undefined; ;) {
+      await Promise.all([
+        holdsNothing,
+        ...page.frames().map((frame) =>
+          unlessDialog(
+            page,
+            frame.evaluate(putBackCalls()).catch(() => {})
+          )
+        ),
+      ]);
+      const last = passedOn.get(page);
+      if (last === over) return;
+      await unlessDialog(page, last!);
+      over = last;
+    }
   }
 
   /**
@@ -1547,6 +1640,7 @@ async function openPage(
    * its own, which one that had no call of Playwright's yet never hears.
    */
   async function putBackBehindDialog(page: Page): Promise<void> {
+    releasedBehindDialog.add(page);
     const expression = putBackCalls(`(${releaseDocuments.toString()})()`);
     for (const frame of page.frames())
       void frame.evaluate(expression).catch(() => {});
@@ -1556,13 +1650,18 @@ async function openPage(
     await session.send("Target.getTargetInfo").catch(() => {});
   }
 
-  async function switchPlaywrightRecorderOff(frames: readonly Frame[]) {
-    if (!recorderMode) return;
-    await recorderMode.setMode("none").catch(() => {});
+  /** Resolves once the page's documents have heard that Playwright's
+   * recorder is off. */
+  async function leftByPlaywrightRecorder(
+    page: Page,
+    off: Promise<void> | undefined
+  ): Promise<void> {
+    if (!off) return;
+    await off;
     await Promise.all(
-      frames.map((frame) =>
+      page.frames().map((frame) =>
         unlessDialog(
-          frame.page(),
+          page,
           frame.evaluate(noLongerRecording).catch(() => {})
         )
       )
@@ -1570,6 +1669,15 @@ async function openPage(
   }
 
   return { carryOut, letGo, release };
+}
+
+/** Resolves once every piece of the work is over, with those added to it
+ * meanwhile. */
+async function allOver(work: readonly Promise<void>[]): Promise<void> {
+  for (let over = 0; over < work.length;) {
+    over = work.length;
+    await Promise.all(work);
+  }
 }
 
 /** How a browser begins the value of a file input with a file chosen. */

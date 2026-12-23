@@ -145,9 +145,11 @@ async function onStockPlaywright(
   {
     startRecording = false,
     storage,
+    toolbar,
     fullBuild = false,
   }: {
     startRecording?: boolean;
+    toolbar?: { script: string; answer: () => Promise<unknown> };
     /** Attaches to Chromium's own build, as a person's browser is, not its
      * headless shell, which answers a dialog with Cancel as soon as the
      * recorder's connection closes. */
@@ -178,6 +180,7 @@ async function onStockPlaywright(
       ? stockBrowser({
           projectDir,
           cdpEndpoint: `http://127.0.0.1:${debugPort}`,
+          ...(toolbar ? { toolbar } : {}),
         })
       : stockBrowser({
           projectDir,
@@ -424,6 +427,20 @@ async function heldClickOn(browser: Harness, target: string) {
   return input;
 }
 
+/** A person's double click whose two clicks the page holds, not passed on. */
+async function heldDoubleClickOn(browser: Harness, target: string) {
+  await holding(browser);
+  const held = () =>
+    browser.told.flatMap((signal) =>
+      signal.kind === "inputHeld" ? [signal.input] : []
+    );
+  await browser.click(browser.page.locator(target));
+  await browser.click(browser.page.locator(target), "left", 2);
+  await expect.poll(held).toHaveLength(2);
+  const [first, second] = held();
+  return [first!, second!] as const;
+}
+
 it("tells of the dialog a held click opened, leaves it to the person, and answers the passing on with their answer once they gave it", async () => {
   const browser = await onStockPlaywright(DIALOGS);
   const dialogs = dialogsOf(browser.page);
@@ -453,6 +470,26 @@ it("tells of the dialog a held click opened, leaves it to the person, and answer
   await expect
     .poll(() => browser.page.locator("#name").textContent())
     .toBe("Groceries");
+});
+
+// The engine asks for every input still held at once when a wrap-up's time
+// is up.
+it("tells of each dialog as the one of the held click that opened it, when both clicks were asked for at once", async () => {
+  const browser = await onStockPlaywright(DIALOGS);
+  const dialogs = dialogsOf(browser.page);
+  const inputs = await heldDoubleClickOn(browser, "#delete");
+
+  for (const input of inputs) await browser.ask({ kind: "passOn", input });
+
+  for (const input of inputs) {
+    await (await dialogs.next()).dismiss();
+    await browser.toldOf("inputPassedOn", (told) => told.input === input);
+  }
+  expect(
+    browser.told.flatMap((signal) =>
+      signal.kind === "dialogOpened" ? [signal.input] : []
+    )
+  ).toEqual(inputs);
 });
 
 it("tells of Cancel as the answer to a confirm dialog", async () => {
@@ -1384,23 +1421,497 @@ it.runIf(attaching)(
       fullBuild: true,
     });
     const dialogs = dialogsOf(browser.page);
-    await holding(browser);
-    const button = browser.page.locator("#delete");
-    await browser.click(button);
-    await browser.click(button, "left", 2);
-    await expect
-      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
-      .toHaveLength(2);
-    const { input } = await browser.toldOf("inputHeld");
+    const [input] = await heldDoubleClickOn(browser, "#delete");
     await browser.ask({ kind: "passOn", input });
 
     await letGoBehind(browser, await dialogs.next());
   }
 );
 
+/** A page that notes each click and double click it gets, with its count. */
+const COUNTING = `${NOTING}
+  <script>
+    window.clicks = [];
+    for (const type of ["click", "dblclick"])
+      document.addEventListener(type, (event) =>
+        window.clicks.push(type + " " + event.detail));
+  </script>`;
+
+// A document's gate passes on one held input at a time.
+it.runIf(attaching)(
+  "passes on both held clicks of a double click in order when it lets go, so that the page gets the double click and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(COUNTING);
+    await heldDoubleClickOn(browser, "#third");
+
+    await browser.letGo();
+
+    expect(await browser.page.evaluate("window.clicks")).toEqual([
+      "click 1",
+      "click 2",
+      "dblclick 2",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// As the engine does when a wrap-up's time is up: it asks for every input
+// still held at once, and waits for none before it lets go.
+it.runIf(attaching)(
+  "passes on both held clicks of a double click in order when both were asked for at once and it lets go meanwhile, so that the page gets the double click and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(COUNTING);
+    const [first, second] = await heldDoubleClickOn(browser, "#third");
+    await browser.ask({ kind: "holdInputs", on: false });
+    await browser.toldOf("inputsHeld", ({ on }) => !on);
+    await browser.ask({ kind: "passOn", input: first });
+    await browser.ask({ kind: "passOn", input: second });
+
+    await browser.letGo();
+
+    expect(await browser.page.evaluate("window.clicks")).toEqual([
+      "click 1",
+      "click 2",
+      "dblclick 2",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+/** A page that notes its presses and clicks, with itself in a frame. */
+const WITH_FRAME = `${NOTING}
+  <script>
+    if (location.search !== "?frame")
+      document.write('<iframe src="?frame"></iframe>');
+  </script>`;
+
+async function pageAndFrame(browser: Harness) {
+  await expect.poll(() => browser.page.frames().length).toBe(2);
+  const [page, frame] = browser.page.frames();
+  await frame!.locator("#third").waitFor();
+  return [page!, frame!] as const;
+}
+
+// The page and its frames share one mouse.
+it.runIf(attaching)(
+  "passes on a click held in the page and one held in its frame one after the other when it lets go, so that each gets its click",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(WITH_FRAME);
+    const documents = await pageAndFrame(browser);
+    await holding(browser);
+    for (const document of documents)
+      await browser.click(document.locator("#third"));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(2);
+
+    await browser.letGo();
+
+    for (const document of documents)
+      expect(
+        (await document.evaluate<string[]>("window.events")).filter((event) =>
+          event.startsWith("click")
+        )
+      ).toEqual(["click third"]);
+    for (const document of documents) await clicksReach(browser, document);
+  }
+);
+
+/** A page that says so on the console as it takes a click, and is then busy
+ * for a while: what comes meanwhile waits behind it. */
+const BUSY_ON_CLICK = `${NOTING}
+  <script>
+    window.busyFor = 400;
+    document.addEventListener("click", () => {
+      console.log("busy");
+      for (const end = Date.now() + window.busyFor; Date.now() < end; );
+    });
+  </script>`;
+
+// Nothing is left to pass on what a gate holds from then on, and a gate that
+// still waits for a held input would go on holding every click.
+it.runIf(attaching)(
+  "leaves a click the person gives while it lets go to the page, which takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK);
+    await holding(browser);
+    for (const id of ["#first", "#second", "#first", "#second"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(4);
+    const at = (await browser.page.locator("#third").boundingBox())!;
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    await browser.page.mouse.click(at.x + 5, at.y + 5);
+    await letGo;
+
+    const events = await browser.page.evaluate<string[]>("window.events");
+    expect(events.filter((event) => event.startsWith("click")).sort()).toEqual([
+      "click first",
+      "click first",
+      "click second",
+      "click second",
+      "click third",
+    ]);
+    await browser.page.evaluate("window.busyFor = 0");
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// The page handles the click before the calls that put it back, and what it
+// tells of the click comes after them. letGoOrders.integration.test.ts goes
+// through the other orders.
+it.runIf(attaching)(
+  "passes on a click that a busy page tells of only as it lets go, so that the page gets it and takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await holding(browser);
+    const at = (await browser.page.locator("#third").boundingBox())!;
+    const busy = browser.page.waitForEvent("console");
+    const done = browser.page.evaluate(() => {
+      console.log("busy");
+      for (const end = Date.now() + 500; Date.now() < end;);
+    });
+    await busy;
+
+    const clicked = browser.page.mouse.click(at.x + 5, at.y + 5);
+    await browser.letGo();
+    await Promise.all([done, clicked]);
+
+    const events = await browser.page.evaluate<string[]>("window.events");
+    expect(events.filter((event) => event.startsWith("click"))).toEqual([
+      "click third",
+    ]);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+/** Opens another page behind the recorded one, busy for `ms` from when the
+ * result is called: letting go waits for it. */
+async function busyPage(browser: Harness, ms: number) {
+  const busy = await browser.page.context().newPage();
+  await busy.goto(browser.url);
+  await browser.page.bringToFront();
+  return () =>
+    busy.evaluate((ms) => {
+      setTimeout(() => {
+        for (const end = Date.now() + ms; Date.now() < end;);
+      });
+    }, ms);
+}
+
+/** Opens a tab from the recorded page whose address answers only once the
+ * result is called, which resolves with the tab once it has loaded. */
+async function tabThatLoadsLater(browser: Harness) {
+  let answer: () => void;
+  let answered = false;
+  const asked = new Promise<void>((resolve) => {
+    const server = createServer((_, response) => {
+      answer = () => {
+        response.setHeader("content-type", "text/html; charset=utf-8");
+        response.end(`<!doctype html><html><body>${NOTING}</body></html>`);
+      };
+      if (answered) answer();
+      resolve();
+    }).listen(0, "127.0.0.1", () => {
+      const { port } = server.address() as AddressInfo;
+      void browser.page.evaluate(
+        (url) => void window.open(url),
+        `http://127.0.0.1:${port}/`
+      );
+    });
+    ends.push(
+      () =>
+        new Promise((closed) => {
+          server.closeAllConnections();
+          server.close(closed);
+        })
+    );
+  });
+  const opened = browser.page.context().waitForEvent("page");
+  await asked;
+  return async () => {
+    answered = true;
+    answer();
+    const tab = await opened;
+    await tab.waitForLoadState();
+    return tab;
+  };
+}
+
+/** A person's click on a tab, or a frame of one, reaches it, as
+ * `clicksReach` has it. */
+async function clicksReachTab(tab: Page | Frame) {
+  await tab.locator("#first").click();
+  await expect
+    .poll(() => tab.evaluate("window.events"))
+    .toEqual(["mousedown first", "click first"]);
+}
+
+// Playwright tells of a tab once its address answers.
+it.runIf(attaching)(
+  "leaves a tab that loads while clicks are passed on as it lets go taking clicks",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK);
+    await holding(browser);
+    const loads = await tabThatLoadsLater(browser);
+    for (const id of ["#first", "#second", "#first", "#second"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(4);
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    const tab = await loads();
+    await letGo;
+
+    await clicksReachTab(tab);
+  }
+);
+
+// Playwright's own part of a document takes the click while it picks, and
+// goes on doing so once the connection is gone. Another page that is busy
+// keeps it from ending before the tab loads.
+it.runIf(attaching)(
+  "leaves a page, and a tab that loads as it lets go, taking clicks when it lets go while it picks",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await reporting(browser);
+    await holding(browser);
+    const loads = await tabThatLoadsLater(browser);
+    const busy = await busyPage(browser, 2_000);
+    await browser.ask({ kind: "pick", on: true });
+    await browser.toldOf("picking", ({ on }) => on);
+    await busy();
+
+    const letGo = browser.letGo();
+    const tab = await loads();
+    await letGo;
+
+    await clicksReachTab(tab);
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
+// Letting go opens the gate for good (`stopGateAndWatch`), here after the
+// person let go and before the next task, in which the gate acts on a press
+// no click followed: what it held then, nothing would pass on.
+it("holds nothing for a press no click followed once its gate was opened for good: the page takes clicks again", async () => {
+  const browser = await onStockPlaywright(
+    `<button id="open">Open</button>${NOTING}<script>
+      document.getElementById("open").addEventListener("mousedown", (event) =>
+        event.currentTarget.remove()
+      );
+    </script>`
+  );
+  await holding(browser);
+  const box = (await browser.page.locator("#open").boundingBox())!;
+  const { mouse } = browser.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down();
+  await browser.page.evaluate(() => {
+    const gate = (
+      window as unknown as {
+        __aymeRecorderGate: {
+          set: (on: boolean) => boolean;
+          letThrough: (upTo: number) => void;
+        };
+      }
+    ).__aymeRecorderGate;
+    window.addEventListener(
+      "mouseup",
+      () => {
+        gate.set(false);
+        gate.letThrough(Infinity);
+      },
+      { once: true }
+    );
+  });
+  await mouse.up();
+
+  await clicksReach(browser, browser.page.mainFrame());
+});
+
+// The click on the frame gives it the focus, so a key held in the page before
+// it is passed on to the frame, whose gate holds it as a key of the person's.
+it.runIf(attaching)(
+  "lets go of a page and its frame that both take clicks again after a key held in the page and a click held in the frame",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(WITH_FRAME);
+    const [page, frame] = await pageAndFrame(browser);
+    await holding(browser);
+    const held = () =>
+      browser.told.filter(({ kind }) => kind === "inputHeld").length;
+    await browser.click(page.locator("#third"));
+    await expect.poll(held).toBe(1);
+    await browser.page.keyboard.press("Escape");
+    await expect.poll(held).toBe(2);
+    await browser.click(frame.locator("#third"));
+    await expect.poll(held).toBe(3);
+
+    await browser.letGo();
+
+    for (const document of [page, frame]) await clicksReach(browser, document);
+  }
+);
+
+/** One that takes itself out as the real one does. */
+const TOOLBAR = {
+  script: `(() => {
+    const host = document.createElement("ayme-recorder-toolbar");
+    host.addEventListener("ayme-recorder-toolbar:remove", () => host.remove());
+    const place = () => document.documentElement?.append(host);
+    place();
+    if (!host.isConnected) new MutationObserver((_, seen) => {
+      seen.disconnect();
+      place();
+    }).observe(document, { childList: true });
+  })()`,
+  answer: async () => {},
+};
+
+// The document starts with the recorder's scripts, as the first ones were
+// taken out before the click was passed on.
+it.runIf(attaching)(
+  "takes its toolbar out of a page that a click passed on as it lets go loaded",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(
+      `${BUTTONS}<a id="next" href="?next">Next</a>`,
+      {
+        toolbar: TOOLBAR,
+      }
+    );
+    const toolbar = browser.page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(1);
+    await holding(browser);
+    for (const id of ["#first", "#second", "#next"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(3);
+
+    await browser.letGo();
+
+    await browser.page.waitForURL("**/?next");
+    expect(await toolbar.count()).toBe(0);
+  }
+);
+
+// Another page that is busy keeps it from ending before the document loads.
+it.runIf(attaching)(
+  "takes its toolbar out of a page that goes elsewhere as it lets go",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(BUTTONS, { toolbar: TOOLBAR });
+    const toolbar = browser.page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(1);
+    const busy = await busyPage(browser, 2_000);
+    await busy();
+
+    const letGo = browser.letGo();
+    await expect.poll(() => toolbar.count()).toBe(0);
+    await browser.page.goto(`${browser.url}?next`);
+    await letGo;
+
+    expect(await toolbar.count()).toBe(0);
+  }
+);
+
+/** Each resolves with the document that loaded. */
+async function goesElsewhere(page: Page): Promise<Frame> {
+  await page.goto(`${page.url()}?next`);
+  return page.mainFrame();
+}
+async function getsAFrame(page: Page): Promise<Frame> {
+  const loaded = page.waitForEvent("framenavigated");
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "?frame";
+    document.body.append(frame);
+  });
+  return loaded;
+}
+
+// The clicks of another page, passed on one after another, keep it from
+// ending once this page was put back.
+it.runIf(attaching).each([
+  ["a page that goes elsewhere", "page", goesElsewhere],
+  ["a tab that loads meanwhile and goes elsewhere", "tab", goesElsewhere],
+  ["a tab that loads meanwhile and gets a frame", "tab", getsAFrame],
+] as const)(
+  "leaves %s once it was put back taking clicks, without its toolbar",
+  { meta: { compatProjects: ["attach"] } },
+  async (_, which, changes) => {
+    const browser = await onStockPlaywright(BUSY_ON_CLICK, {
+      toolbar: TOOLBAR,
+    });
+    const other = await browser.page.context().newPage();
+    // An address opened while the recorder still joins the tab can start with
+    // two of its toolbars, of which one stays: a known limit, not this test's.
+    await browser.toldOf("pageOpened", ({ page }) => page === "page_2");
+    await other.goto(browser.url);
+    await browser.page.bringToFront();
+    await holding(browser);
+    const loads =
+      which === "tab" ? await tabThatLoadsLater(browser) : async () => other;
+    for (const id of ["#first", "#second", "#first", "#second", "#first"])
+      await browser.click(browser.page.locator(id));
+    await expect
+      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
+      .toHaveLength(5);
+
+    const firstClick = browser.page.waitForEvent("console");
+    const letGo = browser.letGo();
+    await firstClick;
+    const page = await loads();
+    const toolbar = page.locator("ayme-recorder-toolbar");
+    await expect.poll(() => toolbar.count()).toBe(0);
+    const document = await changes(page);
+    await letGo;
+
+    expect(await toolbar.count()).toBe(0);
+    await page.bringToFront();
+    await clicksReachTab(document);
+  }
+);
+
+// Picking is switched on only once every page left its inputs to it, which
+// one that is busy does late.
+it.runIf(attaching)(
+  "leaves the pages taking clicks when picking was asked for while one is busy, and it lets go before that one answers",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(NOTING);
+    await reporting(browser);
+    await holding(browser);
+    const busy = await busyPage(browser, 1_000);
+    await busy();
+    await browser.ask({ kind: "pick", on: true });
+
+    await browser.letGo();
+
+    await clicksReach(browser, browser.page.mainFrame());
+  }
+);
+
 // Both clicks of a double click are still held when it lets go, as after
 // the engine gave up on them: the first, passed on as it lets go, opens the
-// dialog, which then holds the calls already sent to the page.
+// dialog, which then holds the calls already sent to the page, and the
+// second is never sent.
 it.runIf(attaching)(
   "drops a click held behind a dialog that opens as it lets go, so that the page takes clicks again once the dialog is answered",
   { meta: { compatProjects: ["attach"] } },
@@ -1409,15 +1920,35 @@ it.runIf(attaching)(
       fullBuild: true,
     });
     const dialogs = dialogsOf(browser.page);
-    await holding(browser);
-    const button = browser.page.locator("#delete");
-    await browser.click(button);
-    await browser.click(button, "left", 2);
-    await expect
-      .poll(() => browser.told.filter(({ kind }) => kind === "inputHeld"))
-      .toHaveLength(2);
+    await heldDoubleClickOn(browser, "#delete");
 
     await letGoBehind(browser, dialogs.next);
+  }
+);
+
+// Another page that is busy keeps it from ending before the person answers.
+it.runIf(attaching)(
+  "drops a click held behind a dialog that opens as it lets go also when the dialog is answered before it is done, so that the page takes clicks again",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const browser = await onStockPlaywright(`${DIALOGS}${NOTING}`, {
+      fullBuild: true,
+    });
+    const dialogs = dialogsOf(browser.page);
+    const busy = await busyPage(browser, 3_000);
+    await heldDoubleClickOn(browser, "#delete");
+    await busy();
+
+    const letGo = browser.letGo();
+    await (await dialogs.next()).dismiss();
+    await letGo;
+
+    expect(
+      (await browser.page.evaluate<string[]>("window.events")).filter((event) =>
+        event.startsWith("click")
+      )
+    ).toEqual(["click delete"]);
+    await clicksReach(browser, browser.page.mainFrame());
   }
 );
 

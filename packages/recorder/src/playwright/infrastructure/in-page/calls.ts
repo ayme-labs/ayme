@@ -94,9 +94,16 @@ export function boxesIn(
 }
 
 /** Switches the gate, the activity watch and the target watch off, for a
- * browser the adapter lets go of. */
+ * browser the adapter lets go of. The gate stops holding what follows also
+ * while an input it held waits: nothing would pass on what it held from now
+ * on, and it would go on holding for good. What waits is passed on all the
+ * same. */
 export function stopGateAndWatch(): void {
-  window.__aymeRecorderGate?.set(false);
+  const gate = window.__aymeRecorderGate;
+  if (gate) {
+    gate.set(false);
+    gate.letThrough(Infinity);
+  }
   window.__aymeRecorderActivity?.watch(false);
   window.__aymeRecorderTargetWatch?.stop();
 }
@@ -125,10 +132,6 @@ export function releaseDocuments(): void {
     gate.set(false);
     gate.letThrough(Infinity);
     gate.close();
-    // A release the page took before this call holds what follows from its
-    // next task, as a press no click came of (`onRelease` in gate.ts), and
-    // timers of the same delay run in the order they were set.
-    at.setTimeout(() => gate.letThrough(Infinity));
   };
   const switchRecorderOff = (at: Window): void => {
     const recorder = at as PlaywrightRecorderIn;
