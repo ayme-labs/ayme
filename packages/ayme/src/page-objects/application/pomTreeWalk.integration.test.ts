@@ -216,6 +216,191 @@ describe("one observation of a Page Object", () => {
     ]);
   });
 
+  describe("of a class that a getter builds anew inside itself", () => {
+    // Deeper than any page here, so a walk that does not end fails its test.
+    const TOO_DEEP = 12;
+    const child = (memberName: string, componentClassName: string) =>
+      ({
+        ...component(memberName, componentClassName),
+        access: "getter",
+      }) as const;
+    const model = (className: string, ...members: PomManifest["members"]) => ({
+      className,
+      members,
+      tools: [],
+    });
+    const pathsOf = async (instance: object, manifest: PomManifest) =>
+      (
+        await observePageObject(litePageDriver, instance, manifest)
+      ).instances.map(({ path }) => path);
+
+    class Menu {
+      constructor(
+        readonly root: Locator,
+        readonly depth = 1
+      ) {
+        if (depth > TOO_DEEP) throw new Error("The walk went too deep.");
+      }
+      get submenu() {
+        return new Menu(
+          this.root.locator("> li > [role=menu]"),
+          this.depth + 1
+        );
+      }
+    }
+    ayme({ root: (self: Menu) => self.root })(Menu);
+    const menuPage: PomManifest = {
+      ...model("Page", child("menu", "Menu")),
+      components: [model("Menu", child("submenu", "Menu"))],
+    };
+
+    it("ends at the second one in a row that is not on the page", async () => {
+      const paths = await pathsOf(
+        { menu: new Menu(page.locator("#menu")) },
+        menuPage
+      );
+
+      expect(paths).toEqual(["", "menu", "menu.submenu"]);
+    });
+
+    it("reads every one that is on the page, however deep", async () => {
+      document.body.innerHTML = `
+        <ul role="menu" id="menu"><li>File
+          <ul role="menu"><li>Share
+            <ul role="menu"><li>By mail</li></ul></li></ul></li></ul>
+      `;
+
+      const { instances } = await observePageObject(
+        litePageDriver,
+        { menu: new Menu(page.locator("#menu")) },
+        menuPage
+      );
+
+      const found = instances.filter(({ rootCount }) => rootCount === 1);
+      expect(found.map(({ path }) => path)).toEqual([
+        "menu",
+        "menu.submenu",
+        "menu.submenu.submenu",
+      ]);
+    });
+
+    it("ends where two that hold each other come back to an element", async () => {
+      document.body.innerHTML = '<div id="card"></div><div id="dialog"></div>';
+      let built = 0;
+      class Card {
+        root = page.locator("#card");
+        constructor() {
+          if (++built > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get dialog() {
+          return new Dialog();
+        }
+      }
+      class Dialog {
+        root = page.locator("#dialog");
+        get card() {
+          return new Card();
+        }
+      }
+      ayme({ root: (self: Card) => self.root })(Card);
+      ayme({ root: (self: Dialog) => self.root })(Dialog);
+
+      const paths = await pathsOf(
+        { card: new Card() },
+        {
+          ...model("Page", child("card", "Card")),
+          components: [
+            model("Card", child("dialog", "Dialog")),
+            model("Dialog", child("card", "Card")),
+          ],
+        }
+      );
+
+      expect(paths).toEqual(["", "card", "card.dialog", "card.dialog.card"]);
+    });
+
+    it("ends at a root-less one, which sits where the one around it does", async () => {
+      let built = 0;
+      class Shell {
+        constructor() {
+          if (++built > TOO_DEEP) throw new Error("The walk went too deep.");
+        }
+        get shell() {
+          return new Shell();
+        }
+      }
+
+      const paths = await pathsOf(new Shell(), {
+        ...model("Shell", child("shell", "Shell")),
+        components: [model("Shell", child("shell", "Shell"))],
+      });
+
+      expect(paths).toEqual(["", "shell"]);
+    });
+
+    it("reads on through a root-less class that repeats between elements, and one of another class at the same element", async () => {
+      document.body.innerHTML =
+        '<div id="a"><div id="b"><div id="c"></div></div></div>';
+      const ids = ["a", "b", "c"];
+      class Folder {
+        constructor(readonly level = 0) {}
+        get root() {
+          return page.locator(`#${ids[this.level]}`);
+        }
+        get header() {
+          return rooted(this.root, { label: new Label() });
+        }
+        get body() {
+          return new Body(this.level);
+        }
+      }
+      class Body {
+        constructor(readonly level: number) {}
+        get folders() {
+          return this.level + 1 < ids.length
+            ? [new Folder(this.level + 1)]
+            : [];
+        }
+      }
+      ayme({ root: (self: Folder) => self.root })(Folder);
+
+      const paths = await pathsOf(
+        { folder: new Folder() },
+        {
+          ...model("Page", child("folder", "Folder")),
+          components: [
+            model("Folder", child("header", "Header"), child("body", "Body")),
+            model("Header", child("label", "Label")),
+            model("Body", { ...child("folders", "Folder"), collection: true }),
+            label,
+          ],
+        }
+      );
+
+      expect(paths).toContain("folder.header.label");
+      expect(paths).toContain(
+        "folder.body.folders[0].body.folders[0].header.label"
+      );
+    });
+  });
+
+  it("reads every one of a class that its fields hold, a present one below two that are not on the page included", async () => {
+    document.body.innerHTML = '<ul><li id="util">util.ts</li></ul>';
+    const tree = {
+      items: [item("#src", [item("#lib", [item("#util", [item("#gone")])])])],
+    };
+
+    const { instances } = await observePageObject(
+      litePageDriver,
+      tree,
+      fileTree
+    );
+
+    expect(instances.map(({ path }) => path)).toContain(
+      "items[0].children[0].children[0].children[0]"
+    );
+  });
+
   it("lists the roots and members of every instance it walks as targets", async () => {
     document.body.innerHTML = `
       <ul><li id="src">src<ul><li id="lib">lib</li></ul></li></ul>

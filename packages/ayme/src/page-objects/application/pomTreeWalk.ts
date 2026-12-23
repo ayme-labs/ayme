@@ -128,7 +128,9 @@ async function walkPageObject(
   };
   const page = await observeInstance(walk, instance, manifest.tools, place);
   if (page.walk)
-    await walkMembers(walk, page.observed, manifest.members, new Set());
+    await walkMembers(walk, page.observed, manifest.members, [
+      passed(page.observed),
+    ]);
   return {
     instances: walk.instances,
     memberObservations: walk.memberObservations,
@@ -276,15 +278,47 @@ function unreadRootObservation(
   );
 }
 
+/** An instance the walk passed on its way down. `element` is the ref of its
+ * root, or of the nearest root around a root-less one: undefined while that
+ * root is no one element. */
+type Passed = Pick<PomInstanceObservation, "instance" | "className"> & {
+  element: string | undefined;
+};
+
+const passed = (
+  { instance, className, root }: PomInstanceObservation,
+  around?: Passed
+): Passed => ({
+  instance,
+  className,
+  element: root ? root.ref : around?.element,
+});
+
+/**
+ * Whether walking on from `next` would repeat what the walk did on the way
+ * down to it: it is an instance of the way, or `fresh`, one its owner makes
+ * on each read, of a class passed at the same element. A class that reaches
+ * itself through a getter would otherwise be walked without end, since each
+ * read gives an instance never seen before. So of two fresh ones in a row
+ * that are not on the page, what the second holds is not read. One a field
+ * holds is not fresh: fields hold only so many, so the walk through them ends
+ * by itself.
+ */
+const repeats = (next: Passed, fresh: boolean, way: readonly Passed[]) =>
+  way.some(
+    ({ instance, className, element }) =>
+      instance === next.instance ||
+      (fresh && className === next.className && element === next.element)
+  );
+
+/** Walks the members of `observed`, the last instance of `way`. */
 async function walkMembers(
   walk: Walk,
   observed: PomInstanceObservation,
   members: readonly PomMemberManifest[],
-  ancestors: ReadonlySet<object>
+  way: readonly Passed[]
 ): Promise<void> {
   const { instance } = observed;
-  if (ancestors.has(instance)) return;
-  const nextAncestors = new Set(ancestors).add(instance);
   const rootRef = observed.root?.ref;
   for (const member of members) {
     const memberPath = joinPath(observed.path, member.memberName);
@@ -349,8 +383,7 @@ async function walkMembers(
               warning: `${instanceLabel(observed.className, walk.label, observed.path)}: its ${member.memberName} matches ${count} elements.`,
             }),
         });
-      } else
-        await walkComponentMember(walk, value, member, observed, nextAncestors);
+      } else await walkComponentMember(walk, value, member, observed, way);
     } catch (error) {
       walk.memberObservations.push(
         failedObservation(
@@ -384,7 +417,7 @@ async function walkComponentMember(
   value: unknown,
   member: PomComponentMemberManifest,
   owner: PomInstanceObservation,
-  ancestors: ReadonlySet<object>
+  way: readonly Passed[]
 ) {
   const manifest = walk.components.get(member.componentClassName);
   if (!manifest)
@@ -392,6 +425,7 @@ async function walkComponentMember(
       `No metadata found for component ${member.componentClassName}.`
     );
   const memberPath = joinPath(owner.path, member.memberName);
+  const fresh = !Object.hasOwn(owner.instance, member.memberName);
   const values = member.collection ? asComponents(value) : [value];
   if (member.collection)
     walk.memberObservations.push({
@@ -418,8 +452,9 @@ async function walkComponentMember(
       present: owner.present,
     });
     const { observed } = child;
-    if (!child.walk) continue;
-    await walkMembers(walk, observed, manifest.members, ancestors);
+    const next = passed(observed, way.at(-1));
+    if (!child.walk || repeats(next, fresh, way)) continue;
+    await walkMembers(walk, observed, manifest.members, [...way, next]);
   }
 }
 
