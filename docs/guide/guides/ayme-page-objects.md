@@ -134,7 +134,7 @@ Leave helper methods that only read the page unmarked, such as ones that return 
 
 An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed. The returned Page Object is not in the answer's `result` either: a declared one that appeared shows in the answer's `changes`, with its id when it has a root.
 
-The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
+The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter. An overloaded method fails the build too, since a tool has one input.
 
 Take two or more parameters as one destructured object, and keep a single parameter positional, as in `pick(name: string)`. A call then names each value, two values of the same type cannot be swapped, and an optional input is added without reordering every caller's arguments.
 

@@ -408,22 +408,16 @@ function declaredChildValue(
  * is not an identifier, such as `"row"` or `["row"]`, which no Page Object
  * member is named by, and one on a setter, which holds no child to read. An
  * action declaration on a public member whose name is not an identifier fails
- * too, since a tool is named after its method.
+ * too, since a tool is named after its method, and so does one on an
+ * overloaded method, since a tool has one input schema.
  */
 function rejectUnsupportedMemberDeclarations(
   checker: TypeScript.TypeChecker,
   declaration: TypeScript.ClassDeclaration
 ) {
   for (const member of declaration.members) {
-    if (
-      hasMemberMarker(member, ["action"]) &&
-      !nonPublicVisibility(member) &&
-      !ts.isIdentifier(member.name!)
-    )
-      throw pomCompileErrorAt(
-        member,
-        `Page Object Action ${declaration.name?.text}.${markedMemberName(member)} is not named by an identifier; only a method with an identifier name can be a Page Object Action.`
-      );
+    if (hasMemberMarker(member, ["action"]) && !nonPublicVisibility(member))
+      rejectUnsupportedAction(checker, declaration, member);
     if (!hasMemberMarker(member, ["child", "collection"])) continue;
     const visibility = nonPublicVisibility(member);
     const owner = `Page Object Child ${declaration.name?.text}.${markedMemberName(member)}`;
@@ -447,6 +441,29 @@ function rejectUnsupportedMemberDeclarations(
     rejectUnsupportedMemberDeclarations(checker, base);
 }
 
+/** Fails the build for a public action declaration that can be no tool. */
+function rejectUnsupportedAction(
+  checker: TypeScript.TypeChecker,
+  declaration: TypeScript.ClassDeclaration,
+  member: TypeScript.ClassElement
+) {
+  const owner = `Page Object Action ${declaration.name?.text}.${markedMemberName(member)}`;
+  if (!ts.isIdentifier(member.name!))
+    throw pomCompileErrorAt(
+      member,
+      `${owner} is not named by an identifier; only a method with an identifier name can be a Page Object Action.`
+    );
+  // One that is marked as a child too fails for that, overloaded or not.
+  if (
+    !hasMemberMarker(member, ["child", "collection"]) &&
+    isOverloaded(checker, member)
+  )
+    throw pomCompileErrorAt(
+      member,
+      `${owner} is overloaded; only a method without overloads can be a Page Object Action.`
+    );
+}
+
 /** Whether a member is marked with one of `@ayme.<marker>`. */
 function hasMemberMarker(
   member: TypeScript.ClassElement,
@@ -457,6 +474,16 @@ function hasMemberMarker(
   ).some((decorator) =>
     markers.some((marker) => isMemberMarker(decorator, "ayme", marker))
   );
+}
+
+/** Whether a method has overload signatures beside its implementation. */
+function isOverloaded(
+  checker: TypeScript.TypeChecker,
+  member: TypeScript.ClassElement
+) {
+  // A name in a class always has a symbol, and a static namesake another one.
+  const { declarations } = checker.getSymbolAtLocation(member.name!)!;
+  return declarations!.filter(ts.isMethodDeclaration).length > 1;
 }
 
 /** What keeps a member from being a public instance member, if anything. */
