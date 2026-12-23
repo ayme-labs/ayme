@@ -5,7 +5,6 @@ import {
   callOnInPage,
   installInPage,
 } from "virtual:ayme-in-page";
-import { selectorForRef } from "@ayme-dev/core/structural-observation";
 
 import { version as packageVersion } from "../../../package.json";
 import {
@@ -25,9 +24,7 @@ import type {
   ElementInputs,
   HostKey,
   HostMessage,
-  ReachAnswer,
   ReachMeasurement,
-  ReachRequest,
   RootState,
   Settled,
 } from "../page/install";
@@ -41,9 +38,6 @@ export type {
   ReachMeasurement,
   RootState,
 } from "../page/install";
-
-const gone: ReachMeasurement = { present: false, available: false };
-const reached: ReachMeasurement = { present: true, available: true };
 
 /** The document runs another version's in-page module, so this host cannot use it. */
 export class InPageVersionError extends AymeError {
@@ -77,21 +71,15 @@ export type InPage = {
    */
   forget(keys: readonly string[]): Promise<void>;
   /**
-   * Reach (ADR-0062) of the element `ref` names, measured in the page: what
-   * a click would reach, and what blocks or takes it, named by its role
-   * and name. An element that is gone is absent. With `atCall`, the element is
-   * scrolled into view first, as the call that clicks it scrolls, and the
-   * hit test is where the click lands.
+   * Reach (ADR-0062) of the element `ref` names, measured in the page: an
+   * element that is gone is absent.
    */
-  measureReach(
-    ref: string,
-    options?: { atCall?: boolean }
-  ): Promise<ReachMeasurement>;
+  measureReach(ref: string): Promise<ReachMeasurement>;
   /**
    * Page Object Root `root`: how many elements its Locator matches, and
-   * whether it is on the page (Page Object Presence) and a click would reach
-   * it (Page Object Availability), measured with the Locator resolved in one
-   * task in the page, never scrolling or sending input (ADR-0061,
+   * whether it is on the page (Page Object Presence) and the page does not
+   * block it (Page Object Availability), measured with the Locator resolved
+   * in one task in the page, never scrolling or sending input (ADR-0061,
    * ADR-0062). Called inside a probe run of `watch`, it also labels this
    * host's roots with `label` in its later captures.
    */
@@ -409,26 +397,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
         // Set: the call bound this host to the document it ran in.
         return action(begun, current!);
       },
-      async measureReach(ref, { atCall = false } = {}) {
-        const measure = (stage: ReachRequest["stage"]) =>
-          call<ReachAnswer>("measure", [{ ref, stage }]);
-        const answered = (answer: ReachAnswer): ReachMeasurement =>
-          answer.kind === "measured" && answer.measurement !== "scroll"
-            ? answer.measurement
-            : gone;
-        if (!atCall) return answered(await measure("current"));
-        const before = await measure("before-scroll");
-        if (before.kind !== "measured" || before.measurement !== "scroll")
-          return answered(before);
-        // A scroll that fails leaves the measurement to the action, whose
-        // own error says why.
-        try {
-          await page.locator(selectorForRef(ref)).scrollIntoViewIfNeeded();
-        } catch {
-          return reached;
-        }
-        return answered(await measure("after-scroll"));
-      },
+      measureReach: (ref) => call<ReachMeasurement>("measure", [ref]),
       async probe(root, label) {
         const round = watcher.round;
         const request = { label, ...(round !== undefined && { round }) };

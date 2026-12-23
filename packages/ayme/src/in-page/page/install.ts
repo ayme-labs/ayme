@@ -24,7 +24,7 @@ import { createElementKeys } from "./elementKeys";
 import { createRefWorld, type CaptureAsk, type ElementInputs } from "./capture";
 import { createMatches } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
-import { createReach } from "./reach";
+import { measureReach } from "./reach";
 import { createRoots, type ProbeRequest, type RootState } from "./roots";
 
 export type { Capture, DocumentToken, ReachMeasurement };
@@ -63,22 +63,6 @@ export type HostMessage = { kind: "change"; seq: number } | LoadStarted;
 
 /** Where a document's changes stand: the document, and how many batches of them came. */
 export type ChangeState = { document: DocumentToken; seq: number };
-
-/** What a host asks of the module about the reach of the element a ref names. */
-export type ReachRequest = {
-  ref: string;
-  /**
-   * `current`: reach as the layout stands, for offering the element.
-   * `before-scroll` and `after-scroll`: the two parts of reach at the call
-   * that clicks it, around the call's own scroll.
-   */
-  stage: "current" | "before-scroll" | "after-scroll";
-};
-
-/** The module's answer to a `ReachRequest`; `gone` when the ref names no connected element. */
-export type ReachAnswer =
-  | { kind: "measured"; measurement: ReachMeasurement | "scroll" }
-  | { kind: "gone" };
 
 /** The one module of a document, under a well-known symbol on its global. */
 export type Slot = {
@@ -124,8 +108,11 @@ export type Slot = {
    */
   watch(host: HostKey, request: { binding: string; on: boolean }): ChangeState;
   changes(host: HostKey): ChangeState;
-  /** Reach (ADR-0062) of the element a ref names, for a host that sends refs. */
-  measure(host: HostKey, request: ReachRequest): ReachAnswer;
+  /**
+   * Reach (ADR-0062) of the element `ref` names, for a host that sends refs;
+   * absent when it names no connected element.
+   */
+  measure(host: HostKey, ref: string): ReachMeasurement;
   /** Begins an action of `host`: arms the watch for a full load it starts. */
   begin(host: HostKey): Begun;
   /** The Settled Page after `host`'s `action`, or the load that ended it. */
@@ -194,8 +181,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     element?.isConnected && element.ownerDocument === document
       ? refs.lastRefOf(element)
       : undefined;
-  const reach = createReach();
-  const roots = createRoots({ measure: reach.measure, nameOf: refs.nameOf });
+  const roots = createRoots({ measure: measureReach, nameOf: refs.nameOf });
   // Each host's Locator filters' matches, as it handed them last.
   const matches = createMatches();
   const capture = (
@@ -301,18 +287,11 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       return stateOf();
     },
     changes: stateOf,
-    measure: (_host: HostKey, { ref, stage }: ReachRequest): ReachAnswer => {
+    measure: (_host: HostKey, ref: string): ReachMeasurement => {
       const element = refs.elementOf(ref);
-      if (!element?.isConnected) return { kind: "gone" };
-      return {
-        kind: "measured",
-        measurement:
-          stage === "current"
-            ? reach.measure(element)
-            : stage === "before-scroll"
-              ? reach.measureBeforeScroll(element)
-              : reach.measureAfterScroll(element),
-      };
+      return element?.isConnected
+        ? measureReach(element)
+        : { present: false, available: false };
     },
     begin: actions.begin,
     settle: actions.settle,

@@ -331,15 +331,13 @@ describe("Page Object Presence by predicate", () => {
 
     await page.evaluate(() => {
       document.getElementById("drawer")!.style.display = "";
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      );
+      document.body.insertAdjacentHTML("beforeend", "<dialog></dialog>");
+      document.querySelector("dialog")!.showModal();
     });
     await observePageObjects(host);
     expect(listed()).toMatchObject({
       available: false,
-      reason: "a click would not reach it",
+      reason: "a click would not reach it; dialog is in the way",
     });
     expect(await pageObjectTree(host)).toContain("SideDrawer");
   });

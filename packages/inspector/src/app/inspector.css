@@ -71,16 +71,6 @@
 }
 
 /*
- * While Reach hit-tests what a click would reach under the panel, nothing in
- * the Inspector takes pointer events, so Reach measures the page under it.
- * The host's own styles cannot be overridden from the page, since `:host`'s
- * `!important` outranks the page's.
- */
-:host([data-ayme-hit-test-through]) * {
-  pointer-events: none !important;
-}
-
-/*
  * Switching between light and dark eases the panel's surfaces instead of
  * flashing them. InspectorRoot marks the root for the one switch; until the
  * mark goes, every element in it transitions its fill, its background and its

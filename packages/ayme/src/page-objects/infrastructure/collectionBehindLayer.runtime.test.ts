@@ -180,29 +180,6 @@ describe("a collection whose items are all behind a modal layer", () => {
     expect(opened[0]).not.toHaveBeenCalled();
   });
 
-  // Without a layer an item out of view is listed available and tested once
-  // the call has scrolled to it (ADR-0062); a cover over the list's view then
-  // refuses it there.
-  it("refuses a call on an item covered where its scroll lands, naming the tool called", async () => {
-    const { page, host, opened, ids } = await setUp();
-    await page.evaluate(() =>
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div style="position: fixed; inset: 0 0 auto 0; height: 200px"></div>'
-      )
-    );
-    expect((await observedOpen(host)).available).toBe(true);
-    const error = await host.tools
-      .run("Row.open", { id: ids[2] })
-      .then(() => "no error", errorText);
-
-    expect(error).toBe(
-      `RuntimeStateError: Row "${ids[2]}" is unavailable: a click would not reach it.`
-    );
-    expect((await scrolled(page)).list).toBeGreaterThan(0);
-    expect(opened[2]).not.toHaveBeenCalled();
-  });
-
   it("keeps an item out of view available when part of it takes pointer events again", async () => {
     const { page, host } = await setUp();
     await page

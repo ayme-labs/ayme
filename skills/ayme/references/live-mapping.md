@@ -6,8 +6,10 @@ Map a user flow into a POM against the running app, in this order:
    snapshot, click and fill. Without any, add one first, such as Playwright
    CLI, Playwright MCP or agent-browser. When a Session is open, list the
    Page Objects on each new screen first, as the skill says. Note each
-   surface's root, portaled content, which states change what's possible,
-   and each step's visible outcome.
+   surface's root, portaled content, which states change what's possible, and
+   each step's visible outcome. Look for what can cover the page, such as a
+   dialog, a menu, an open filter or an announcement: open each one you can,
+   and note how to find it and how to close it.
 2. **Write the POM** from what you observed, following
    [Page object design](page-object-design.md) and
    [Page Object Models](ayme-page-objects.md). Write each locator from the

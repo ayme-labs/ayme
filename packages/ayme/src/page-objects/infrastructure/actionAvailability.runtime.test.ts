@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { inPage, inspectorPortOf, observePageObjects } from "../../internal";
+import { inspectorPortOf, observePageObjects } from "../../internal";
 import type { PomManifest } from "../../shared";
 import { ayme } from "../domain/decorators";
 import { rootOf, rooted } from "../../../testing/pomRoot.testSupport";
@@ -367,7 +367,7 @@ describe("Action Availability on a Node Host", () => {
     });
   });
 
-  it("judges each item of a collection by its own root: offers the tool, refuses the covered item's id with its reason, and lists each item's verdict", async () => {
+  it("judges each item of a collection by its own root: offers the tool, refuses the inert item's id with its reason, and lists each item's verdict", async () => {
     class Row {
       constructor(readonly root: Locator) {}
       archive() {}
@@ -406,14 +406,13 @@ describe("Action Availability on a Node Host", () => {
       <style>body { margin: 0 }</style>
       <ul style="margin:0;padding:0;list-style:none">
         <li id="open" style="height:40px">Open</li>
-        <li id="covered" style="height:40px">Covered</li>
-      </ul>
-      <div role="dialog" aria-label="Busy" style="position:fixed;left:0;right:0;top:40px;height:40px"></div>`);
+        <div role="group" aria-label="Busy" inert><li id="covered" style="height:40px">Covered</li></div>
+      </ul>`);
     const host = await hostOn(page, [Inbox]);
     const archived = vi.spyOn(host.pom.get(Inbox).rows[1]!, "archive");
     await observePageObjects(host);
     const covered = await idInTree(host, "Row", 1);
-    const reason = 'a click would not reach it; dialog "Busy" is in the way';
+    const reason = 'a click would not reach it; group "Busy" is in the way';
 
     expect(listed(host, "Row.archive")).toMatchObject({ available: true });
     await expect(
@@ -476,9 +475,8 @@ describe("Action Availability on a Node Host", () => {
       <style>body { margin: 0 }</style>
       <ul style="margin:0;padding:0;list-style:none">
         <li id="open" style="height:40px">Open</li>
-        <li id="covered" style="height:40px">Covered</li>
-      </ul>
-      <div role="dialog" aria-label="Busy" style="position:fixed;left:0;right:0;top:40px;height:40px"></div>`);
+        <div role="group" aria-label="Busy" inert><li id="covered" style="height:40px">Covered</li></div>
+      </ul>`);
     const host = await hostOn(page, [Inbox]);
     await observePageObjects(host);
     expect(asked).toContain("open");
@@ -491,7 +489,7 @@ describe("Action Availability on a Node Host", () => {
       { available: false, reason: "open is read-only" },
       {
         available: false,
-        reason: 'a click would not reach it; dialog "Busy" is in the way',
+        reason: 'a click would not reach it; group "Busy" is in the way',
       },
     ]);
   });
@@ -582,19 +580,12 @@ describe("Action Availability on a Node Host", () => {
     ).toBeNull();
   });
 
-  it("names what is in the way by its role and name: an overlay, a native modal, an inert ancestor", async () => {
-    // The overlay's pane and the holder's cover have no role but generic:
-    // the reason names the overlay, the nearest ancestor with one, and
-    // nothing for the cover, whose only such ancestor holds the root.
+  it("names what is in the way by its role and name: a native modal, an inert ancestor", async () => {
     class Shell {
-      readonly covered: object;
       readonly frozen: object;
-      readonly held: object;
       readonly blocked: object;
       constructor(page: Page) {
-        this.covered = rooted(page.locator("#covered"), { close() {} });
         this.frozen = rooted(page.locator("#frozen"), { close() {} });
-        this.held = rooted(page.locator("#held"), { close() {} });
         this.blocked = rooted(page.locator("#blocked"), { close() {} });
       }
     }
@@ -608,12 +599,7 @@ describe("Action Availability on a Node Host", () => {
       }) as const;
     compiled(Shell, {
       className: "Shell",
-      members: [
-        child("covered"),
-        child("frozen"),
-        child("held"),
-        child("blocked"),
-      ],
+      members: [child("frozen"), child("blocked")],
       tools: [],
       components: [
         {
@@ -624,11 +610,8 @@ describe("Action Availability on a Node Host", () => {
       ],
     });
     const page = await pageShowing(`
-      <div id="wrapper"><section id="covered" style="height:40px">Covered</section></div>
       <div id="inertWrapper" role="group" aria-label="Frozen" inert><section id="frozen" style="height:40px">Frozen</section></div>
-      <div id="holder" role="region" aria-label="Holder" style="position:relative"><section id="held" style="height:40px">Held</section><div id="cover" style="position:absolute;inset:0"></div></div>
       <section id="blocked" style="height:40px">Blocked</section>
-      <div id="overlay" role="dialog" aria-label="Cookie settings" style="position:absolute;left:0;top:0;width:100%;height:40px"><div id="pane" style="height:100%"></div></div>
       <dialog id="modal" aria-label="Archive item"><button>Confirm</button></dialog>
       <div role="region" aria-label="Dialogs"><dialog id="quiet" aria-hidden="true"><button>Confirm</button></dialog></div>`);
     const host = await hostOn(page, [Shell]);
@@ -645,18 +628,9 @@ describe("Action Availability on a Node Host", () => {
       return undefined;
     };
     expect(listed(host, "Panel.close")).toMatchObject({ available: true });
-    expect(await instance("covered")).toMatchObject({
-      available: false,
-      reason:
-        'a click would not reach it; dialog "Cookie settings" is in the way',
-    });
     expect(await instance("frozen")).toMatchObject({
       available: false,
       reason: 'a click would not reach it; group "Frozen" is in the way',
-    });
-    expect(await instance("held")).toMatchObject({
-      available: false,
-      reason: "a click would not reach it",
     });
     expect(await instance("blocked")).toMatchObject({ available: true });
 
@@ -710,7 +684,7 @@ describe("Action Availability on a Node Host", () => {
 
   it("gives the reason without naming anything when nothing in the way has a role", async () => {
     const { host } = await observedPanel(
-      '<style>body { pointer-events: none }</style><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>'
+      '<div inert><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section></div>'
     );
 
     expect(listed(host, "Panel.act")).toMatchObject({
@@ -719,17 +693,6 @@ describe("Action Availability on a Node Host", () => {
     });
   });
 
-  it("names the element over the root's centre when several are in the way", async () => {
-    const { host } = await observedPanel(`
-      <section id="panel" style="position:absolute;left:0;top:0;width:300px;height:100px"><button>Act</button></section>
-      <div role="banner" aria-label="Top" style="position:absolute;left:0;top:0;width:300px;height:20px"></div>
-      <div role="dialog" aria-label="Middle" style="position:absolute;left:0;top:20px;width:300px;height:80px"></div>`);
-
-    expect(listed(host, "Panel.act")).toMatchObject({
-      available: false,
-      reason: 'a click would not reach it; dialog "Middle" is in the way',
-    });
-  });
   /** A rooted `Panel` whose `remove` its predicate judges, on a page showing `body`, observed. */
   async function observedRemovable(
     predicate: () => boolean | string,
@@ -947,90 +910,5 @@ describe("Action Availability on a Node Host", () => {
       host.tools.run("Message.recall", { id: draft } as never)
     ).rejects.toThrow(`Message "${draft}" is unavailable: Not sent yet.`);
     expect(host.pom.get(Outbox).items[0]!.recalled).toBe(false);
-  });
-
-  // A root below the fold shows nothing to hit-test when it is observed, so
-  // the call scrolls to it as its action would and tests it there (ADR-0062).
-  it("scrolls to a below-fold root the observation could not hit-test, and runs the action", async () => {
-    const acted = vi.fn();
-    const { page, host } = await observedPanel(
-      '<div style="height:3000px"></div><section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>',
-      acted
-    );
-    const scrollY = () => page.evaluate(() => window.scrollY);
-
-    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
-    expect(await scrollY()).toBe(0);
-    await host.tools.run("Panel.act", {
-      id: await idInTree(host, "Panel"),
-    } as never);
-    expect(acted).toHaveBeenCalledOnce();
-    expect(await scrollY()).toBeGreaterThan(0);
-  });
-
-  // Measuring a root under an overlay the app marked `data-ayme-exclude`
-  // marks the overlay for the hit test; the probe's own observer must not
-  // take that mark for page activity, or it would probe the page forever.
-  it("probes a root under an excluded overlay without the hit-test mark starting another probe", async () => {
-    let probes = 0;
-    class Panel {
-      readonly root: Locator;
-      constructor(page: Page) {
-        this.root = page.locator("#panel");
-      }
-      act() {}
-    }
-    // Asked once at each probe of the page: its calls count the probes.
-    ayme({
-      root: (panel: Panel) => {
-        probes += 1;
-        return panel.root;
-      },
-    })(Panel);
-    compiled(Panel, {
-      className: "Panel",
-      members: [root],
-      tools: [action("Panel.act", "Panel.act")],
-      components: [],
-    });
-    const page = await pageShowing(`
-      <section id="panel" style="position:fixed;left:0;top:0;width:200px;height:40px"><button>Act</button></section>
-      <chat-widget data-ayme-exclude style="position: fixed; inset: 0; pointer-events: none; z-index: 2147483647"></chat-widget>
-      <script>
-        document.querySelector("chat-widget").attachShadow({ mode: "closed" }).innerHTML =
-          '<style>:host([data-ayme-hit-test-through]) * { pointer-events: none !important }</style>' +
-          '<div style="position: fixed; inset: 0; pointer-events: auto; background: white"></div>';
-      </script>`);
-    const host = await hostOn(page, [Panel]);
-    await observePageObjects(host);
-    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
-
-    // `probed` counts the changes the page has not told yet and runs the
-    // probe due and at most one follow-up. Were the mark page activity, each
-    // probe would make another due, which the second `probed` would run.
-    await inPage(page).probed();
-    const settled = probes;
-    await inPage(page).probed();
-    expect(probes).toBe(settled);
-  });
-
-  it("refuses a call on a below-fold root covered where the scroll lands, naming the cover", async () => {
-    const acted = vi.fn();
-    const { page, host } = await observedPanel(
-      `
-      <div style="height:3000px"></div>
-      <section id="panel" aria-label="Panel" style="height:40px"><button>Act</button></section>
-      <div style="height:3000px"></div>
-      <div role="dialog" aria-label="Saving" style="position:fixed;left:0;right:0;top:30%;height:40%"></div>`,
-      acted
-    );
-
-    expect(listed(host, "Panel.act")).toMatchObject({ available: true });
-    const id = await idInTree(host, "Panel");
-    await expect(host.tools.run("Panel.act", { id } as never)).rejects.toThrow(
-      `Panel "${id}" is unavailable: a click would not reach it; dialog "Saving" is in the way.`
-    );
-    expect(acted).not.toHaveBeenCalled();
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 });

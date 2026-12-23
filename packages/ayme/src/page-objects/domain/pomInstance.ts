@@ -18,8 +18,8 @@ export type PredicateAnswer = {
 
 /**
  * Package-internal: what one observation of a Page Object Root found
- * (ADR-0062): whether it is on the page, whether a click would reach it,
- * and, for a present root a click would not reach, what is in the way. The
+ * (ADR-0062): whether it is on the page, whether the page leaves it open
+ * to a click, and, for a present root it blocks, what is in the way. The
  * runtime reports the measurement, never a kind of widget.
  */
 export type ObservedPomRoot = {
@@ -83,7 +83,7 @@ export type PomInstanceObservation = {
   rootCount?: number;
   /**
    * What each action's availability predicate answered, by method name.
-   * Asked only while the instance is present and a click would reach its
+   * Asked only while the instance is present and the page does not block its
    * root, if it has one; actions without one are absent.
    */
   predicates: ReadonlyMap<string, PredicateAnswer>;

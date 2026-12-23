@@ -372,15 +372,13 @@ describe("Page Object Root by option", () => {
 
     await drawer.evaluate((element) => {
       element.style.display = "";
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      );
+      document.body.insertAdjacentHTML("beforeend", "<dialog></dialog>");
+      document.querySelector("dialog")!.showModal();
     });
     await observePageObjects(host);
     expect(listed(host, "SideDrawer.open")).toMatchObject({
       available: false,
-      reason: "a click would not reach it",
+      reason: "a click would not reach it; dialog is in the way",
     });
     expect((await lookAtPage(host)).text).toContain("SideDrawer");
   });
@@ -557,21 +555,19 @@ describe("Page Object Root by option", () => {
     await host.tools.run("SideDrawer.open", { id } as never);
     expect(drawer.opened).toBe(1);
 
-    await page.evaluate(() =>
-      document.body.insertAdjacentHTML(
-        "beforeend",
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
-      )
-    );
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", "<dialog></dialog>");
+      document.querySelector("dialog")!.showModal();
+    });
     await observePageObjects(host);
     // A predicate asked now would name no element, so a call that asked it
     // would run unmeasured: the call measures at the root the observation
-    // found, under the overlay.
+    // found, behind the modal.
     anchor = page.locator("#nowhere");
     await expect(
       host.tools.run("SideDrawer.open", { id } as never)
     ).rejects.toThrow(
-      `SideDrawer "${id}" is unavailable: a click would not reach it.`
+      `SideDrawer "${id}" is unavailable: a click would not reach it; dialog is in the way.`
     );
     expect(drawer.opened).toBe(1);
 
@@ -617,8 +613,9 @@ describe("Page Object Root by option", () => {
   it("treats a model with a member named root and no option as root-less: tools listed while registered, no mark, no reach measurement", async () => {
     const page = await pageShowing(
       '<aside id="drawer" style="width:200px;height:100px">Menu</aside>' +
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+        '<dialog aria-label="Busy">Busy</dialog>'
     );
+    await page.evaluate(() => document.querySelector("dialog")!.showModal());
     class SideDrawer {
       constructor(readonly page: Page) {}
       get root() {
@@ -629,8 +626,8 @@ describe("Page Object Root by option", () => {
     compiled(SideDrawer, pageManifest("SideDrawer", [locator("root")]));
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
-    // The name anchors nothing: the element under the overlay is not a root
-    // a click must reach, and the page state does not mark it.
+    // The name anchors nothing: the element the dialog blocks is not a root,
+    // so it is not measured, and the page state does not mark it.
     expect(listed(host, "SideDrawer.open")).toEqual(
       expect.objectContaining({ available: true })
     );
@@ -689,8 +686,9 @@ describe("Page Object Root by option", () => {
   it("lists a root-less single child's tools while the Page Object it is reached through is present, with no mark and no reach measurement, and withdraws them with it", async () => {
     const page = await pageShowing(
       '<section id="shell" style="width:200px;height:100px"><div id="panel">Panel</div></section>' +
-        '<div id="overlay" style="position:fixed;inset:0;z-index:10"></div>'
+        '<dialog aria-label="Busy">Busy</dialog>'
     );
+    await page.evaluate(() => document.querySelector("dialog")!.showModal());
     class Panel {
       closed = false;
       constructor(readonly page: Page) {}
@@ -705,7 +703,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [Shell]);
     const shell = host.pom.get(Shell);
     await observePageObjects(host);
-    // The shell's root is under the overlay; the child has no root to
+    // The dialog blocks the shell's root; the child has no root to
     // measure at, so its tool is available, and its member named root is an
     // ordinary member.
     expect(listed(host, "Panel.close")).toEqual(

@@ -7,6 +7,5 @@ import type { Reach } from "../application/reach";
  * picks it unless a unit test hands its session another.
  */
 export const geometryReach: Reach = {
-  measureReachAtCall: (page, ref) =>
-    inPage(page).measureReach(ref, { atCall: true }),
+  measureReachAtCall: (page, ref) => inPage(page).measureReach(ref),
 };

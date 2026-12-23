@@ -18,8 +18,8 @@ export type { ReachMeasurement };
  */
 export type Reach = {
   /**
-   * Measures the element `ref` names for a call that clicks it: the call's
-   * own scroll is run first, so the hit test is where the click will land.
+   * Measures the element `ref` names as a call on it begins, without
+   * scrolling to it.
    */
   measureReachAtCall(page: Page, ref: string): Promise<ReachMeasurement>;
 };

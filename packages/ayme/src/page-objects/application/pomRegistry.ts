@@ -937,10 +937,10 @@ async function heldRoot(
 }
 
 /**
- * Performs a Page Object Action for a Run, on its Document. With a root, checks whether a click would
- * reach the root where the action would find it, as the Run's Reach
- * measures it (ADR-0062): the observation that listed the tool could not
- * tell for a root it had to scroll to.
+ * Performs a Page Object Action for a Run, on its Document. With a root,
+ * checks once more that the page does not block it, as the Run's Reach
+ * measures it (ADR-0062): a layer may have opened since the observation that
+ * listed the tool.
  */
 async function performPageObjectAction(
   driver: PageDriver,

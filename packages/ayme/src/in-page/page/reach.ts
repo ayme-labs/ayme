@@ -1,12 +1,12 @@
 // Stryker disable all
-// Reach (ADR-0062), measured in the document: whether a click on an element
-// would land, what blocks it, what it would hit instead. The in-page module
-// carries it, so Availability reads the same in the browser and in Node.
+// Reach (ADR-0062), measured in the document: whether an element shows, and
+// whether the page itself says that nothing under a layer takes a click. The
+// in-page module carries it, so Availability reads the same in the browser
+// and in Node.
 // Runs in the document, with nothing outside this file and what it imports.
 import {
   containsThroughShadow as contains,
   EXCLUDED_SUBTREE_SELECTOR,
-  HIT_TEST_THROUGH_ATTRIBUTE,
   parentElement,
   type ReachMeasurement,
 } from "../../shared";
@@ -16,18 +16,6 @@ import {
   isElementHiddenForAria,
   normalizeWhiteSpace,
 } from "virtual:ayme-aria-snapshot";
-import { hitTargetOf, type HitTarget } from "./hitTarget";
-
-/** `ReachMeasurement` before its elements are named. */
-type Measured = {
-  present: boolean;
-  available: boolean;
-  blocker?: Element;
-  hit?: Element;
-};
-
-const absent: Measured = { present: false, available: false };
-const reached: Measured = { present: true, available: true };
 
 type Rect = { left: number; right: number; top: number; bottom: number };
 /** Where the scroll containers stand: as now, or scrolled to centre the element. */
@@ -82,8 +70,8 @@ function layoutAncestors(element: Element) {
 
 /**
  * What blocks both every click on `element`, whatever covers it, and its
- * focus: the last opened native modal when the element is not in one, else
- * its inert ancestor.
+ * focus: when the element is in no open native modal, the last of them in
+ * document order, else its inert ancestor.
  */
 function blockingAncestor(element: Element): Element | undefined {
   const modals = openModals(element.ownerDocument);
@@ -117,8 +105,7 @@ function openModals(document: Document): Element[] {
  * (such as Radix) does instead of the native `:modal` or `inert`, hiding the
  * page's content from assistive technology and turning off its pointer
  * events. While nothing it renders turns them back on, it blocks every
- * click on `element` wherever `element` is scrolled, so an element out of
- * view is judged by it without the scroll a hit test would need.
+ * click on `element` wherever `element` is scrolled.
  */
 function hiddenBehindLayer(element: Element): Element | undefined {
   let hidden: Element | undefined;
@@ -174,137 +161,19 @@ function describe(element: Element): string | undefined {
 }
 
 /**
- * The reach of this document's elements. Each measurement takes an element
- * as shown: a caller that needs it visible checks that first.
+ * The reach of `element`, see `ReachMeasurement`. It takes the element as
+ * shown: a caller that needs it visible checks that first.
  */
-export function createReach() {
-  const named = (measured: Measured, element: Element): ReachMeasurement => {
-    const { present, available, blocker, hit } = measured;
-    // The blocker stands alone; else the nearest that can be named.
-    const inTheWay = blocker
-      ? describe(blocker)
-      : hit && firstDescribed(walkedUp(hit, element));
-    return {
-      present,
-      available,
-      ...(inTheWay !== undefined ? { inTheWay } : {}),
-    };
-  };
-
+export function measureReach(element: Element): ReachMeasurement {
+  if (!isPresent(element)) return { present: false, available: false };
+  const blocker = blockingAncestor(element) ?? hiddenBehindLayer(element);
+  if (!blocker) return { present: true, available: true };
+  const inTheWay = describe(blocker);
   return {
-    /**
-     * Measures `element` for offering it, see `ReachMeasurement`: the hit
-     * test is at the point a click on it would use.
-     */
-    measure(element: Element): ReachMeasurement {
-      return named(measureCurrent(element), element);
-    },
-    /**
-     * The first part of measuring `element` for a call that clicks it: what
-     * can be told before the call's own scroll, or `"scroll"` when the
-     * click scrolls first and `measureAfterScroll` is to follow. The scroll
-     * moves an element only partly shown, too, until its nearest edge shows,
-     * and the click's point moves with it.
-     */
-    measureBeforeScroll(element: Element): ReachMeasurement | "scroll" {
-      const shown = shownParts(element, "current");
-      if (!isPresent(element, shown)) return named(absent, element);
-      const blocker =
-        blockingAncestor(element) ??
-        (clickTarget(element, shown) ? undefined : hiddenBehindLayer(element));
-      if (blocker)
-        return named({ present: true, available: false, blocker }, element);
-      return "scroll";
-    },
-    /**
-     * The measurement of `element` once the call's own scroll has run: the
-     * point is final, so it is tested wherever it lies, in a part the
-     * clipping takes out as well.
-     */
-    measureAfterScroll(element: Element): ReachMeasurement {
-      return named(inTheWay(element, hitTargetOf(element)), element);
-    },
+    present: true,
+    available: false,
+    ...(inTheWay !== undefined && { inTheWay }),
   };
-}
-
-function measureCurrent(element: Element): Measured {
-  const shown = shownParts(element, "current");
-  if (!isPresent(element, shown)) return absent;
-  const blocker = blockingAncestor(element);
-  if (blocker) return { present: true, available: false, blocker };
-  const target = clickTarget(element, shown);
-  const layer = target ? undefined : hiddenBehindLayer(element);
-  if (layer) return { present: true, available: false, blocker: layer };
-  return inTheWay(element, target);
-}
-
-/**
- * Where a click on `element` would land and what it would hit, when that
- * point is in a part of the element `shown` now; undefined when it is not,
- * so there is nothing to test yet: the click scrolls there first.
- */
-function clickTarget(
-  element: Element,
-  shown: readonly Rect[]
-): HitTarget | undefined {
-  const target = hitTargetOf(element);
-  return target &&
-    shown.some(
-      ({ left, right, top, bottom }) =>
-        target.point.x >= left &&
-        target.point.x < right &&
-        target.point.y >= top &&
-        target.point.y < bottom
-    )
-    ? target
-    : undefined;
-}
-
-/**
- * The measurement `target`, the hit test on `element`, makes of a present
- * element: in the way is what the click would hit instead. A runtime action
- * goes through an excluded subtree, so a hit on one is what the same test
- * finds with that subtree out of hit testing.
- */
-function inTheWay(element: Element, target: HitTarget | undefined): Measured {
-  let hit = target?.hit;
-  const host = hit && excludedSubtreeOf(hit);
-  if (host) hit = withoutHitTesting(host, () => hitTargetOf(element))?.hit;
-  return hit ? { present: true, available: false, hit } : reached;
-}
-
-/** The description of the first of `elements` that has one. */
-function firstDescribed(elements: readonly Element[]): string | undefined {
-  for (const element of elements) {
-    const described = describe(element);
-    if (described !== undefined) return described;
-  }
-  return undefined;
-}
-
-/**
- * `hit` and its ancestors up to the first that holds `element`, or `hit`
- * alone when it holds `element` itself, as `element`'s own ancestor does when
- * nothing else takes the click, or is an open native modal.
- */
-function walkedUp(hit: Element, element: Element): Element[] {
-  if (contains(hit, element) || isModal(hit)) return [hit];
-  const elements: Element[] = [];
-  for (
-    let node: Element | null = hit;
-    node && !contains(node, element);
-    node = parentElement(node)
-  )
-    elements.push(node);
-  return elements;
-}
-
-function isModal(element: Element): boolean {
-  try {
-    return element.matches(":modal");
-  } catch {
-    return false;
-  }
 }
 
 function excludedSubtreeOf(element: Element): Element | undefined {
@@ -314,48 +183,27 @@ function excludedSubtreeOf(element: Element): Element | undefined {
 }
 
 /**
- * `measure()` while `host`, the root of an excluded subtree, carries the mark
- * on which its client's own stylesheet takes everything in it out of hit
- * testing, then as it was. The mark is an attribute because the host's styles
- * outrank the page's.
+ * Whether some part of `element` shows now, or would once its scroll
+ * containers and the viewport scrolled it to their centre.
  */
-function withoutHitTesting<R>(host: Element, measure: () => R): R {
-  const marked = host.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  host.setAttribute(HIT_TEST_THROUGH_ATTRIBUTE, "");
-  try {
-    return measure();
-  } finally {
-    if (!marked) host.removeAttribute(HIT_TEST_THROUGH_ATTRIBUTE);
-  }
+function isPresent(element: Element): boolean {
+  return shows(element, "current") || shows(element, "center");
 }
 
 /**
- * Whether some part of `element` shows now (`shown`, its parts that do), or
- * would once its scroll containers and the viewport scrolled it to their
- * centre.
- */
-function isPresent(element: Element, shown: readonly Rect[]): boolean {
-  return shown.length > 0 || shownParts(element, "center").length > 0;
-}
-
-/**
- * The parts of `element`'s boxes the viewport shows with its scroll
+ * Whether the viewport shows a part of `element`'s boxes with its scroll
  * containers at `alignment`, through their clipping. The boxes are its own,
  * or for an element that renders none (such as `display: contents`) its
  * rendered descendants', each clipped and scrolled by that descendant's own
  * ancestors, which a positioned one escapes.
  */
-function shownParts(element: Element, alignment: ScrollAlignment): Rect[] {
-  if (!element.isConnected || !element.ownerDocument.defaultView) return [];
-  return renderedBoxes(element).flatMap(({ source, box }) => {
-    const rect = scrolledIntoView(
-      source,
-      box,
-      layoutAncestors(source),
-      alignment
-    );
-    return rect ? [rect] : [];
-  });
+function shows(element: Element, alignment: ScrollAlignment): boolean {
+  if (!element.isConnected || !element.ownerDocument.defaultView) return false;
+  return renderedBoxes(element).some(
+    ({ source, box }) =>
+      scrolledIntoView(source, box, layoutAncestors(source), alignment) !==
+      undefined
+  );
 }
 
 /**
