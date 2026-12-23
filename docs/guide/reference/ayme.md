@@ -88,14 +88,15 @@ A `present` or `root` that throws leaves its Page Object absent, and an `availab
 `present` answers whether the Page Object is on the page now. While it returns `true`, the model's tools are listed. While it returns `false`, they are withdrawn, and none of the model's parts are listed.
 
 ```ts
-const onPage = (self: AppPage) =>
-  new URL(self.page.url()).pathname === self.path;
+const onPage = async (self: AppPage) =>
+  new URL(self.page.url()).pathname === self.path &&
+  (await self.landmark.isVisible());
 
 @ayme({ present: onPage })
 export abstract class AppPage { … }
 ```
 
-Every page that extends `AppPage` is then present while the URL's path is its `path`.
+Every page that extends `AppPage` is then present while the URL's path is its `path` and its `landmark`, an element only the real page renders, is visible. The URL alone cannot tell the page from a no-access or error screen at the same URL: see [Page Object Models](../guides/ayme-page-objects.md#ayme).
 
 | The model declares | It is present                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |

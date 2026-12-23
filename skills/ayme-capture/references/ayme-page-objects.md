@@ -23,20 +23,23 @@ A bare member is a Locator, `[]` marks a collection, `: Model` a child Page Obje
 `@ayme` marks a class as a Page Object Model. A model's tools are listed only while it is on the page, and its options say when.
 
 **`present`** says when a page is on the page: a function that gets the live Page Object as `self` and answers `true` or `false`.
-Write it once, on a page base class that checks the URL, so every page is present on its route and its tools follow the user's navigation:
+Write it once, on a page base class that checks the URL and a landmark, one element only the real page renders. Every page is then present on its route, and its tools follow the user's navigation:
 
 ```ts
 import { ayme } from "@ayme-dev/ayme";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-const onPage = (self: AppPage) =>
-  new URL(self.page.url()).pathname === self.path;
+const onPage = async (self: AppPage) =>
+  new URL(self.page.url()).pathname === self.path &&
+  (await self.landmark.isVisible());
 
 @ayme({ present: onPage })
 export abstract class AppPage {
   readonly page: Page;
   // Below a field: see Errors, "Playwright tests do not load".
   abstract readonly path: string;
+  // One element only this page renders, by a test id or CSS that matches it alone.
+  abstract get landmark(): Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -45,8 +48,16 @@ export abstract class AppPage {
 
 export class ProjectsPage extends AppPage {
   readonly path = "/projects";
+
+  get landmark() {
+    return this.page.getByTestId("projects-heading");
+  }
 }
 ```
+
+The landmark tells the page from another screen the app shows at the same URL, such as "You have no access to this workspace" or an error screen. If `present` checked the URL alone, the page's tools would stay listed there, and a call would wait for controls that screen does not have.
+
+Pick an element the page shows in all its states, such as its main heading, and locate it by a test id or by CSS that matches it alone: with two matches `isVisible()` throws, and the page is absent. A role locator such as `getByRole("heading")` stops matching while an open dialog sets `aria-hidden` on the rest of the page, as Radix and reka-ui dialogs do, and the page would then be absent together with the dialog it holds.
 
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
 
@@ -55,7 +66,7 @@ Ask only with reads that answer at once, such as `isVisible()`, `count()` or `al
 A path with `:name` segments, such as `/projects/:id`, never equals the URL's path. Compare it segment by segment instead, or call your router's matcher:
 
 ```ts
-const onPage = (self: AppPage) => {
+const isAtPath = (self: AppPage) => {
   const want = self.path.split("/");
   const have = new URL(self.page.url()).pathname.split("/");
   return (
@@ -65,6 +76,9 @@ const onPage = (self: AppPage) => {
     )
   );
 };
+
+const onPage = async (self: AppPage) =>
+  isAtPath(self) && (await self.landmark.isVisible());
 ```
 
 `present` and all other Page Object Code, which is every predicate, child getter and method, and constructor ayme runs, run in Node in a Session. Browser-only globals such as `window` and `document` don't belong there, and neither does `URLPattern`, which Node lacks before 24: read the URL with `URL`, as above, and match it with a string or a RegExp. A throw there leaves its Page Object absent, and [Errors](https://github.com/ayme-labs/ayme/blob/main/docs/guide/reference/errors.md#a-page-object-has-no-tools) says where ayme reports it.
@@ -109,7 +123,7 @@ A model without `present` or `root` follows something else:
   description: "Projects of the current workspace, visible to every member.",
 })
 export class ProjectsPage extends AppPage {
-  readonly path = "/projects";
+  // path and landmark, as above
 }
 ```
 
@@ -221,7 +235,7 @@ Declare a locator as a getter, and a child page object built from `this.page` or
 
 ```ts
 export class ProjectsPage extends AppPage {
-  readonly path = "/projects";
+  // path and landmark, as above
 
   @ayme.child
   get newProjectButton() {
