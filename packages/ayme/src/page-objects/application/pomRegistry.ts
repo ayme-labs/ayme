@@ -103,12 +103,6 @@ export type RegisteredPom = {
   tools: readonly RegisteredPomTool[];
 };
 
-export type RegisteredPomRoot = {
-  mark: string;
-  /** The Structural Ref the root's element has now. */
-  ref: string;
-};
-
 type ObservedRegisteredPom = Omit<RegisteredPom, "tools"> & {
   pomClass: object;
   /**
@@ -409,26 +403,6 @@ export function createPomRegistry(
   }
 
   /**
-   * Each present Page Object Root the registered Page Objects found, with
-   * the mark its Page Object gives it and the Structural Ref its element has
-   * now. A root that is not on the page has none.
-   */
-  async function listRegisteredPomRoots(): Promise<RegisteredPomRoot[]> {
-    await probeRegisteredPomMembers();
-    const found = [...registeredPoms].flatMap((registration) =>
-      (registration.instances ?? []).flatMap(({ className, root, present }) =>
-        present && root?.present && root.ref
-          ? [{ mark: className, ref: root.ref }]
-          : []
-      )
-    );
-    const current = await driver.currentRefs(found.map(({ ref }) => ref));
-    return found.flatMap(({ mark }, index) =>
-      current[index] ? [{ mark, ref: current[index]! }] : []
-    );
-  }
-
-  /**
    * Package-internal: the Page Object id of each Page Object `roots` name
    * by its class and the Structural Ref of its root, in the order given. A
    * Page Object read for the first time gets the next id; one whose
@@ -665,7 +639,6 @@ export function createPomRegistry(
     inOneChange,
     listAvailablePomTools,
     listRootedToolInstances,
-    listRegisteredPomRoots,
     listRegisteredPomTargets,
     listRegisteredPomTools,
     listRegisteredPoms,

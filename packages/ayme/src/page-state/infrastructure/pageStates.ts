@@ -101,8 +101,8 @@ export function configurePageStateIgnoreOf(
 /** One page's Page State Session and the captures it makes. */
 export type PageStateStore = {
   readonly session: PageStateSession;
-  /** A capture of the page; it reads the page once `ready` resolves. */
-  look(ready?: () => Promise<void>): Promise<PageStateLook>;
+  /** A capture of the page. */
+  look(): Promise<PageStateLook>;
 };
 
 const stores = new WeakMap<Page, PageStateStore>();
@@ -151,20 +151,14 @@ function createStore(page: Page, host: PageStateHost): PageStateStore {
       ignores: read.ignore ? [await filterInput(read.ignore, IGNORE_KEY)] : [],
     };
   }
-  const captureWith = async (
-    keep?: readonly string[],
-    ready?: () => Promise<void>
-  ) => {
-    const inputs = await elementInputs();
-    await ready?.();
-    return host.capture(inputs, keep);
-  };
+  const captureWith = async (keep?: readonly string[]) =>
+    host.capture(await elementInputs(), keep);
   const session = new PageStateSession(captureWith, {
     begin: () => host.begin(),
   });
   host.bind();
   return {
     session,
-    look: (ready) => session.look({ ready }),
+    look: () => session.look(),
   };
 }
