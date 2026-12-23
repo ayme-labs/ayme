@@ -28,7 +28,6 @@ export function transpilePomModule(
       module: ts.ModuleKind.ESNext,
       experimentalDecorators: true,
       useDefineForClassFields: true,
-      verbatimModuleSyntax: true,
     },
   });
   const errors = result.diagnostics?.filter(
