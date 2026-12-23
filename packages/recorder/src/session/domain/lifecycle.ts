@@ -876,11 +876,7 @@ function browserTold(state: LifecycleState, happening: BrowserSignal): Step {
     case "inputsNotRecorded":
       return inputsNotRecorded(state, happening);
     case "requestFailed":
-      // The storage state is saved once the recording is over: its failure
-      // is no failure of a recording's request.
-      return happening.request.kind === "saveStorage"
-        ? storageNotSaved(state, happening.reason)
-        : failed(state, happening.request, happening.reason);
+      return requestFailed(state, happening.request, happening.reason);
     case "traceStopped":
       return writePackage(state, happening.trace);
     case "traceDiscarded":
@@ -3197,6 +3193,24 @@ function release(inputs: readonly Input[]): ToDo[] {
     }));
 }
 
+/** What is asked once the recording is over fails no request of a
+ * recording. */
+function requestFailed(
+  state: LifecycleState,
+  request: BrowserRequest,
+  reason: string
+): Step {
+  switch (request.kind) {
+    case "saveStorage":
+      return storageNotSaved(state, reason);
+    case "closePages":
+      // The recorder has ended: the pages stay open until the browser closes.
+      return stay(state);
+    default:
+      return failed(state, request, reason);
+  }
+}
+
 /**
  * The browser could not carry out a request, and no other answer to it
  * comes. Nothing may wait for one: each request has what follows when it
@@ -3204,7 +3218,7 @@ function release(inputs: readonly Input[]): ToDo[] {
  */
 function failed(
   state: LifecycleState,
-  request: Exclude<BrowserRequest, { kind: "saveStorage" }>,
+  request: Exclude<BrowserRequest, { kind: "saveStorage" | "closePages" }>,
   reason: string
 ): Step {
   switch (request.kind) {
@@ -3235,9 +3249,6 @@ function failed(
     case "letInputsThrough":
       // The page goes on holding what follows: each key it holds is told
       // of, passed on, and lets the page through once more.
-      return stay(state);
-    case "closePages":
-      // The recorder has ended: the pages stay open until the browser closes.
       return stay(state);
     // Assert visibility.
     case "pick":
