@@ -125,6 +125,25 @@ describe("waitForSettled", () => {
       });
     });
 
+    it("resolves stable false at the deadline when something new is always under way", async () => {
+      const { activity, clock, advance } = createHarness();
+      const result = waitForSettled({
+        activity: { ...activity, underWay: () => [10] },
+        clock,
+        quietMs: 250,
+        deadlineMs: 2_000,
+      });
+
+      for (let at = 0; at < 2_000; at += 10) await advance(10);
+
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(result).resolves.toEqual({
+        stable: false,
+        reason: "deadline",
+        settledAfterMs: 2_000,
+      });
+    });
+
     it("restarts the quiet window from activity that comes before the end it was told of", async () => {
       const { result, ends, emit, advance } = waitingOn(1_500);
 
