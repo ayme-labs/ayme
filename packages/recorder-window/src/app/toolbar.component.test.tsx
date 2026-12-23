@@ -2,6 +2,7 @@ import type {
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  ThemePreference,
   ToolbarMessage,
 } from "@ayme-dev/recorder/contract";
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
@@ -46,12 +47,24 @@ function scriptedPage() {
   const sent: RecorderCommand[] = [];
   let latest: RecorderUpdate | undefined;
   let revision = 0;
+  let theme: ThemePreference = "system";
   const waiting = new Set<() => void>();
+  const wakeAll = () => {
+    for (const wake of [...waiting]) {
+      waiting.delete(wake);
+      wake();
+    }
+  };
   const asked = { updates: 0 };
   const call: ToolbarCall = async (message: ToolbarMessage) => {
     if (message.kind === "send") {
       sent.push(message.command);
       return "applied";
+    }
+    if (message.kind === "theme") {
+      while (theme === message.after)
+        await new Promise<void>((resolve) => waiting.add(resolve));
+      return theme;
     }
     asked.updates += 1;
     // The toolbar pulls the first update above the newest it heard.
@@ -74,10 +87,12 @@ function scriptedPage() {
           ...state,
         },
       } as unknown as RecorderUpdate;
-      for (const wake of [...waiting]) {
-        waiting.delete(wake);
-        wake();
-      }
+      wakeAll();
+    },
+    /** The window is on this theme from now on. */
+    showTheme(next: ThemePreference) {
+      theme = next;
+      wakeAll();
     },
   };
 }
@@ -248,8 +263,7 @@ describe("the toolbar", () => {
     const { call, tell } = scriptedPage();
     mount(call);
     tell({ phase: "notRecording", commands: ["record"] });
-    const dark = () =>
-      toolbar.root.evaluate((root) => root.closest(".dark") !== null);
+    const dark = () => toolbar.isDark();
 
     await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
     expect(await dark()).toBe(true);
@@ -257,6 +271,23 @@ describe("the toolbar", () => {
     await expect.poll(dark).toBe(false);
     system.set(true);
     await expect.poll(dark).toBe(true);
+  });
+
+  it("shows the theme the window is on, and the system's scheme again once the window does", async () => {
+    const system = scheme(false);
+    const { call, tell, showTheme } = scriptedPage();
+    mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    expect(await toolbar.isDark()).toBe(false);
+
+    showTheme("dark");
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+    system.set(true);
+    showTheme("light");
+    await expect.poll(() => toolbar.isDark()).toBe(false);
+    showTheme("system");
+    await expect.poll(() => toolbar.isDark()).toBe(true);
   });
 
   it("shows a press, its states and that it is busy without the page, or what the recorder watches of it, telling", async () => {
