@@ -24,62 +24,6 @@ export type StructuralVisitSnapshot = {
   urls: string[];
 };
 
-function nextVisitBoundaryIndex(
-  entries: ReadonlyArray<StructuralTimelineEntry>,
-  fromIndex: number
-): number {
-  const pageId = entries[fromIndex]?.pageId;
-  for (let index = fromIndex + 1; index < entries.length; index += 1) {
-    const entry = entries[index]!;
-    if (
-      entry.kind === "navigation" &&
-      entry.startedVisitId !== undefined &&
-      entry.pageId === pageId
-    )
-      return index;
-  }
-  return entries.length;
-}
-
-function collectVisitUrls(
-  entries: ReadonlyArray<StructuralTimelineEntry>,
-  openingIndex: number
-): string[] {
-  const opening = entries[openingIndex];
-  if (opening?.kind !== "navigation")
-    throw new Error("Expected a visit-opening navigation entry.");
-  const urls = [opening.toUrl];
-  const endIndex = nextVisitBoundaryIndex(entries, openingIndex);
-  for (let index = openingIndex + 1; index < endIndex; index += 1) {
-    const entry = entries[index]!;
-    if (
-      entry.kind !== "navigation" ||
-      entry.startedVisitId !== undefined ||
-      entry.pageId !== opening.pageId
-    )
-      continue;
-    if (!urls.includes(entry.toUrl)) urls.push(entry.toUrl);
-  }
-  return urls;
-}
-
-function deriveVisitsFromEntries(
-  entries: ReadonlyArray<StructuralTimelineEntry>
-): StructuralVisitSnapshot[] {
-  const visits: StructuralVisitSnapshot[] = [];
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index]!;
-    if (entry.kind !== "navigation" || entry.startedVisitId === undefined)
-      continue;
-    visits.push({
-      id: entry.startedVisitId,
-      pageId: entry.pageId,
-      urls: collectVisitUrls(entries, index),
-    });
-  }
-  return visits;
-}
-
 export function normalizeNavigationUrl(raw: string): string {
   try {
     return new URL(raw).href;
@@ -124,36 +68,15 @@ export type StructuralObservationEntry = {
   readonly tree: StructuralTreeEvidence;
 };
 
-export type StructuralTimelineEntry = StructuralNavigationEntry;
-
-/**
- * A session-wide store of navigations, visit starts among them, kept in the order of their
- * monotonic `at` timestamp. Observations go to the identity ledger only.
- */
+/** The latest URL of each page of a session, which decides whether the next one starts a Visit. */
 export class StructuralTimeline {
-  private readonly _entries: StructuralTimelineEntry[] = [];
-
-  visits(): ReadonlyArray<StructuralVisitSnapshot> {
-    return deriveVisitsFromEntries(this._entries);
-  }
+  private readonly _latestUrls = new Map<PageId, string>();
 
   latestNavigationUrlForPage(pageId: PageId): string | null {
-    let latest: string | null = null;
-    for (const entry of this._entries) {
-      if (entry.kind !== "navigation" || entry.pageId !== pageId) continue;
-      latest = entry.toUrl;
-    }
-    return latest;
+    return this._latestUrls.get(pageId) ?? null;
   }
 
-  recordNavigation<T extends StructuralNavigationEntry>(entry: T): T {
-    this._insert(entry);
-    return entry;
-  }
-
-  private _insert(entry: StructuralTimelineEntry): void {
-    let index = this._entries.length;
-    while (index > 0 && this._entries[index - 1]!.at > entry.at) index -= 1;
-    this._entries.splice(index, 0, entry);
+  recordNavigation(entry: StructuralNavigationEntry): void {
+    this._latestUrls.set(entry.pageId, entry.toUrl);
   }
 }

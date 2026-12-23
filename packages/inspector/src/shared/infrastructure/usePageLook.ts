@@ -4,11 +4,13 @@ import type {
   InspectorLook,
   InspectorPageObject,
   InspectorRootedInstance,
+  InspectorState,
   InspectorTarget,
   PomDefinition,
   ProjectedStructuralNodeForest,
 } from "@ayme-dev/ayme/inspector";
 
+import { pageObjectsToolName } from "../domain";
 import {
   inspectorClient,
   type InspectorClient,
@@ -57,7 +59,7 @@ const EXTERNAL_POLL_MS = 1500;
  * page through the Inspector contract, and that one look feeds the member
  * mapping (the structure is built from it) and, through `onLook`, the
  * highlights. Page changes, input, focus and registry changes schedule
- * refreshes.
+ * refreshes, which wait for the Run under way to end.
  */
 export function usePageLook({
   onLook,
@@ -113,6 +115,12 @@ export function usePageLook({
 
   const [scheduler] = useState(() => createRefreshScheduler(() => look()));
   const refreshPageState = useCallback(() => scheduler.request(), [scheduler]);
+
+  // A look shares the page's main thread with the Run's own reads of the page,
+  // so one that lands inside a Run makes its Caller wait. The first look does
+  // not wait: until it lands the Inspector shows a page with nothing on it.
+  const held = pageState.capturedAt !== undefined && runUnderWay(state);
+  useEffect(() => scheduler.hold(held), [held, scheduler]);
 
   // The registry changes, and with it the look: a Page Object registered,
   // unregistered or with new definitions. Also at mount, for the first look.
@@ -200,6 +208,22 @@ async function lookAtPage(client: InspectorClient): Promise<Look> {
       ])
     ),
   };
+}
+
+/**
+ * Whether ayme runs a tool of its own on the page now: a Page Object Tool, or
+ * the read behind an agent's listing. A WebMCP Tool's Run does not count:
+ * ayme reads no page for it, and it may never end.
+ */
+function runUnderWay({ runs, pageObjects }: InspectorState) {
+  return runs.some(
+    ({ status, tool }) =>
+      status === "running" &&
+      (tool === pageObjectsToolName ||
+        pageObjects.some(({ tools }) =>
+          tools.some(({ name }) => name === tool)
+        ))
+  );
 }
 
 const INSPECTOR_HOST = "[data-ayme-inspector-host]";

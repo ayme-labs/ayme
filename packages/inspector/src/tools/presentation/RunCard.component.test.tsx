@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page as browserPage } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
@@ -100,7 +101,8 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
     )
   );
   const card = new RunCardPart(
-    page.getByRole("form", { name: props.tool.action, exact: true })
+    page.getByRole("form", { name: props.tool.action, exact: true }),
+    page.locator("[data-ayme-inspector-portal]")
   );
   return { card, onRun, onShowRun };
 }
@@ -521,6 +523,390 @@ describe("the typed form", () => {
   });
 });
 
+describe("choices and defaults", () => {
+  const order: RunnableTool = {
+    name: "add_topping",
+    action: "add_topping",
+    present: true,
+    available: true,
+    argumentsSchema: {
+      type: "object",
+      properties: {
+        size: { type: "string", enum: ["Small", "Medium", "Large"] },
+        crust: { type: "string", enum: ["Thin", "Deep"], default: "Deep" },
+        note: { type: "string", default: "none" },
+        count: { type: "integer", default: 2 },
+        sliced: { type: "boolean", default: true },
+        extras: {
+          type: "array",
+          items: { type: "string", enum: ["Ham", "Corn"], default: "Corn" },
+        },
+      },
+    },
+  };
+  const defaults = { crust: "Deep", note: "none", count: 2, sliced: true };
+
+  /** The options a dropdown offers, read from its open list. */
+  const optionsOf = async (card: RunCardPart, path: string) => {
+    await card.field(path).click();
+    await card.options(path).first().waitFor();
+    const options = await card.options(path).allTextContents();
+    await card.options(path).first().press("Escape");
+    await expect.poll(() => card.options(path).count()).toBe(0);
+    return options;
+  };
+  const chosen = (field: ReturnType<RunCardPart["field"]>) =>
+    field.textContent();
+  /** What assistive technology hears after a control's name and value. */
+  const description = (field: ReturnType<RunCardPart["field"]>) =>
+    field.evaluate((control) => {
+      const id = control.getAttribute("aria-describedby");
+      // The card's root is a shadow root, which keeps its ids to itself.
+      const root = control.getRootNode() as ShadowRoot;
+      return id && (root.getElementById(id)?.textContent ?? "nothing");
+    });
+
+  it("leaves a dropdown's options out of its label, and says when nothing is chosen", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+
+    await expect.poll(() => chosen(card.field("size"))).toBe("Not set");
+    expect(await optionsOf(card, "size")).toEqual([
+      "Not set",
+      "Small",
+      "Medium",
+      "Large",
+    ]);
+    expect(await card.root.textContent()).not.toContain("Small | Medium");
+    expect(await description(card.field("size"))).toBe("optional");
+  });
+
+  it("starts on the stated defaults, marked as such, and runs with what it shows", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await expect.poll(() => chosen(card.field("crust"))).toBe("Deep");
+    expect(await card.field("note").inputValue()).toBe("none");
+    expect(await card.field("count").inputValue()).toBe("2");
+    expect(await card.field("sliced").isChecked()).toBe(true);
+    expect(await description(card.field("crust"))).toBe("optional · default");
+    expect(await description(card.field("note"))).toBe("optional · default");
+    expect(await description(card.field("count"))).toBe("optional · default");
+    expect(await description(card.field("sliced"))).toBe("default");
+
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(defaults);
+
+    await card.jsonSwitch.click();
+    expect(JSON.parse(await card.jsonEditor.inputValue())).toEqual(defaults);
+  });
+
+  it("shows the way back to a default once another value is given", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.fill({ crust: "Thin", note: "", sliced: false });
+
+    expect(await optionsOf(card, "crust")).toEqual([
+      "Not set",
+      "Thin",
+      "Deep (default)",
+    ]);
+    expect(await description(card.field("crust"))).toBe("optional");
+    expect(await card.field("note").getAttribute("placeholder")).toBe(
+      "Default: none"
+    );
+    expect(await card.field("count").getAttribute("placeholder")).toBe(
+      "Default: 2"
+    );
+    expect(await description(card.field("sliced"))).toBeNull();
+
+    await card.runButton.click();
+    // An emptied field is left out; an unticked box is not, since the tool would take it as ticked.
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      crust: "Thin",
+      count: 2,
+      sliced: false,
+    });
+
+    await card.fill({ crust: "Deep" });
+    expect(await chosen(card.field("crust"))).toBe("Deep");
+  });
+
+  it("leaves a dropdown out of the arguments when it is set back to Not set", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.choose("crust", "Not set");
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      note: "none",
+      count: 2,
+      sliced: true,
+    });
+  });
+
+  it("promises no default for an emptied required field", async () => {
+    const { card } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: { ...order.argumentsSchema, required: ["note"] },
+      },
+      head: false,
+    });
+
+    await expect.poll(() => card.field("note").inputValue()).toBe("none");
+    expect(await card.field("note").getAttribute("placeholder")).toBeNull();
+    expect(await description(card.field("note"))).toBe("default");
+  });
+
+  it("asks a required choice for one of its options, and has no note without a default", async () => {
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: {
+          type: "object",
+          properties: {
+            size: { type: "string", enum: ["Small", "Large"] },
+            count: { type: "integer" },
+            agreed: { type: "boolean" },
+            gift: { type: "boolean" },
+            tags: { type: "array", items: { type: "string" } },
+          },
+          required: ["size", "agreed"],
+        },
+      },
+      head: false,
+    });
+
+    await expect.poll(() => chosen(card.field("size"))).toBe("Small");
+    expect(await optionsOf(card, "size")).toEqual(["Small", "Large"]);
+    expect(await description(card.field("size"))).toBeNull();
+    expect(await description(card.field("gift"))).toBeNull();
+    expect(await card.field("count").getAttribute("placeholder")).toBeNull();
+
+    for (const box of ["agreed", "gift"]) {
+      await card.field(box).check();
+      await card.field(box).uncheck();
+    }
+    await card.root
+      .getByRole("button", { name: "Add to tags", exact: true })
+      .click();
+    expect(await card.root.textContent()).toContain("tagsstring[]optional");
+    await card.runButton.click();
+    // Without a default, an unticked optional box is left out.
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({
+      size: "Small",
+      agreed: false,
+      tags: [""],
+    });
+
+    await card.fillJson("{}");
+    await card.formSwitch.click();
+    await expect.poll(() => chosen(card.field("size"))).toBe("Not set");
+    expect(await optionsOf(card, "size")).toEqual([
+      "Not set",
+      "Small",
+      "Large",
+    ]);
+  });
+
+  it("shows what the JSON editor left out or got wrong as it will be sent", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.fillJson('{ "crust": "Stuffed" }');
+    await card.formSwitch.click();
+
+    await expect
+      .poll(() => chosen(card.field("crust")))
+      .toBe('Not an option: "Stuffed"');
+    expect(await card.field("sliced").isChecked()).toBe(false);
+    expect(await description(card.field("sliced"))).toBe("Default: true");
+    expect(onRun).not.toHaveBeenCalled();
+  });
+
+  it("keeps a value that is no option when its entry is picked again", async () => {
+    const { card, onRun } = renderCard({ tool: order, head: false });
+
+    await card.fillJson('{ "crust": "Stuffed" }');
+    await card.formSwitch.click();
+    await card.choose("crust", 'Not an option: "Stuffed"');
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({ crust: "Stuffed" });
+  });
+
+  it("sends an option as the type it is, and tells apart two that print the same", async () => {
+    const options = [1, "1", true, "true", null];
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: {
+          type: "object",
+          properties: { level: { enum: options } },
+          required: ["level"],
+        },
+      },
+      head: false,
+    });
+
+    for (const [at, option] of options.entries()) {
+      await card.field("level").click();
+      await card.options("level").nth(at).click();
+      await card.runButton.click();
+      expect(onRun).toHaveBeenLastCalledWith({ level: option });
+    }
+  });
+
+  it("is on an option when it opens again before it has faded out", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+    const focused = page.locator("[role=option]:focus");
+
+    await card.field("crust").press("ArrowDown");
+    await expect.poll(() => focused.textContent()).toBe("Deep");
+    await focused.press("Escape");
+    await card.field("crust").press("ArrowDown");
+
+    await expect.poll(() => focused.textContent()).toBe("Deep");
+    await focused.press("ArrowUp");
+    await expect.poll(() => focused.textContent()).toBe("Thin");
+  });
+
+  it("scrolls a long list inside a small window, open at the chosen option", async () => {
+    const { innerWidth, innerHeight } = window;
+    await browserPage.viewport(520, 320);
+    onTestFinished(() => browserPage.viewport(innerWidth, innerHeight));
+    const sauces = Array.from(
+      { length: 26 },
+      (_, at) =>
+        `${String.fromCodePoint(97 + at)}. ${"slow-roasted ".repeat(8)}sauce`
+    );
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: {
+          type: "object",
+          properties: { sauce: { enum: sauces, default: sauces[20] } },
+        },
+      },
+      head: false,
+    });
+    const boxOf = async (locator: ReturnType<RunCardPart["field"]>) => {
+      const box = (await locator.boundingBox())!;
+      return { ...box, bottom: box.y + box.height, right: box.x + box.width };
+    };
+
+    await card.field("sauce").click();
+    const list = page.getByRole("listbox", { name: "sauce", exact: true });
+    await list.waitFor();
+    const inWindow = async () => {
+      const [outer, option] = [
+        await boxOf(list),
+        await boxOf(card.options("sauce").nth(21)),
+      ];
+      return {
+        fits:
+          outer.x >= 0 &&
+          outer.y >= 0 &&
+          outer.right <= window.innerWidth &&
+          outer.bottom <= window.innerHeight,
+        shows: option.y >= outer.y && option.bottom <= outer.bottom,
+        scrolls: await list.evaluate(
+          ({ scrollHeight, clientHeight }) => scrollHeight > 3 * clientHeight
+        ),
+      };
+    };
+    await expect
+      .poll(inWindow)
+      .toEqual({ fits: true, shows: true, scrolls: true });
+
+    await card.options("sauce").nth(21).press("z");
+    await list.locator("[role=option]:focus").press("Enter");
+    await card.runButton.click();
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({ sauce: sauces[25] });
+  });
+
+  it("lines a dropdown's text and arrow up with a text field's text", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+    await expect.poll(() => card.field("size").count()).toBe(1);
+
+    const [select, input] = [card.field("size"), card.field("note")];
+    const [selectBox, inputBox] = [
+      (await select.boundingBox())!,
+      (await input.boundingBox())!,
+    ];
+    expect([selectBox.x, selectBox.width, selectBox.height]).toEqual([
+      inputBox.x,
+      inputBox.width,
+      inputBox.height,
+    ]);
+    const insets = await select.evaluate((trigger) => {
+      const { left, right } = trigger.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(trigger.firstElementChild!);
+      const arrow = trigger.querySelector("svg path")!.getBoundingClientRect();
+      return [text.getBoundingClientRect().left - left, right - arrow.right];
+    });
+    const { textLeft } = await input.evaluate((field) => {
+      const style = getComputedStyle(field);
+      return {
+        textLeft:
+          Number.parseFloat(style.borderLeftWidth) +
+          Number.parseFloat(style.paddingLeft),
+      };
+    });
+    // The arrow's stroke reaches half a pixel past its path.
+    for (const inset of insets)
+      expect(Math.abs(inset - textLeft)).toBeLessThan(1);
+  });
+
+  it("starts a defaulted pattern's fields empty, naming their defaults", async () => {
+    const limit = { type: "number", default: 10 } as const;
+    const exact = { type: "boolean", default: false } as const;
+    const sort = { type: "string", default: "" } as const;
+    const { card, onRun } = renderCard({
+      tool: {
+        ...order,
+        argumentsSchema: { type: "object", properties: { limit, exact, sort } },
+        // `search({ limit = 10, exact = false, sort = "" }: Options = saved)`
+        parameters: [
+          {
+            destructured: "object",
+            optional: true,
+            fields: [
+              { name: "limit", optional: true, schema: limit },
+              { name: "exact", optional: true, schema: exact },
+              { name: "sort", optional: true, schema: sort },
+            ],
+          },
+        ],
+      },
+      head: false,
+    });
+
+    await expect
+      .poll(() => card.field("limit").getAttribute("placeholder"))
+      .toBe("Default: 10");
+    expect(await description(card.field("exact"))).toBe("Default: false");
+    // Nothing to name in an empty text.
+    expect(await card.field("sort").getAttribute("placeholder")).toBeNull();
+    await card.runButton.click();
+
+    expect(onRun).toHaveBeenCalledExactlyOnceWith({});
+  });
+
+  it("lists a list's choices in its label until a row's dropdown does", async () => {
+    const { card } = renderCard({ tool: order, head: false });
+
+    await expect
+      .poll(() => card.root.textContent())
+      .toContain("extras(Ham | Corn)[]optional+ Add");
+    await card.root
+      .getByRole("button", { name: "Add to extras", exact: true })
+      .click();
+
+    await expect.poll(() => chosen(card.field("extras 1"))).toBe("Corn");
+    expect(await card.root.textContent()).toContain("extrasoptionalCorn+");
+  });
+});
+
 describe("a map of labelled values", () => {
   const VALUES_DESCRIPTION =
     "The item's details, under labels you choose: text or numbers.";
@@ -895,6 +1281,24 @@ describe("the last result", () => {
     expect(await card.lastResult.textContent()).toContain(
       "Timeout 1000ms exceeded."
     );
+  });
+
+  it("shows a failure's error as Playwright wrote it, a line each", async () => {
+    const error =
+      'page.goto: Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"';
+    const { card } = renderCard({
+      tool: addItem,
+      runs: [aRun({ status: "failed", durationMs: 12, error })],
+    });
+
+    await expect.poll(() => card.lastResult.textContent()).toContain("Failed");
+    // What shows, not what the element holds: innerText follows the CSS
+    // that would otherwise join the lines into one.
+    expect(
+      await card.lastResult.evaluate(
+        (status) => (status as HTMLElement).innerText
+      )
+    ).toContain(error);
   });
 
   it("shows no duration for a run a reload cut short", async () => {

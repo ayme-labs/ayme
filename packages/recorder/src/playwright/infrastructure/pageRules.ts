@@ -232,11 +232,18 @@ export function innermost<N>(
  * it is lost, and so is every report of Playwright's recorder. The probe is
  * shaped as Playwright writes a call, and read back as a value, so text laid
  * out another way, or with more in it, still reads the same.
+ *
+ * `binding` is what the page has where Playwright puts the function the call
+ * is made with. Playwright keeps its bindings in one global and installs them
+ * only where that is empty, so a page that took it before Playwright came, as
+ * Playwright Lite 0.10.1 does, has none of them (#1978).
  */
 export function reachesPlaywright(
   stringify: (value: unknown) => string,
-  parse: (text: string) => unknown
+  parse: (text: string) => unknown,
+  binding: unknown
 ): boolean {
+  if (typeof binding !== "function") return false;
   const callOf = () => ({
     name: "__aymeRecorderHeld",
     seq: 1,

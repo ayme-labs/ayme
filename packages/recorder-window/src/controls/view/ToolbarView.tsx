@@ -12,7 +12,7 @@ type OnCommand = (command: RecorderCommand) => void;
 /** A round control of the pill: lit while what it stands for is on. Its
  * buttons take no focus: the page keeps its own. */
 const round =
-  "flex size-8 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 data-[on=true]:bg-toolbar-on data-[on=true]:text-toolbar-on-foreground [&_svg]:size-3.5";
+  "flex size-8 items-center justify-center rounded-full text-foreground transition-[scale,background-color,color] duration-fast ease-out hover:bg-muted motion-safe:active:scale-95 disabled:pointer-events-none disabled:opacity-50 data-[on=true]:bg-toolbar-on data-[on=true]:text-toolbar-on-foreground [&_svg]:size-3.5";
 
 const props = (control: Control, onCommand: OnCommand) => ({
   type: "button" as const,

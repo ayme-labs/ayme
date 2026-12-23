@@ -49,6 +49,6 @@ export type PageDriver = {
   watch(probe: (signal: AbortSignal) => Promise<void>): () => void;
   /** Makes a probe run due, as when a Page Object is registered. */
   refresh(): void;
-  /** Resolves once no probe run is due, as a capture needs the roots. */
+  /** Resolves once no probe run is due, as a capture or a call needs the roots. */
   probed(): Promise<void>;
 };

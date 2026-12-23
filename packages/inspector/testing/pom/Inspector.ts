@@ -61,7 +61,10 @@ export class Inspector {
 
   @ayme.child
   get detail(): DetailPane {
-    return new DetailPane(this.panel.getByRole("region", { name: "Selected" }));
+    return new DetailPane(
+      this.panel.getByRole("region", { name: "Selected" }),
+      this.container
+    );
   }
 
   @ayme.child

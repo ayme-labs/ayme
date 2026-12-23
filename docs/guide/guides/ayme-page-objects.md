@@ -23,20 +23,23 @@ A bare member is a Locator, `[]` marks a collection, `: Model` a child Page Obje
 `@ayme` marks a class as a Page Object Model. A model's tools are listed only while it is on the page, and its options say when.
 
 **`present`** says when a page is on the page: a function that gets the live Page Object as `self` and answers `true` or `false`.
-Write it once, on a page base class that checks the URL, so every page is present on its route and its tools follow the user's navigation:
+Write it once, on a page base class that checks the URL and a landmark, one element only the real page renders. Every page is then present on its route, and its tools follow the user's navigation:
 
 ```ts
 import { ayme } from "@ayme-dev/ayme";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-const onPage = (self: AppPage) =>
-  new URL(self.page.url()).pathname === self.path;
+const onPage = async (self: AppPage) =>
+  new URL(self.page.url()).pathname === self.path &&
+  (await self.landmark.isVisible());
 
 @ayme({ present: onPage })
 export abstract class AppPage {
   readonly page: Page;
   // Below a field: see Errors, "Playwright tests do not load".
   abstract readonly path: string;
+  // One element only this page renders, by a test id or CSS that matches it alone.
+  abstract get landmark(): Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -45,15 +48,25 @@ export abstract class AppPage {
 
 export class ProjectsPage extends AppPage {
   readonly path = "/projects";
+
+  get landmark() {
+    return this.page.getByTestId("projects-heading");
+  }
 }
 ```
 
+The landmark tells the page from another screen the app shows at the same URL, such as "You have no access to this workspace" or an error screen. If `present` checked the URL alone, the page's tools would stay listed there, and a call would wait for controls that screen does not have.
+
+Pick an element the page shows in all its states, such as its main heading, and locate it by a test id or by CSS that matches it alone: with two matches `isVisible()` throws, and the page is absent. A role locator such as `getByRole("heading")` stops matching while an open dialog sets `aria-hidden` on the rest of the page, as Radix and reka-ui dialogs do, and the page would then be absent together with the dialog it holds.
+
 Declare the function with a type, since TypeScript types an inline one's `self` as `unknown`. ayme asks it whenever it reads the page, so keep it to reads, such as the URL, visibility or text.
+
+Ask only with reads that answer at once, such as `isVisible()`, `count()` or `allInnerTexts()`. One that waits for a missing element, such as `isEnabled()`, `getAttribute()` or `textContent()`, makes each ask wait out Playwright's `actionTimeout`, 5 seconds in a Session unless your config sets it, and one `ayme` command asks several times.
 
 A path with `:name` segments, such as `/projects/:id`, never equals the URL's path. Compare it segment by segment instead, or call your router's matcher:
 
 ```ts
-const onPage = (self: AppPage) => {
+const isAtPath = (self: AppPage) => {
   const want = self.path.split("/");
   const have = new URL(self.page.url()).pathname.split("/");
   return (
@@ -63,6 +76,9 @@ const onPage = (self: AppPage) => {
     )
   );
 };
+
+const onPage = async (self: AppPage) =>
+  isAtPath(self) && (await self.landmark.isVisible());
 ```
 
 `present` and all other Page Object Code, which is every predicate, child getter and method, and constructor ayme runs, run in Node in a Session. Browser-only globals such as `window` and `document` don't belong there, and neither does `URLPattern`, which Node lacks before 24: read the URL with `URL`, as above, and match it with a string or a RegExp. A throw there leaves its Page Object absent, and [Errors](../reference/errors.md#a-page-object-has-no-tools) says where ayme reports it.
@@ -107,7 +123,7 @@ A model without `present` or `root` follows something else:
   description: "Projects of the current workspace, visible to every member.",
 })
 export class ProjectsPage extends AppPage {
-  readonly path = "/projects";
+  // path and landmark, as above
 }
 ```
 
@@ -116,7 +132,7 @@ export class ProjectsPage extends AppPage {
 `@ayme.action` marks a method as a Page Object Action, which becomes a tool named after its class and method, such as `ProjectsPage.openNewProjectDialog`.
 Leave helper methods that only read the page unmarked, such as ones that return a heading's text or count rows; your tests can still call them.
 
-An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed.
+An action can return a Page Object, as `openNewProjectDialog` returns a `NewProjectDialog`, and the tool's description then names it. Returning a Page Object does not make its actions tools. Only a Page Object a model declares, as [`@ayme.child`](#aymechild) shows, has its actions listed. The returned Page Object is not in the answer's `result` either: a declared one that appeared shows in the answer's `changes`, with its id when it has a root.
 
 The method's parameters are the tool's inputs. Plain data works: strings, numbers, booleans, unions of literals, arrays, tuples and plain objects. A function, a class instance such as `Date`, an object with methods, `any`, `unknown` or an open generic fails the build, which names the parameter.
 
@@ -158,6 +174,8 @@ export class ProjectRow extends AppComponent {
 }
 ```
 
+`archive()` is a single click, and an action because it carries something for the agent: its description. Mark a single click as an action when it has a `description`, an `available` or a `destructive` to carry, or when it takes the user to another Page Object, as `openNewProjectDialog` does. Otherwise declare its Locator as [`@ayme.child`](#aymechild): the agent sees it in the Page Object Tree and clicks it with its own browser automation.
+
 **`available`** declares when an action can run, for an action whose control shows only in some states or to some users. It is a function that gets the live Page Object and answers `true`, `false`, or a string that says why not. Say a row shows its Remove button only to an admin of that project:
 
 ```ts
@@ -187,7 +205,9 @@ RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove proje
 
 `ProjectRow.remove` stays listed, because it can run on Launch plan. When no row can run it, the tool stays listed as unavailable, with that reason, which an agent reads in `ayme tools`.
 
-The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads.
+The string states why the action cannot run, not what to do next, and only what the predicate checked: in this app a row shows Remove only to an admin of its project, so a row without the button is one the user is no admin of. Like `present`, keep the predicate to reads that answer at once.
+
+`available` guards the tool call only. An action that calls another action as a method, such as `await row.remove()`, runs it without that check, as your Playwright tests do. When the outer action needs the same condition, give it its own `available`, which gets the Page Object but not the call's arguments.
 
 **`destructive`** marks an action whose effect cannot be undone. Mark an action that deletes, sends, submits, pays or creates something in the real world, such as removing a project, placing an order or signing a contract. Leave unmarked an action the user can take back, such as opening a dialog, filling a form or archiving into a tab they can restore from.
 
@@ -217,7 +237,7 @@ Declare a locator as a getter, and a child page object built from `this.page` or
 
 ```ts
 export class ProjectsPage extends AppPage {
-  readonly path = "/projects";
+  // path and landmark, as above
 
   @ayme.child
   get newProjectButton() {
@@ -280,7 +300,9 @@ A subclass that declares its own `present`, `root` or `description` overrides th
 
 ```ts
 const isOpen = async (self: FiltersDrawer) =>
-  (await self.root.getAttribute("data-state")) === "open";
+  (await self.root
+    .and(self.root.page().locator('[data-state="open"]'))
+    .count()) > 0;
 
 @ayme({ present: isOpen })
 export class FiltersDrawer extends AppComponent {}

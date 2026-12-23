@@ -1,7 +1,7 @@
 import css from "virtual:ayme-recorder-window-css";
 import { createRoot } from "react-dom/client";
 
-import type { RecorderChannel } from "../channel";
+import type { WindowChannel } from "../channel";
 import { RecorderWindow } from "./RecorderWindow";
 
 /** The address of the window's channel: on the server that serves the
@@ -14,7 +14,7 @@ export const channelUrl = (location: Pick<Location, "host">) =>
  * tells. The window keeps its theme and its title itself. Returns what takes
  * it out again.
  */
-export function mountWindow(root: HTMLElement, channel: RecorderChannel) {
+export function mountWindow(root: HTMLElement, channel: WindowChannel) {
   const style = document.createElement("style");
   style.textContent = css;
   document.head.append(style);

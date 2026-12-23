@@ -167,7 +167,7 @@ export type StructuralNodeState = {
 type StructuralNodeConstructorData = {
   ref: AriaRef;
   status?: StructuralNodeStatus;
-  childListOrderRelevant?: boolean;
+  childrenReordered?: boolean;
   role: string;
   name: string;
   state?: StructuralNodeState;
@@ -179,7 +179,9 @@ type StructuralNodeConstructorData = {
 export class StructuralNode {
   readonly ref: AriaRef;
   readonly status?: StructuralNodeStatus;
-  readonly childListOrderRelevant: boolean;
+  /** In a Change Tree: its child elements that stayed are now in another
+   * order. */
+  readonly childrenReordered: boolean;
   readonly role: StructuralRole;
   readonly name: string;
   readonly state: Readonly<StructuralNodeState>;
@@ -193,7 +195,7 @@ export class StructuralNode {
     this.ref = AriaRefSchema.parse(data.ref);
     this.status =
       data.status === undefined ? undefined : Object.freeze({ ...data.status });
-    this.childListOrderRelevant = data.childListOrderRelevant ?? false;
+    this.childrenReordered = data.childrenReordered ?? false;
     this.role = parseStructuralRole(data.role);
     this.name = data.name;
     this.state = Object.freeze({ ...(data.state ?? {}) });
@@ -207,7 +209,7 @@ export class StructuralNode {
     return new StructuralNode({
       ref: this.ref,
       status: this.status,
-      childListOrderRelevant: this.childListOrderRelevant,
+      childrenReordered: this.childrenReordered,
       role: this.role,
       name: this.name,
       state: this.state,
