@@ -23,6 +23,9 @@ export function itemsOf(
   structure: StructureTree,
   verdicts: readonly InspectorRootedInstance[] = []
 ): CollectionItem[] {
+  // Matching every item of a long list to the page is slow, and each look asks
+  // again for the item of a Run whose item left the page.
+  if (verdicts.length === 0) return [];
   const rows = [...structureRows(structure.roots)];
   const seen = new Set<string>();
   return members.toolInstances(toolName).flatMap((item) => {

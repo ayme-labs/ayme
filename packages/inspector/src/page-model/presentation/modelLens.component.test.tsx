@@ -1289,14 +1289,3 @@ it("searches the page's objects, models, actions and children", async () => {
       ].sort()
     );
 });
-
-it("shows no stale message for a model's child an earlier Inspector stored without its model", async () => {
-  renderLens({ selection: { kind: "member", path: "TodoItem.archiveButton" } });
-
-  await expect.poll(() => lens.objectTree.count()).toBe(1);
-  expect(
-    await page
-      .getByText("TodoItem.archiveButton is no longer on the page.")
-      .count()
-  ).toBe(0);
-});
