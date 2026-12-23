@@ -238,6 +238,98 @@ describe("the Recording Package's text", () => {
   });
 });
 
+// Issue #1562.
+describe("a Change Tree in the Recording Package whose elements changed order", () => {
+  const queue = (...items: string[]) =>
+    page(`- list "Queue" [ref=e2]:`, ...items.map((item) => `  ${item}`));
+  const [alpha, bravo, charlie] = [
+    `- listitem [ref=e3]: Alpha`,
+    `- listitem [ref=e4]: Bravo`,
+    `- listitem [ref=e5]: Charlie`,
+  ];
+  const written = async (before: string, after: string) =>
+    (await (await clicked({ before, after })).package(header))!
+      .split("changeTree:\n")[1]
+      ?.split("\ntraceActionPoints")[0];
+
+  it("marks the parent, and lists each element in it once, in the new order", async () => {
+    expect(
+      await written(queue(alpha, bravo, charlie), queue(charlie, alpha, bravo))
+    ).toBe(
+      lines(
+        `          - [ref=e1]:`,
+        `            - <reordered> [ref=e2] list "Queue":`,
+        `              - [ref=e5] listitem: Charlie`,
+        `              - [ref=e3] listitem: Alpha`,
+        `              - [ref=e4] listitem: Bravo`
+      )
+    );
+  });
+
+  it("lists of an element that only changed place its own text, and nothing inside it that did not change", async () => {
+    const [milk, eggs] = [
+      [`- listitem [ref=e3]:`, `  - text: Milk`, `  - button "Buy" [ref=e4]`],
+      [`- listitem [ref=e5]:`, `  - text: Eggs`, `  - button "Buy" [ref=e6]`],
+    ];
+    const bought = [...eggs!.slice(0, 2), `  - button "Bought" [ref=e6]`];
+
+    expect(
+      await written(queue(...milk!, ...eggs!), queue(...bought, ...milk!))
+    ).toBe(
+      lines(
+        `          - [ref=e1]:`,
+        `            - <reordered> [ref=e2] list "Queue":`,
+        `              - [ref=e5] listitem:`,
+        `                - text: Eggs`,
+        `                - <changed> [ref=e6] button "Bought"`,
+        `              - [ref=e3] listitem: Milk`
+      )
+    );
+  });
+
+  it("marks what appeared, was removed or changed beside it as ever, the parent too", async () => {
+    expect(
+      await written(
+        queue(alpha, bravo, charlie),
+        queue(charlie, `- listitem [ref=e6]: Delta`, alpha).replace(
+          `"Queue"`,
+          `"Queue" [active]`
+        )
+      )
+    ).toBe(
+      lines(
+        `          - [ref=e1]:`,
+        `            - <reordered> <changed> [ref=e2] list "Queue" [active]:`,
+        `              - <removed> [ref=e4] listitem: Bravo`,
+        `              - [ref=e5] listitem: Charlie`,
+        `              - <added> [ref=e6] listitem: Delta`,
+        `              - [ref=e3] listitem: Alpha`
+      )
+    );
+  });
+
+  it("marks no order when an element only came or went and the others stand as they did", async () => {
+    expect(
+      await written(queue(alpha, bravo), queue(charlie, alpha, bravo))
+    ).toBe(
+      lines(
+        `          - [ref=e1]:`,
+        `            - [ref=e2] list "Queue":`,
+        `              - <added> [ref=e5] listitem: Charlie`
+      )
+    );
+    expect(
+      await written(queue(alpha, bravo, charlie), queue(alpha, charlie))
+    ).toBe(
+      lines(
+        `          - [ref=e1]:`,
+        `            - [ref=e2] list "Queue":`,
+        `              - <removed> [ref=e4] listitem: Bravo`
+      )
+    );
+  });
+});
+
 describe("a press no click followed, in words", () => {
   it("is the nearest pressed element the page gave a role, by that role and its name", () => {
     expect(

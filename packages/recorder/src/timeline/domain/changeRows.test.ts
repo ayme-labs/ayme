@@ -700,6 +700,49 @@ describe("the change rows of a Change Tree", () => {
     ]);
   });
 
+  // Issue #1562.
+  it("say of an element that those inside it changed order, once, and list what changed among them after it", () => {
+    const queue = (state: string, ...items: string[]) =>
+      page(
+        `- list "Queue"${state} [ref=e2]:`,
+        ...items.map((one) => `  ${one}`)
+      );
+    const [alpha, bravo] = [
+      `- listitem [ref=e3]: Alpha`,
+      `- listitem [ref=e4]: Bravo`,
+    ];
+    const added = {
+      kind: "added",
+      element: 'listitem "Delta"',
+      role: "listitem",
+      parent: { ref: "e2", name: "Queue" },
+    };
+    const reordered = {
+      kind: "changed",
+      element: 'list "Queue"',
+      changed: [],
+      reordered: true,
+    };
+    const before = queue("", alpha!, bravo!);
+    const delta = `- listitem [ref=e5]: Delta`;
+
+    expect(changeRows(changeFrom(before, queue("", bravo!, alpha!)))).toEqual([
+      reordered,
+    ]);
+    expect(
+      changeRows(changeFrom(before, queue("", bravo!, delta, alpha!)))
+    ).toEqual([reordered, added]);
+    expect(
+      changeRows(changeFrom(before, queue(" [active]", bravo!, delta, alpha!)))
+    ).toEqual([
+      { ...reordered, changed: [{ property: "active", to: "true" }] },
+      added,
+    ]);
+    expect(
+      changeRows(changeFrom(before, queue("", alpha!, bravo!, delta)))
+    ).toEqual([added]);
+  });
+
   it("say where an element's text stands among the elements inside it when only that changed", () => {
     const rows = changeRows(
       changeFrom(
@@ -799,6 +842,15 @@ describe("whether a Change Tree changed nothing but where the focus is", () => {
         `- status [ref=e3]: Saved`,
       ])
     ).toBe(false);
+  });
+
+  it("is not when elements changed order", () => {
+    const moved = changeFrom(
+      page(`- button "A" [active] [ref=e2]`, `- button "B" [ref=e3]`),
+      page(`- button "B" [ref=e3]`, `- button "A" [active] [ref=e2]`)
+    );
+
+    expect(focusOnly(moved.change)).toBe(false);
   });
 
   it("is not when an element's text moved past an element inside it", () => {

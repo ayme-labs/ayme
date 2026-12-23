@@ -33,11 +33,11 @@ export type FoundRow = {
  * removed is named by the named elements that went with it, a row each;
  * otherwise, as one that changed, by its nearest named ancestor. A changed
  * element says how each of its own properties stood before and after, as
- * the tree's status lists them. One whose only change of its own
- * is the cursor or the focus has what changed inside it listed after it
- * (`incidental`). One that appeared or was removed says
- * its own role and the named ancestor it went in or out of (`placeOf`),
- * even when it is named by an ancestor.
+ * the tree's status lists them, and whether its children changed order. One
+ * whose only change of its own is that order, the cursor or the focus has
+ * what changed inside it listed after it (`incidental`). One that appeared
+ * or was removed says its own role and the named ancestor it went in or out
+ * of (`placeOf`), even when it is named by an ancestor.
  */
 export function foundRows(
   change: StructuralTree,
@@ -79,7 +79,12 @@ export function foundRows(
     const element = names.labelNear(node, "after");
     const changed = selfChangesOf(node);
     rows.push({
-      row: { kind: "changed", element: wordsOf(element), changed },
+      row: {
+        kind: "changed",
+        element: wordsOf(element),
+        changed,
+        ...(node.childrenReordered ? { reordered: true } : {}),
+      },
       element,
     });
     return !incidental(changed);
@@ -90,8 +95,8 @@ export function foundRows(
 
 /**
  * Whether a Change Tree changed nothing but where the focus is: no element
- * appeared or was removed, and each that changed itself changed its `active`
- * state alone.
+ * appeared, was removed or changed place among its siblings, and each that
+ * changed itself changed its `active` state alone.
  */
 export function focusOnly(change: StructuralTree): boolean {
   let only = true;
@@ -99,6 +104,7 @@ export function focusOnly(change: StructuralTree): boolean {
     if (!changedItself(node)) return;
     only &&=
       node.status!.kind === "updated" &&
+      !node.childrenReordered &&
       selfChangesOf(node).every((one) => one.property === "active");
   });
   return only;
@@ -130,12 +136,12 @@ function inside(node: StructuralNode, kind: string): Part[] {
   return parts;
 }
 
-/** Whether an element's own change is only its cursor, which whoever shows
- * a recorder may leave out, or whether it holds the focus: a press or a
- * click on a button moves the focus off the element around it, whose row
- * alone would hide what the page did (#1529). */
+/** Whether an element's own change, if it has one beside the order of its
+ * children, is only its cursor, which whoever shows a recorder may leave
+ * out, or whether it holds the focus: a press or a click on a button moves
+ * the focus off the element around it, whose row alone would hide what the
+ * page did (#1529). */
 const incidental = (changed: readonly PropertyChange[]) =>
-  changed.length > 0 &&
   changed.every(
     (one) => one.property === "cursor" || one.property === "active"
   );

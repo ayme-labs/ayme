@@ -50,6 +50,7 @@ export function effectOf(row: ChangeRow): string {
   if (row.kind === "added") return "appeared";
   if (row.kind === "removed") return "was removed";
   const words = (row.changed ?? []).map(wordOf);
+  if (row.reordered) words.push("order changed");
   return words.length === 0 ? "changed" : words.join(", ");
 }
 
