@@ -25,6 +25,8 @@ What to change in your project when you move to a new release of ayme.
 
 - **Two Page Object classes with one name**: an array an action returns now counts for the rule that a model reaches no two classes of one name. If the build says `reaches two different classes named "Row"`, rename one.
 
+- **`EXCLUDE_ATTRIBUTE` from `@ayme-dev/ayme`**: `@ayme-dev/ayme` no longer exports it. Write the attribute's name, `"data-ayme-exclude"`, in its place. The attribute works as before: an element that carries it, and everything inside it, stays out of what ayme reads and acts on.
+
 ## From 0.4 to 0.5
 
 In 0.5, ayme runs only beside your app: a Session of the `ayme` command runs your Page Objects for a coding agent, as in 0.4. Everything that ran ayme inside your app's page is gone. [Connect an agent](guides/connect-an-agent.md) shows the setup.
