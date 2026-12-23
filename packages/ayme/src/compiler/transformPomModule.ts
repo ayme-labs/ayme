@@ -72,6 +72,7 @@ export function createPomTransform(
       dependencies,
       manifests,
       replacements,
+      projectOptions: program.getCompilerOptions(),
     };
   };
 }

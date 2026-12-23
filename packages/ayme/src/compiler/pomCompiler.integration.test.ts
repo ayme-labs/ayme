@@ -3,7 +3,7 @@ import { SourceMap } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createPomCompiler } from "./index";
 import {
@@ -286,6 +286,83 @@ describe("createPomCompiler", () => {
         "export const page: number = 1;\n"
       )
     ).toBe("export const page = 1;\n");
+  });
+
+  describe("initializes class fields as the project's tsconfig says", () => {
+    let project: string;
+    beforeEach(() => {
+      // Inside the fixtures, so `@ayme-dev/ayme` resolves as in a project.
+      project = fs.mkdtempSync(
+        fileURLToPath(new URL("./fixtures/fields-", import.meta.url))
+      );
+    });
+    afterEach(() => fs.rmSync(project, { recursive: true, force: true }));
+
+    /** What a field gets that reads a constructor parameter property, which
+     * a field the class defines is too early for. */
+    async function fieldOf(
+      compilerOptions: object,
+      { base, model }: { base?: object; model: boolean }
+    ) {
+      const write = (name: string, config: object) =>
+        fs.writeFileSync(path.join(project, name), JSON.stringify(config));
+      if (base) write("base.json", { compilerOptions: base });
+      write("tsconfig.json", {
+        ...(base && { extends: "./base.json" }),
+        compilerOptions: { skipLibCheck: true, ...compilerOptions },
+      });
+      const fileName = path.join(project, "page.ts");
+      const code = `${model ? 'import { ayme } from "@ayme-dev/ayme";\n@ayme\n' : ""}export class Page {
+  readonly title = this.page;
+  constructor(private readonly page: string) {}
+}\n`;
+      fs.writeFileSync(fileName, code);
+      const compiler = createPomCompiler();
+      const js = model
+        ? compiler.compile(fileName, code, { emit: "js" })!.code
+        : compiler.transpile(fileName, code);
+      const loaded = `const ayme = (type) => type, registerCompiledPom = () => {};\n${js.replace(/^import .*$/gm, "")}`;
+      // The module under test is the compiler's output, so no literal names it.
+      // eslint-disable-next-line no-restricted-syntax
+      const { Page } = (await import(
+        `data:text/javascript,${encodeURIComponent(loaded)}`
+      )) as { Page: new (page: string) => { title?: string } };
+      return new Page("the page").title;
+    }
+
+    it.each([
+      ["a target older than ES2022", { target: "ES2020" }],
+      [
+        "useDefineForClassFields off",
+        { target: "ES2022", useDefineForClassFields: false },
+      ],
+      ["either in the tsconfig it extends", {}, { target: "ES2020" }],
+    ])(
+      "in the constructor with %s",
+      async (_, compilerOptions, base?: object) => {
+        for (const model of [true, false])
+          expect(
+            await fieldOf(compilerOptions, { base, model }),
+            model ? "a Page Object Model" : "a plain module"
+          ).toBe("the page");
+      }
+    );
+
+    it.each([
+      ["target ES2022", { target: "ES2022" }],
+      ["a newer target", { target: "ESNext" }],
+      ["no target", {}],
+      [
+        "useDefineForClassFields on",
+        { target: "ES2020", useDefineForClassFields: true },
+      ],
+    ])("before the constructor with %s", async (_, compilerOptions) => {
+      for (const model of [true, false])
+        expect(
+          await fieldOf(compilerOptions, { model }),
+          model ? "a Page Object Model" : "a plain module"
+        ).toBeUndefined();
+    });
   });
 
   it("derives a file's manifests", () => {
