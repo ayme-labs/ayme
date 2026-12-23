@@ -15,7 +15,7 @@ describe("assertSupportedTypeScript", () => {
 });
 
 describe("compilerApi", () => {
-  // Browser-only installs download no TypeScript (ADR-0065).
+  // Browser-only installs download no TypeScript (ADR-0075).
   it("is an optional peer of the package, never a dependency", () => {
     const manifest = JSON.parse(
       readFileSync(new URL("../../package.json", import.meta.url), "utf8")
