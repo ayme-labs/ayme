@@ -101,6 +101,34 @@ describe("one observation of a Page Object", () => {
     ]);
   });
 
+  it("leaves a Page Object whose read throws absent, and names it with the error", async () => {
+    const driver = {
+      ...litePageDriver,
+      probe: () => Promise.reject(new Error("the read was cut off")),
+    };
+
+    const observed = await observePageObject(
+      driver,
+      rooted(page.locator("main"), {}),
+      { className: "Shell", members: [], tools: [], components: [] }
+    );
+
+    expect(observed).toEqual({
+      instances: [],
+      memberObservations: [
+        {
+          memberName: "root",
+          kind: "component-root",
+          count: 0,
+          error: "Shell: the read was cut off",
+          diagnostic: true,
+        },
+      ],
+      targetSources: [],
+      rootMemberPaths: new Set(),
+    });
+  });
+
   it("observes a nested instance whose root answers no locator", async () => {
     document.body.innerHTML = '<ul><li id="src">src</li></ul>';
     // The nested item's root predicate answers no locator.
