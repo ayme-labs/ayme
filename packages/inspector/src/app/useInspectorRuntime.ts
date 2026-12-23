@@ -55,7 +55,7 @@ export function useInspectorRuntime() {
       )[0],
     []
   );
-  const { runs, waiting, invoke, clear, nameItems } = useRuns({
+  const { runs, underWay, invoke, clear, nameItems } = useRuns({
     onSettled: onRunSettled,
     itemOf,
   });
@@ -142,8 +142,8 @@ export function useInspectorRuntime() {
       itemsOf(toolName, members, structure, toolInstances.get(toolName)),
     /** The runs made from the panel, newest first. */
     runs,
-    /** The runs made from the panel that the Tab has not started yet. */
-    waiting,
+    /** The runs made from the panel that have not ended. */
+    underWay,
     runTool: (...args: Parameters<typeof invoke>) => void invoke(...args),
     clearRuns: clear,
   };

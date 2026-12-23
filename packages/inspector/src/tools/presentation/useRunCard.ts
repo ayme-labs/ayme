@@ -33,7 +33,7 @@ export function useRunCard({
   item,
   items = [],
   runs,
-  waiting: waitingRuns = [],
+  underWay = [],
   argumentViolations,
   schemaText,
   onRun,
@@ -83,12 +83,13 @@ export function useRunCard({
     : runs;
   const lastEnded = cardRuns.find((run) => run.status !== "running");
   const lastSuccess = cardRuns.find((run) => run.status === "succeeded");
-  const waiting = waitingRuns.some((run) => run.item?.id === target?.id);
-  const progress: Progress | undefined = waiting
-    ? "waiting"
-    : cardRuns[0]?.status === "running"
-      ? "running"
-      : undefined;
+  const mine = underWay.find((run) => run.item?.id === target?.id);
+  const progress: Progress | undefined =
+    mine && !mine.rowId
+      ? "waiting"
+      : mine || cardRuns[0]?.status === "running"
+        ? "running"
+        : undefined;
   const argumentsInvalid =
     invalid.size > 0 || json?.error !== undefined || violations.length > 0;
   const look = runCardLook({

@@ -202,6 +202,49 @@ it("shows on Run that its press waits, then runs, without a row, and keeps it of
   expect(await card.runButton.getAttribute("title")).toBe("Run mark_element");
 });
 
+it("keeps Run off until its Run ends when Runs is cleared meanwhile", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  await card.run();
+  const listed = logRun({ id: "1", tool: "mark_element" });
+  session.list([listed]);
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 1");
+
+  await inspector.runs.clear();
+
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 0");
+  expect(await card.progress.textContent()).toBe("Running…");
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
+
+  session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
+  await expect.poll(() => card.runButton.isDisabled()).toBe(false);
+  expect(await card.progress.count()).toBe(0);
+});
+
+it("gives each Run's result an element of its own, so a screen reader hears one that reads the same again", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  const ended = (id: string): Run => ({
+    ...logRun({ id, tool: "mark_element" }),
+    status: "succeeded",
+    durationMs: 5,
+  });
+  session.list([ended("1")]);
+  await expect.poll(() => card.lastResult.count()).toBe(1);
+  await card.lastResult.evaluate((result) =>
+    result.toggleAttribute("data-heard")
+  );
+
+  session.list([ended("1"), ended("2")]);
+
+  await expect
+    .poll(() => card.lastResult.getAttribute("data-heard"))
+    .toBe(null);
+});
+
 it("leaves Run on for another tool while one waits for its turn", async () => {
   const session = settledTransport();
   mountOn(session.transport);

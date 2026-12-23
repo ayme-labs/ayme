@@ -117,6 +117,10 @@ export function RunCardView({
       disabled={look.runDisabled}
       loading={progress !== undefined}
       title={look.runTitle}
+      // It keeps the focus, so a held Enter would press it again after each run.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === "Enter") event.preventDefault();
+      }}
     >
       {progress ? (
         <LoaderCircleIcon

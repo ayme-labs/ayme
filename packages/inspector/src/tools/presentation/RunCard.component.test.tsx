@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page as browserPage } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
@@ -209,8 +209,17 @@ describe("Run", () => {
     expect(await card.progress.textContent()).toBe("Running…");
   });
 
+  it("runs once however long Enter is held on it", async () => {
+    const { card, onRun } = renderCard({ tool: clearList });
+    await card.runButton.focus();
+
+    await userEvent.keyboard("{Enter>5/}");
+
+    expect(onRun).toHaveBeenCalledOnce();
+  });
+
   it("keeps the focus while it is off for a run", async () => {
-    const { card } = renderCard({ tool: clearList, waiting: [{}] });
+    const { card } = renderCard({ tool: clearList, underWay: [{}] });
 
     await card.runButton.focus();
 
@@ -1231,7 +1240,7 @@ describe("a rooted action", () => {
     const { card, onRun } = renderCard({
       tool: rename,
       items: [milk, eggs],
-      waiting: [{ item: milk }],
+      underWay: [{ item: milk }],
     });
     await card.fill({ text: "Oat milk" });
     await expect
@@ -1277,6 +1286,9 @@ describe("the last result", () => {
 
     // The card is as deep under Run as above it.
     expect(outer.height - run.height).toBeCloseTo(2 * (run.y - outer.y));
+    // A screen reader can miss what a region says as the region appears.
+    const region = card.root.getByRole("status", { name: "Last result" });
+    expect(await region.count()).toBe(1);
   });
 
   it("shows across the card, under Run", async () => {
@@ -1388,7 +1400,7 @@ describe("the last result", () => {
   });
 
   it.each<[string, Partial<RunCardProps>]>([
-    ["waits for its turn", { waiting: [{}] }],
+    ["waits for its turn", { underWay: [{}] }],
     [
       "runs",
       { runs: [aRun({ id: "2", status: "running" }), aRun({ id: "1" })] },
@@ -1401,6 +1413,11 @@ describe("the last result", () => {
       .toContain("Succeeded");
     // Out of a screen reader's way, which hears only what the next run does.
     expect(await card.lastResult.getAttribute("inert")).toBe("");
+    expect(
+      await card.lastResult.evaluate(
+        (result) => getComputedStyle(result).opacity
+      )
+    ).toBe("0.5");
     expect(await card.runSpinner.count()).toBe(1);
   });
 

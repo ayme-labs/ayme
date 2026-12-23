@@ -58,7 +58,7 @@ export function useRunning(
         runs={runs.filter(
           (run) => run.toolName === toolName && isPanelRun(run)
         )}
-        waiting={runtime.waiting.filter((run) => run.toolName === toolName)}
+        underWay={runtime.underWay.filter((run) => run.toolName === toolName)}
         argumentViolations={argumentViolationsOf(tool)}
         schemaText={schemaText}
         onRun={(input, target) => runtime.runTool(toolName, input, target)}
