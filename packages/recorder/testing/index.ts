@@ -292,6 +292,8 @@ export async function startScriptedRecorder(
       case "letInputsThrough":
         // Nothing answers it.
         return;
+      case "closePages":
+        return tell({ kind: "pageClosed", page, pagesLeft: 0 });
       case "saveStorage":
         return tell(
           storageFails === undefined

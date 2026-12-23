@@ -117,7 +117,7 @@ The trace is saved, without the call ids that open each step in it.
 
 `ayme capture` exits with 0 when everything asked for was saved, 1 when it saved no package because the Recorder failed, and otherwise 2 when the storage state `--save-storage` asked for is not saved, whether a package was saved or the recording was empty. It also exits with 1 after an error the Recorder did not expect, which it prints, even when it then saved the package and printed its `Recording package:` line. A trace without its call ids still exits with 0.
 
-When the recording cannot be saved, for example because the disk is full, the terminal says why, and the Recorder window stays open and says the same. The recording is lost. Close the Recorder window, or press Ctrl+C in the terminal, to end. With `--headless`, or when you ended with Ctrl+C, `ayme capture` ends at once. With `--cdp` it does too, and your browser stays open.
+After any failure of the Recorder, such as a recording that cannot be saved because the disk is full, or one that cannot start, the terminal says why, and the Recorder window stays open and says the same. The recording is lost, and the recorded pages close. Close the Recorder window, or press Ctrl+C in the terminal, to end. With `--headless`, or when you ended with Ctrl+C, `ayme capture` ends at once. With `--cdp` it does too, and your browser and its pages stay open.
 
 Do not end by quitting the whole browser. The Recorder ends then too, but the recording can be saved without its trace, and `--save-storage` cannot save.
 

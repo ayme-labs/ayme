@@ -285,6 +285,11 @@ export type BrowserRequest =
    * so that nothing it does, as the page Playwright opens to read an origin
    * no page is at, is recorded or traced. */
   | { readonly kind: "saveStorage" }
+  /** Close every recorded page of a browser the recorder opened, and no
+   * other: the recorder window stays open. Asked by the composition root once
+   * the recorder has failed and that window stays to say why, never by the
+   * lifecycle. Nothing answers it, and each page's closing is told. */
+  | { readonly kind: "closePages" }
   /** Have Playwright's recorder pick the element whose visibility is
    * asserted, or stop picking, and have every page leave the picking click
    * alone meanwhile: it is Playwright's, and never reaches the page. Picking
@@ -3230,6 +3235,9 @@ function failed(
     case "letInputsThrough":
       // The page goes on holding what follows: each key it holds is told
       // of, passed on, and lets the page through once more.
+      return stay(state);
+    case "closePages":
+      // The recorder has ended: the pages stay open until the browser closes.
       return stay(state);
     // Assert visibility.
     case "pick":

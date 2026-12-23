@@ -108,6 +108,9 @@ export class RecorderSession extends Context.Service<
     readonly playwright?: UnverifiedPlaywright;
     /** The recorded browser's: the window it opened is closed. */
     readonly windowClosed?: Promise<void>;
+    /** Has the browser close the recorded pages. It is asked past the queue,
+     * whose worker is gone when the recorder broke down. */
+    readonly closePages: Effect.Effect<void>;
   }
 >()("@ayme-dev/recorder/session/RecorderSession") {
   static readonly layer = (options: { readonly save: SaveRecording }) =>
@@ -448,6 +451,7 @@ export class RecorderSession extends Context.Service<
             return () => listeners.delete(listener);
           },
           done: Deferred.await(done),
+          closePages: browser.ask({ kind: "closePages" }),
           ...(browser.windowClosed
             ? { windowClosed: browser.windowClosed }
             : {}),

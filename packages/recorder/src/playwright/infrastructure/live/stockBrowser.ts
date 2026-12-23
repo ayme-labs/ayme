@@ -1116,6 +1116,8 @@ async function openPage(
         return stopTrace(request.keep);
       case "saveStorage":
         return saveStorage();
+      case "closePages":
+        return closePages();
       // Assert visibility.
       case "pick":
         return pick(request.on);
@@ -1134,6 +1136,13 @@ async function openPage(
   async function saveStorage() {
     await context.storageState({ path: savedTo });
     tell({ kind: "storageSaved" });
+  }
+
+  /** The recorded pages are all of the recorded context, popups included,
+   * and the recorder window is in a context of its own. An attached
+   * browser's context is someone else's: nothing in it is closed. */
+  async function closePages() {
+    if ("url" in start) await context.close();
   }
 
   async function holdInputs(on: boolean) {
