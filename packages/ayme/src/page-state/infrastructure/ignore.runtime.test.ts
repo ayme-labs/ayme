@@ -16,6 +16,7 @@ import {
   useChromium,
   lookAtPage,
   action,
+  pageObjectTree,
 } from "../../../testing/nodeHost.testSupport";
 
 // The `ignore` filter of a Node Host, in what its Inspector looks at and in
@@ -42,6 +43,22 @@ function panelModel() {
   return compiled(Panel, manifest);
 }
 
+/** A page's Page Object with one declared element, its `main`. */
+function shellModel() {
+  class Shell {
+    readonly main: Locator;
+    constructor(page: Page) {
+      this.main = page.locator("main");
+    }
+  }
+  return compiled(Shell, {
+    className: "Shell",
+    members: [{ memberName: "main", kind: "locator", access: "field" }],
+    tools: [],
+    components: [],
+  });
+}
+
 const byAssistant: ElementFilter = (session) => session.locator("#assistant");
 
 describe("the ignore filter", () => {
@@ -59,6 +76,21 @@ describe("the ignore filter", () => {
     expect(await shown({ ignore: byAssistant })).toBe("");
     expect(await shown({ ignore: "#assistant" })).toBe("");
   });
+
+  it.each(["", "pointer-events: none"])(
+    "leaves an ignored element out of a declared one around it (%s)",
+    async (style) => {
+      const page = await pageShowing(
+        `<main><p>App</p><div id="assistant" style="${style}"><b>Help</b><button>Ask</button></div></main>`
+      );
+      const ayme = await hostOn(page, [shellModel()], { ignore: byAssistant });
+      await observePageObjects(ayme);
+
+      expect(await pageObjectTree(ayme)).toBe(
+        "Shell\n  main: main:\n    - paragraph: App"
+      );
+    }
+  );
 
   it("does not hide ignored content from the tool list", async () => {
     const page = await pageShowing(`

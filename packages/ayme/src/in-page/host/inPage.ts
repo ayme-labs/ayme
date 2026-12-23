@@ -109,8 +109,9 @@ export type InPage = {
   /**
    * Each element `target` matches, by its Structural Ref, with Playwright's
    * own aria snapshot of it, and of each element inside it an agent does not
-   * see: one in an excluded subtree or that `ignored` matches. An element in
-   * one of those is no part of the answer.
+   * see: one in an excluded subtree, that `ignored` matches, or in a Page
+   * Object Root the latest probe run of `watch` found not to be on the page.
+   * An element in one of those is no part of the answer.
    */
   snapshots(target: Locator, ignored?: Locator): Promise<ElementSnapshot[]>;
   /**
@@ -146,11 +147,15 @@ export type InPage = {
   begin(): Promise<InPageAction>;
 };
 
-/** An element by its Structural Ref, its aria snapshot, and those of what to leave out of it. */
+/**
+ * An element by its Structural Ref, its aria snapshot, those of what to leave
+ * out of it, and those of what to keep inside what is left out.
+ */
 export type ElementSnapshot = {
   ref: string;
   yaml: string;
   leftOut: readonly string[];
+  kept: readonly string[];
 };
 
 /** An action begun on a document. */
@@ -383,13 +388,28 @@ export function createInPageHost(version = packageVersion): InPageHost {
       return element.ariaSnapshot({ mode: "ai", timeout }).catch(() => "");
     }
 
-    // What a probe run has named so far, by ref: a dialog over a long list is
-    // in the way of every row, and each snapshot of a large one takes long.
-    let namedInRun: Map<string, Promise<string>> | undefined;
+    // The probe run under way: the snapshots of what is in the way, by ref,
+    // since a dialog over a long list is in the way of every row and each
+    // snapshot of a large one takes long; and the roots, by ref, whether each
+    // is on the page.
+    let run:
+      | { named: Map<string, Promise<string>>; roots: Map<string, boolean> }
+      | undefined;
+    // Whether the module holds roots that are not on the page.
+    let holdsAbsent = false;
     function snapshotInRun(ref: string): Promise<string> {
-      const taken = namedInRun?.get(ref) ?? snapshot(ref);
-      namedInRun?.set(ref, taken);
+      const taken = run?.named.get(ref) ?? snapshot(ref);
+      run?.named.set(ref, taken);
       return taken;
+    }
+    /** Hands the module the roots a run found, when it leaves or left some out for them. */
+    async function handRoots(roots: ReadonlyMap<string, boolean>) {
+      const refs = (present: boolean) =>
+        [...roots].flatMap(([ref, is]) => (is === present ? [ref] : []));
+      const absent = refs(false);
+      if (absent.length === 0 && !holdsAbsent) return;
+      holdsAbsent = absent.length > 0;
+      await call<void>("foundRoots", [{ present: refs(true), absent }]);
     }
 
     /**
@@ -450,28 +470,31 @@ export function createInPageHost(version = packageVersion): InPageHost {
         }
         return answered(await measure("after-scroll"));
       },
-      probe: async (root) =>
-        named(
-          await callOn<ProbedRoot>(root, "probe", undefined, () => ({
-            count: 0,
-            present: false,
-            available: false,
-            framed: true,
-          }))
-        ),
+      async probe(root) {
+        const probed = await callOn<ProbedRoot>(
+          root,
+          "probe",
+          undefined,
+          () => ({ count: 0, present: false, available: false, framed: true })
+        );
+        const { ref, present } = probed;
+        // An element that is the root of several is on the page for one of them.
+        if (ref !== undefined)
+          run?.roots.set(ref, present || run.roots.get(ref) === true);
+        return named(probed);
+      },
       mint: (target) => callOn<string[]>(target, "mint"),
       async snapshots(target, ignored) {
         const leaveOut = await leavingOut(ignored);
-        const seen = await callOn<{ ref: string; leftOut: string[] }[]>(
-          target,
-          "seen",
-          leaveOut
-        );
+        const seen = await callOn<
+          { ref: string; leftOut: string[]; kept: string[] }[]
+        >(target, "seen", leaveOut);
         return Promise.all(
-          seen.map(async ({ ref, leftOut }) => ({
+          seen.map(async ({ ref, leftOut, kept }) => ({
             ref,
             yaml: await snapshot(ref),
             leftOut: await Promise.all(leftOut.map(snapshot)),
+            kept: await Promise.all(kept.map(snapshot)),
           }))
         );
       },
@@ -497,8 +520,9 @@ export function createInPageHost(version = packageVersion): InPageHost {
       watch(probe) {
         return watcher.start({
           async probe(signal) {
-            namedInRun = new Map();
-            await probe(signal).finally(() => (namedInRun = undefined));
+            const { roots } = (run = { named: new Map(), roots: new Map() });
+            await probe(signal).finally(() => (run = undefined));
+            await handRoots(roots);
           },
           watching: (on) => call<ChangeState>("watch", [{ binding, on }]),
           changes: () => call<ChangeState>("changes", []),

@@ -72,6 +72,12 @@ export type ReachAnswer =
   | { kind: "measured"; measurement: MeasuredReach | "scroll" }
   | { kind: "gone" };
 
+/** Page Object Roots by ref, whether each is on the page. */
+export type FoundRoots = {
+  present: readonly string[];
+  absent: readonly string[];
+};
+
 /** The one module of a document, under a well-known symbol on its global. */
 export type Slot = {
   readonly version: string;
@@ -92,14 +98,18 @@ export type Slot = {
   mint(host: HostKey, elements: readonly Element[]): string[];
   /**
    * The ref of each of the elements an agent sees, and of the elements inside
-   * it that an agent does not: those in an excluded subtree or that one of
-   * the filters `leaveOut` keeps, outermost alone.
+   * it that an agent does not, outermost alone: those in an excluded subtree,
+   * that one of the filters `leaveOut` keeps, or in a Page Object Root that is
+   * not on the page (ADR-0061). `kept` are the present roots in one of the
+   * latter, such as a dialog the page shows over a closed sidebar it sits in.
    */
   seen(
     host: HostKey,
     elements: readonly Element[],
     leaveOut: readonly FilterData[]
-  ): { ref: string; leftOut: string[] }[];
+  ): { ref: string; leftOut: string[]; kept: string[] }[];
+  /** The Page Object Roots `host`'s latest probe run found, by ref: those on the page, and those that are not. */
+  foundRoots(host: HostKey, roots: FoundRoots): void;
   /**
    * What the page renders of the element each of `refs` names, for the
    * Inspector: its label; none for one that is gone, not rendered, or that an
@@ -183,6 +193,24 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       kept.some((keeps) => keeps(element));
   }
 
+  // Each watching host's Page Object Roots, as its latest probe run found them.
+  const foundRoots = new Map<
+    HostKey,
+    { present: Set<Element>; absent: Set<Element> }
+  >();
+  const noRoots = { present: new Set<Element>(), absent: new Set<Element>() };
+  /** Whether an agent of `host` does not see an element: it is in one left out, or the nearest root around it is not on the page. */
+  function unseen(host: HostKey, filters: readonly FilterData[]) {
+    const left = leavingOut(host, filters);
+    const { present, absent } = foundRoots.get(host) ?? noRoots;
+    return (element: Element | undefined) => {
+      if (!element) return false;
+      const around = ancestry(element);
+      const root = around.find((one) => present.has(one) || absent.has(one));
+      return around.some(left) || (root !== undefined && absent.has(root));
+    };
+  }
+
   /** Tells `host` of `message`, if it is still bound and listening; answers when it has heard. */
   async function tell(host: HostKey, message: HostMessage): Promise<void> {
     const binding = bindings.get(host);
@@ -245,10 +273,10 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       asked: readonly string[],
       leaveOut: readonly FilterData[]
     ) {
-      const left = leavingOut(host, leaveOut);
+      const isUnseen = unseen(host, leaveOut);
       return asked.map((ref) => {
         const element = refs.elementOf(ref);
-        return element && isRendered(element) && !ancestry(element).some(left)
+        return element && isRendered(element) && !isUnseen(element)
           ? labelOf(element)
           : undefined;
       });
@@ -259,17 +287,37 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       leaveOut: readonly FilterData[]
     ) {
       const left = leavingOut(host, leaveOut);
+      const isUnseen = unseen(host, leaveOut);
+      const { present, absent } = foundRoots.get(host) ?? noRoots;
+      const around = (element: Element) => ancestry(element)[1];
       return elements
-        .filter((element) => !ancestry(element).some(left))
-        .map((element) => ({
-          ref: refs.nameOf(element),
-          leftOut: [...element.querySelectorAll("*")]
-            .filter(
-              (inside) =>
-                left(inside) && !ancestry(inside.parentElement!).some(left)
-            )
-            .map(refs.nameOf),
-        }));
+        .filter((element) => !isUnseen(element))
+        .map((element) => {
+          const within = (roots: Set<Element>) =>
+            [...roots].filter((root) => ancestry(root).includes(element));
+          const absentWithin = within(absent);
+          const leftOut = new Set([
+            ...[...element.querySelectorAll("*")].filter(left),
+            ...absentWithin,
+          ]);
+          return {
+            ref: refs.nameOf(element),
+            leftOut: [...leftOut]
+              .filter((one) => isUnseen(one) && !isUnseen(around(one)))
+              .map(refs.nameOf),
+            kept: (absentWithin.length > 0 ? within(present) : [])
+              .filter((one) => !isUnseen(one) && isUnseen(around(one)))
+              .map(refs.nameOf),
+          };
+        });
+    },
+    foundRoots(host: HostKey, { present, absent }: FoundRoots) {
+      const elements = (asked: readonly string[]) =>
+        new Set(asked.flatMap((ref) => refs.elementOf(ref) ?? []));
+      foundRoots.set(host, {
+        present: elements(present),
+        absent: elements(absent),
+      });
     },
     names: (
       _host: HostKey,
@@ -290,6 +338,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       } else {
         watching.delete(host);
         told.delete(host);
+        foundRoots.delete(host);
       }
       return stateOf();
     },

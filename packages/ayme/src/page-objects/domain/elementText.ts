@@ -55,7 +55,12 @@ function render(
  */
 export function elementText(tree: StructuralTree, ref: AriaRef): string {
   const node = tree.getNode(ref);
-  return node ? render([node]) : "";
+  return node ? nodeText(node) : "";
+}
+
+/** The accessibility subtree of `node`, as compact text without refs. */
+export function nodeText(node: StructuralNode): string {
+  return render([node]);
 }
 
 function indent(lines: readonly string[], depth: number): string[] {

@@ -229,6 +229,7 @@ export function inPageContract(lane: InPageLane) {
         ref: refs[0],
         yaml: expect.stringContaining("One"),
         leftOut: [expect.stringContaining('complementary "Ad"')],
+        kept: [],
       },
       { ref: refs[1], yaml: expect.stringContaining("Two"), leftOut: [] },
     ]);

@@ -9,8 +9,9 @@ import { elementText } from "./elementText";
 const element = (
   ref: string,
   yaml: string,
-  ...leftOut: string[]
-): ElementSnapshot => ({ ref, yaml, leftOut });
+  leftOut: string[] = [],
+  kept: string[] = []
+): ElementSnapshot => ({ ref, yaml, leftOut, kept });
 
 /** What each child reads as, in one tree. */
 function texts(...children: ElementSnapshot[][]) {
@@ -60,10 +61,60 @@ describe("elementForest", () => {
             "  - listitem [ref=e2]: Tea",
             '  - button "See [ref=e2]" [ref=e3]',
           ].join("\n"),
-          '- button "See [ref=e2]" [ref=e3]'
+          ['- button "See [ref=e2]" [ref=e3]']
         ),
       ])
     ).toEqual([["- list:\n  - listitem: Tea"]]);
+  });
+
+  it("leaves out by its text a part Playwright gives no ref, once for each", () => {
+    const part = '- navigation:\n  - button "Close"';
+    const within = part.replace(/^/gm, "  ");
+    const main = `- main [ref=e1]:\n${within}\n  - paragraph [ref=e2]: Hi\n${within}`;
+
+    expect(texts([element("s_1", main, [part])])).toEqual([
+      ['- main:\n  - paragraph: Hi\n  - navigation:\n    - button "Close"'],
+    ]);
+    expect(texts([element("s_1", main, [part, part])])).toEqual([
+      ["- main:\n  - paragraph: Hi"],
+    ]);
+  });
+
+  it("leaves out each part of a left-out element the snapshot has no line for", () => {
+    expect(
+      texts([
+        element(
+          "s_1",
+          '- main [ref=e1]:\n  - button "Undo" [ref=e2]\n  - button "Redo" [ref=e3]\n  - paragraph [ref=e4]: Hi',
+          ['- button "Undo" [ref=e2]\n- button "Redo" [ref=e3]']
+        ),
+      ])
+    ).toEqual([["- main:\n  - paragraph: Hi"]]);
+  });
+
+  it("keeps in its place a part to keep inside one it leaves out", () => {
+    const dialog = "- dialog [ref=e4]:\n  - paragraph [ref=e5]: Really";
+    expect(
+      texts([
+        element(
+          "s_1",
+          [
+            "- main [ref=e1]:",
+            "  - navigation [ref=e2]:",
+            "    - text: Menu",
+            '    - button "Close" [ref=e3]',
+            dialog.replace(/^/gm, "    "),
+            "  - paragraph [ref=e6]: Hi",
+          ].join("\n"),
+          [
+            `- navigation [ref=e2]:\n  - text: Menu\n  - button "Close" [ref=e3]\n${dialog.replace(/^/gm, "  ")}`,
+          ],
+          [dialog]
+        ),
+      ])
+    ).toEqual([
+      ["- main:\n  - dialog:\n    - paragraph: Really\n  - paragraph: Hi"],
+    ]);
   });
 
   it("reads an element two children hold, and one inside another's, in each", () => {

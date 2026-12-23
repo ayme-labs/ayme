@@ -2,21 +2,24 @@
 // on its own from Playwright's `locator.ariaSnapshot()`, as one tree: what a
 // child's text is rendered from, and what two reads are reconciled by.
 import {
+  isSyntheticRef,
   StructuralNode,
   StructuralTree,
   SYNTHETIC_ROOT_REF,
   syntheticRef,
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
+import { nodeText } from "./elementText";
 
 /**
- * An element of a declared child, by ayme's own ref, its aria snapshot, and
- * those of the elements inside it to leave out.
+ * An element of a declared child, by ayme's own ref, its aria snapshot, those
+ * of the elements inside it to leave out, and those to keep inside these.
  */
 export type ElementSnapshot = {
   ref: string;
   yaml: string;
   leftOut: readonly string[];
+  kept: readonly string[];
 };
 
 /** Mints the refs of nodes Playwright's snapshot gave none. */
@@ -30,32 +33,55 @@ export function mintedRefs(): MintedRefs {
 
 /** An element's aria snapshot as a node of its own, without what it leaves out. */
 function parsed(
-  { ref, yaml, leftOut }: ElementSnapshot,
+  { ref, yaml, leftOut, kept }: ElementSnapshot,
   refs: MintedRefs
 ): StructuralNode | undefined {
   const node = nodeOf(ref, yaml, refs);
-  // An element keeps its ref from one snapshot to the next, so the refs of
-  // the snapshot of what to leave out are those it has in the element's.
-  const out = new Set<AriaRef>();
-  for (const one of leftOut)
-    nodeOf(ref, one, refs)?.walk((inside) => out.add(inside.ref));
-  return node && out.size > 0 ? without(node, out) : node;
+  if (!node || leftOut.length === 0) return node;
+  const parts = (snapshots: readonly string[]) =>
+    snapshots.flatMap((one) => {
+      const part = nodeOf(ref, one, refs);
+      return part?.ref === ref ? nodesIn(part) : (part ?? []);
+    });
+  return without(node, parts(leftOut), parts(kept));
 }
 
+const nodesIn = (node: StructuralNode) =>
+  node.children.filter((child) => typeof child !== "string");
+
+/** `node` without each of the parts `leftOut`, in whose place stand the parts `kept` it holds. */
 function without(
   node: StructuralNode,
-  out: ReadonlySet<AriaRef>
+  leftOut: StructuralNode[],
+  kept: StructuralNode[],
+  isOut = false
 ): StructuralNode {
   return node.copy({
-    children: node.children.flatMap((child): (StructuralNode | string)[] =>
-      typeof child === "string"
-        ? [child]
-        : out.has(child.ref)
-          ? []
-          : [without(child, out)]
-    ),
+    children: node.children.flatMap((child): (StructuralNode | string)[] => {
+      if (typeof child === "string") return isOut ? [] : [child];
+      const out = isOut ? !take(kept, child) : take(leftOut, child);
+      const rest = without(child, leftOut, kept, out);
+      return out ? [...rest.children] : [rest];
+    }),
   });
 }
+
+/** Takes the part that is `node` out of `parts`; false when none is. */
+function take(parts: StructuralNode[], node: StructuralNode): boolean {
+  const index = parts.findIndex((part) => isSame(part, node));
+  if (index >= 0) parts.splice(index, 1);
+  return index >= 0;
+}
+
+/**
+ * Whether two nodes of two snapshots are one element. It keeps its ref from
+ * one snapshot to the next; where Playwright gives none, as to an element that
+ * takes no pointer events, two that read the same are as good as one.
+ */
+const isSame = (left: StructuralNode, right: StructuralNode) =>
+  isSyntheticRef(left.ref)
+    ? isSyntheticRef(right.ref) && nodeText(left) === nodeText(right)
+    : left.ref === right.ref;
 
 function nodeOf(
   ref: string,

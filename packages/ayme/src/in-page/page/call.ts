@@ -15,6 +15,7 @@ export type CallName =
   | "watch"
   | "changes"
   | "labels"
+  | "foundRoots"
   | "elementKeys"
   | "keyedRefs";
 

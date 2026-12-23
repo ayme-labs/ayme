@@ -436,3 +436,101 @@ describe("Page Object Presence by predicate", () => {
     expect(shown.pageObjects[0]!.memberObservations).not.toEqual([]);
   });
 });
+
+describe("a declared element around a Page Object that is not on the page", () => {
+  const root = (selector: string) => ({
+    root: (self: { page: Page }) => self.page.locator(selector),
+  });
+
+  /** An app's shell: its `main` element, and a sidebar and a dialog in it. */
+  async function shell(sidebar: string) {
+    class Sidebar {
+      constructor(readonly page: Page) {}
+      open() {}
+    }
+    class Confirm extends Sidebar {}
+    ayme(root("#sidebar"))(Sidebar);
+    ayme(root("#confirm"))(Confirm);
+    class Shell {
+      readonly sidebar: Sidebar;
+      readonly confirm: Confirm;
+      constructor(readonly page: Page) {
+        this.sidebar = new Sidebar(page);
+        this.confirm = new Confirm(page);
+      }
+      get main() {
+        return this.page.locator("main");
+      }
+      get close() {
+        return this.page.getByText("Close");
+      }
+    }
+    const child = (memberName: string, componentClassName: string) =>
+      ({
+        memberName,
+        kind: "component",
+        access: "field",
+        collection: false,
+        componentClassName,
+      }) as const;
+    const element = (memberName: string) =>
+      ({ memberName, kind: "locator", access: "getter" }) as const;
+    const { tools } = pageManifest("Sidebar");
+    compiled(Sidebar, pageManifest("Sidebar"));
+    compiled(Confirm, pageManifest("Confirm"));
+    compiled(Shell, {
+      className: "Shell",
+      tools: [],
+      members: [
+        element("main"),
+        element("close"),
+        child("sidebar", "Sidebar"),
+        child("confirm", "Confirm"),
+      ],
+      components: [
+        { className: "Sidebar", members: [], tools },
+        {
+          className: "Confirm",
+          members: [],
+          tools: pageManifest("Confirm").tools,
+        },
+      ],
+    });
+    const page = await pageShowing(
+      `<main><p>App</p><nav id="sidebar" style="position:fixed;left:0;width:200px;${sidebar}">
+        <button>Close</button><dialog id="confirm"><p>Really</p></dialog></nav></main>`
+    );
+    const host = await hostOn(page, [Shell]);
+    return { page, host };
+  }
+
+  it.each(["", "pointer-events:none"])(
+    "does not show the Page Object's content, in it or as a child, until it is on the page (%s)",
+    async (style) => {
+      const { page, host } = await shell(
+        `transform:translateX(-100%);${style}`
+      );
+      expect(await pageObjectTree(host)).toBe(
+        "Shell\n  main: main:\n    - paragraph: App"
+      );
+
+      await page
+        .locator("#sidebar")
+        .evaluate((sidebar) => sidebar.removeAttribute("style"));
+      expect(await pageObjectTree(host)).toMatch(
+        /- navigation:\n {6}- button "Close"[^]*close: button "Close"/
+      );
+    }
+  );
+
+  it("shows a dialog in it that the page shows over everything", async () => {
+    const { page, host } = await shell("transform:translateX(-100%)");
+    await page
+      .locator("#confirm")
+      .evaluate((dialog: HTMLDialogElement) => dialog.showModal());
+
+    expect(await pageObjectTree(host)).toMatch(
+      /^Shell\n {2}main: main:\n {4}- paragraph: App\n {4}- dialog[^\n]*:\n {6}- paragraph: Really\n {2}confirm: Confirm po1$/
+    );
+  });
+});

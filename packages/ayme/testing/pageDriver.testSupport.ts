@@ -121,6 +121,7 @@ export function standInPageDriver(deps: {
         ref,
         yaml: "",
         leftOut: [],
+        kept: [],
       })),
     // Nor does a stand-in element change ref: its ref is its key.
     elementKeys: async (refs) => refs.map((ref) => ({ key: ref, ref })),
