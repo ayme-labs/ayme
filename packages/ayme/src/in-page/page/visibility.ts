@@ -33,17 +33,31 @@ function sizeOfText(text: Node): boolean {
   return width > 0 && height > 0;
 }
 
-/** What tells `element` from its siblings at a glance: its label, else its first text the page renders. */
+/** What tells `element` from its siblings at a glance: the first label or text in it that the page renders. */
 export function labelOf(element: Element): string {
-  const label = element.getAttribute("aria-label")?.trim();
-  if (label) return label;
   const walker = element.ownerDocument.createTreeWalker(
     element,
-    NodeFilter.SHOW_TEXT
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT
   );
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node.textContent!.replace(/\s+/g, " ").trim();
-    if (text && isRendered(node.parentElement!)) return text;
+  for (let node: Node | null = element; node; node = walker.nextNode()) {
+    const isText = node.nodeType === Node.TEXT_NODE;
+    const text = isText ? node.textContent! : ownLabel(node as Element);
+    const label = text.replace(/\s+/g, " ").trim();
+    if (label && isRendered(isText ? node.parentElement! : (node as Element)))
+      return label;
   }
   return "";
+}
+
+/** The label `element` states itself: for the Inspector's lists, so not the whole accessible name a snapshot computes. */
+function ownLabel(element: Element): string {
+  const labels = (element.getAttribute("aria-labelledby") ?? "")
+    .split(/\s+/)
+    .map((id) => element.ownerDocument.getElementById(id)?.textContent ?? "");
+  return (
+    labels.join(" ").trim() ||
+    element.getAttribute("aria-label") ||
+    element.getAttribute("alt") ||
+    ""
+  );
 }

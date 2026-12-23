@@ -251,6 +251,27 @@ export function inPageContract(lane: InPageLane) {
     ]);
   });
 
+  it("labels() gives an element the first label or text in it that the page renders", async () => {
+    const page = await lane.newPage();
+    const shapes: [html: string, label: string][] = [
+      ["<li>Milk <button>Delete</button></li>", "Milk"],
+      ['<li><button aria-label="Delete"></button></li>', "Delete"],
+      ['<li><img alt="Photo" width="9" height="9"> Milk</li>', "Photo"],
+      ["<li><b hidden>Old</b><b> New\n name </b></li>", "New name"],
+      ['<li aria-labelledby="a b">Text</li>', "First Second"],
+      ["<li></li>", ""],
+    ];
+    await setBody(
+      page,
+      `<i id="a">First</i><i id="b">Second</i><ul>${shapes.map(([html]) => html).join("")}</ul>`
+    );
+    const inPageOf = lane.createHost(page).inPage(page);
+
+    expect(
+      await inPageOf.labels(await inPageOf.mint(page.locator("li")))
+    ).toEqual(shapes.map(([, label]) => label));
+  });
+
   describe("the excluded-subtree mark", () => {
     it("reach sees through a marked subtree that covers an element, and leaves the page as it was", async () => {
       const page = await lane.newPage();
