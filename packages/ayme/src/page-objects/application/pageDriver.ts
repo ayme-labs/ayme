@@ -1,6 +1,5 @@
 import type { Locator } from "@playwright/test";
-import type { RootState } from "../../shared";
-import type { ElementSnapshot } from "../domain/elementForest";
+import type { ElementSnapshot, RootState } from "../../shared";
 
 /**
  * Package-internal: what reading Page Objects needs of the page they are
@@ -25,20 +24,17 @@ export type PageDriver = {
    */
   snapshots(locator: Locator): Promise<ElementSnapshot[]>;
   /**
-   * The key of the element each of `refs`, now or before, names, and the
-   * Structural Ref it has now, in the order given: a key names its element
-   * for as long as it lives, and never an
-   * element of another document. Undefined for one whose element left.
+   * The key of the element each of `refs` names, in the order given: like its
+   * ref it names the element for as long as it lives, and unlike a ref never
+   * an element of another document. Undefined once it left the page.
    */
-  elementKeys(
-    refs: readonly string[]
-  ): Promise<({ key: string; ref: string } | undefined)[]>;
+  elementKeys(refs: readonly string[]): Promise<(string | undefined)[]>;
   /**
-   * The Structural Ref the element each of `keys` names has now, in the
-   * order given. Undefined once it left the page.
+   * The Structural Ref of the element each of `keys` names, in the order
+   * given. Undefined once it left the page.
    */
   keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
-  /** Whether `ref`, now or before, names the one element `locator` resolves to. */
+  /** Whether `ref` names the one element `locator` resolves to. */
   names(locator: Locator, ref: string): Promise<boolean>;
   /**
    * Runs `probe` now and after every change of the page, one run at a time,

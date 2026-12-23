@@ -12,15 +12,15 @@ import {
 type Child = PageObjectTreeNode["children"][number];
 
 /**
- * A declared element child holding the elements a capture names by `refs`:
+ * A declared element child holding the elements a snapshot names by `refs`:
  * one ref for a single element, a list for a Locator collection.
  */
 export type ElementsOf = (name: string, refs: string | string[]) => Child;
 
 /**
- * A Page Object Tree read over a capture of the page `yaml` writes in aria
+ * A Page Object Tree read from the page `yaml` writes in aria
  * snapshot notation with refs, its element children made by `objects` from
- * that capture. `followed` gives, for an element of an earlier read, the
+ * it. `followed` gives, for an element of an earlier read, the
  * ref the same element of the page has in this one.
  */
 export function treeRead(

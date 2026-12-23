@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  elementForest,
-  mintedRefs,
-  type ElementSnapshot,
-} from "./elementForest";
+import type { ElementSnapshot } from "../../shared";
+import { elementForest, mintedRefs } from "./elementForest";
 import { elementText } from "./elementText";
 
 const element = (

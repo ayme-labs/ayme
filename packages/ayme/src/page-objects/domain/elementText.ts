@@ -263,8 +263,8 @@ function entered(
 }
 
 /**
- * The node of `reconciled` that the after capture's `ref` names, and the
- * ref the before capture named it by, if it was there: a synthetic ref
+ * The node of `reconciled` that `ref` names in the tree after, and the ref
+ * the tree before named it by, if it was there: a synthetic ref
  * matched to a synthetic ref keeps the before one.
  */
 function reconciledNode(
@@ -306,17 +306,16 @@ export type ElementChanges = {
   readonly focusOnly?: boolean;
 };
 
-/** The captures a declared child's elements were read from: `before`, `after`, and the two reconciled. */
-export type ElementCaptures = {
+/** The trees two reads put their declared elements into, `before` and `after`, and the two reconciled. */
+export type ElementTrees = {
   readonly before: StructuralTree;
   readonly after: StructuralTree;
   readonly reconciled: StructuralTree;
 };
 
 /**
- * How the elements of a declared child changed between the capture
- * `before` was read from and the one `after` was read from, by the two
- * reconciled: an element that left the child marked `(removed)` on its
+ * How the elements of a declared child changed from the read that gave
+ * `before` to the one that gave `after`, by the trees of the two: an element that left the child marked `(removed)` on its
  * first line, one that joined it in full after `+`, and the changes inside
  * each element that stayed. Empty when nothing changed. A `single`
  * element's own line reads after the child's name only when the element
@@ -324,12 +323,12 @@ export type ElementCaptures = {
  * it reads below.
  */
 export function elementChanges(
-  captures: ElementCaptures,
+  trees: ElementTrees,
   before: readonly ChildElement[],
   after: readonly ChildElement[],
   single: boolean
 ): ElementChanges {
-  const { reconciled } = captures;
+  const { reconciled } = trees;
   const was = new Set(before.map(({ ref }) => ref));
   const byElement = new Map(before.map((old) => [old.element, old]));
   // By the ref each had before.
@@ -341,9 +340,9 @@ export function elementChanges(
     if (!element.text) continue;
     const found = reconciledNode(reconciled, element.ref as AriaRef);
     const pair =
-      // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the after capture does
+      // Stryker disable next-line OptionalChaining: the reconciled tree holds every element the tree after does
       found?.before === undefined
-        ? renamed(captures, byElement.get(element.element), element)
+        ? renamed(trees, byElement.get(element.element), element)
         : was.has(found.before)
           ? { tree: reconciled, node: found.node, before: found.before }
           : undefined;
@@ -375,7 +374,7 @@ export function elementChanges(
  * reconciled alone, so their roots pair. Undefined for any other pair.
  */
 function renamed(
-  { before, after, reconciled }: ElementCaptures,
+  { before, after, reconciled }: ElementTrees,
   old: ChildElement | undefined,
   now: ChildElement
 ): { tree: StructuralTree; node: StructuralNode; before: string } | undefined {

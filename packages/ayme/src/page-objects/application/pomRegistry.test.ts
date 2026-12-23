@@ -14,10 +14,9 @@ import {
 import { ayme } from "../domain";
 import { createPomRegistry } from "./pomRegistry";
 
-// The registry's own rules, read through its two ports: a stand-in page
-// driver whose refs name the elements its locators hold, and the Page
-// States a capture waits on. What needs a Session or a Run is tested in
-// ../infrastructure/registry.test.ts.
+// The registry's own rules, read through its port: a stand-in page driver
+// whose refs name the elements its locators hold. What needs a Session or a
+// Run is tested in ../infrastructure/registry.test.ts.
 
 /** The elements each locator a test makes resolves to. */
 const elementsOf = new WeakMap<object, Element[]>();

@@ -242,6 +242,41 @@ export function inPageContract(lane: InPageLane) {
     ]);
   });
 
+  it("snapshots() looks for what an agent does not see in open shadow roots, and in what a slot shows", async () => {
+    const page = await lane.newPage();
+    await setBody(page, "<main><div><p class=ad>Slotted ad</p></div></main>");
+    await page.evaluate(
+      `document.querySelector("div").attachShadow({ mode: "open" }).innerHTML =
+        "<section aria-label=Card>Shown<p class=ad>Shadow ad</p><slot></slot></section>"`
+    );
+    const inPageOf = lane.createHost(page).inPage(page);
+    const leftOutOf = async (selector: string) => {
+      const [snapshot] = await inPageOf.snapshots(page.locator(selector), {
+        selector: ".ad",
+      });
+      return snapshot!.leftOut.toSorted();
+    };
+    const ads = [
+      expect.stringContaining("Shadow ad"),
+      expect.stringContaining("Slotted ad"),
+    ];
+
+    expect(await leftOutOf("main")).toEqual(ads);
+    expect(await leftOutOf("section")).toEqual(ads);
+  });
+
+  it("snapshots() reads a form with a field named `children`", async () => {
+    const page = await lane.newPage();
+    await setBody(
+      page,
+      '<form aria-label="Trip"><input name="children" aria-label="Children"></form>'
+    );
+
+    expect(
+      await lane.createHost(page).inPage(page).snapshots(page.locator("form"))
+    ).toMatchObject([{ yaml: expect.stringContaining('textbox "Children"') }]);
+  });
+
   it("labels() names what the page renders and an agent sees", async () => {
     const page = await lane.newPage();
     await setBody(
@@ -407,6 +442,13 @@ export function inPageContract(lane: InPageLane) {
 
       expect(await inPageOf.measureReach(ref)).toMatchObject({
         inTheWay: 'dialog "Delete \\"Draft\\""',
+      });
+      // YAML quotes a line with a colon in it, and doubles its apostrophes.
+      await page.evaluate(
+        `document.querySelector("#cover").setAttribute("aria-label", "Can't delete: it is in use")`
+      );
+      expect(await inPageOf.measureReach(ref)).toMatchObject({
+        inTheWay: `dialog "Can't delete: it is in use"`,
       });
       await page.evaluate(
         `document.querySelector("#cover").setAttribute("aria-label", "x".repeat(901))`
@@ -737,17 +779,17 @@ export function inPageContract(lane: InPageLane) {
       await setBody(page, '<button id="b" aria-label="Name">x</button>');
       const inPageOf = lane.createHost(page).inPage(page);
       const [first] = await inPageOf.mint(page.locator("#b"));
-      const [keyed] = await inPageOf.elementKeys([first!]);
-      expect(keyed).toEqual({ key: expect.any(String), ref: first });
+      const [key] = await inPageOf.elementKeys([first!]);
+      expect(key).toEqual(expect.any(String));
 
-      expect(await inPageOf.keyedRefs([keyed!.key])).toEqual([first]);
+      expect(await inPageOf.keyedRefs([key!])).toEqual([first]);
       expect(await inPageOf.elementKeys([first!, "s_999"])).toEqual([
-        keyed,
+        key,
         undefined,
       ]);
 
       await page.evaluate('document.querySelector("#b").remove()');
-      expect(await inPageOf.keyedRefs([keyed!.key])).toEqual([undefined]);
+      expect(await inPageOf.keyedRefs([key!])).toEqual([undefined]);
       expect(await inPageOf.elementKeys([first!])).toEqual([undefined]);
     });
 
@@ -760,9 +802,9 @@ export function inPageContract(lane: InPageLane) {
       const keys = await one.inPage(page).elementKeys(refs);
 
       expect(await other.inPage(page).elementKeys(refs)).toEqual(keys);
-      expect(keys[0]!.key).not.toBe(keys[1]!.key);
+      expect(keys[0]).not.toBe(keys[1]);
       expect(
-        await other.inPage(page).keyedRefs(keys.map((keyed) => keyed!.key))
+        await other.inPage(page).keyedRefs(keys.map((key) => key!))
       ).toEqual(refs);
     });
 
@@ -771,13 +813,13 @@ export function inPageContract(lane: InPageLane) {
       await setBody(page, '<button id="b">Save</button><iframe></iframe>');
       const inPageOf = lane.createHost(page).inPage(page);
       const [ref] = await inPageOf.mint(page.locator("#b"));
-      const [keyed] = await inPageOf.elementKeys([ref!]);
+      const [key] = await inPageOf.elementKeys([ref!]);
 
       await page.evaluate(
         'document.querySelector("iframe").contentDocument.body.append(document.querySelector("#b"))'
       );
 
-      expect(await inPageOf.keyedRefs([keyed!.key])).toEqual([undefined]);
+      expect(await inPageOf.keyedRefs([key!])).toEqual([undefined]);
       expect(await inPageOf.elementKeys([ref!])).toEqual([undefined]);
     });
 
@@ -788,17 +830,15 @@ export function inPageContract(lane: InPageLane) {
         await setBody(page, '<button id="b">Save</button>');
         const inPageOf = lane.createHost(page).inPage(page);
         const [ref] = await inPageOf.mint(page.locator("#b"));
-        const [keyed] = await inPageOf.elementKeys([ref!]);
+        const [key] = await inPageOf.elementKeys([ref!]);
 
         const next = await lane.reload(page);
         await setBody(next, '<button id="b">Save</button>');
         const [again] = await inPageOf.mint(next.locator("#b"));
 
         expect(again).toBe(ref);
-        expect(await inPageOf.keyedRefs([keyed!.key])).toEqual([undefined]);
-        expect((await inPageOf.elementKeys([again!]))[0]!.key).not.toBe(
-          keyed!.key
-        );
+        expect(await inPageOf.keyedRefs([key!])).toEqual([undefined]);
+        expect((await inPageOf.elementKeys([again!]))[0]).not.toBe(key!);
       }
     );
   });
@@ -813,6 +853,44 @@ export function inPageContract(lane: InPageLane) {
       expect(await inPageOf.names(page.locator("#save"), ref!)).toBe(true);
       expect(await inPageOf.names(page.locator("#other"), ref!)).toBe(false);
       expect(await inPageOf.names(page.locator("button, p"), ref!)).toBe(false);
+    });
+
+    it("keeps the roots a watch finds apart from those of the watch before it, whose last run ends meanwhile", async () => {
+      const page = await lane.newPage();
+      await setBody(
+        page,
+        '<main>App<nav aria-label="Menu" style="position:fixed;left:-500px;width:200px"><a href="/">Home</a></nav></main>'
+      );
+      const inPageOf = lane.createHost(page).inPage(page);
+      /** A probe that says when it has begun, and ends when it is let. */
+      const held = (then: () => Promise<unknown>) => {
+        const begun = Promise.withResolvers<void>();
+        const end = Promise.withResolvers<void>();
+        const probe = async () => {
+          begun.resolve();
+          await end.promise;
+          await then();
+        };
+        return { probe, begun: begun.promise, end: end.resolve };
+      };
+      const ended = Promise.withResolvers<void>();
+      const before = held(async () => ended.resolve());
+      const after = held(() => inPageOf.probe(page.locator("nav")));
+      const stopBefore = inPageOf.watch(before.probe);
+      await before.begun;
+      stopBefore();
+      const stop = inPageOf.watch(after.probe);
+      await after.begun;
+
+      before.end();
+      await ended.promise;
+      await page.evaluate("undefined");
+      after.end();
+      await inPageOf.probed();
+
+      const [main] = await inPageOf.snapshots(page.locator("main"));
+      expect(main!.leftOut).toEqual([expect.stringContaining('"Menu"')]);
+      stop();
     });
 
     it("refresh makes a probe run due for a change the page did not make", async () => {

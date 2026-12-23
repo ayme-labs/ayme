@@ -30,7 +30,7 @@ export function refOf(element: Element): string {
   return ref;
 }
 
-/** Names `element` by `ref`, as a page that marked it in a capture does. */
+/** Has the stand-in name `element` by `ref`. */
 export function nameElement(element: Element, ref: string): void {
   refsByElement.set(element, ref);
 }
@@ -123,8 +123,8 @@ export function standInPageDriver(deps: {
         leftOut: [],
         kept: [],
       })),
-    // Nor does a stand-in element change ref: its ref is its key.
-    elementKeys: async (refs) => refs.map((ref) => ({ key: ref, ref })),
+    // There is one document, so an element's ref is its key.
+    elementKeys: async (refs) => [...refs],
     keyedRefs: async (keys) => [...keys],
     async names(locator, ref) {
       const refs = await refsOf(locator);

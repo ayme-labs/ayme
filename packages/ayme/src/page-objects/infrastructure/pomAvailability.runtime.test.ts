@@ -148,7 +148,7 @@ describe("live Page Object availability", () => {
     ).toBe(0);
   });
 
-  it("refreshes direct page-state capture without a probe", async () => {
+  it("looks at a changed page without a probe asked for first", async () => {
     const page = await pageShowing('<aside id="sidebar">Sidebar</aside>');
     class Shell {
       sidebar;
@@ -521,7 +521,7 @@ describe("live Page Object availability", () => {
     expect(pageObjectToolNames(host, { available: true })).toEqual([]);
   });
 
-  it("captures and lists tools while unrelated content keeps changing", async () => {
+  it("looks at the page and lists tools while unrelated content keeps changing", async () => {
     const page = await pageShowing(
       '<section id="root">Panel</section><span id="ticker"></span>'
     );

@@ -2,25 +2,18 @@ export { AriaRefSchema } from "./tree/StructuralTypes";
 export type { AriaRef } from "./tree/StructuralTypes";
 export {
   isSyntheticRef,
-  parseStructuralRef,
   selectorForRef,
   SYNTHETIC_ROOT_REF,
   syntheticRef,
-  syntheticRefsAbsentFrom,
 } from "./tree/StructuralRef";
-export { StructuralNode, type StructuralRole } from "./tree/StructuralNode";
+export { StructuralNode } from "./tree/StructuralNode";
 export { StructuralTree } from "./tree/StructuralTree";
 export {
   selfChangesOf,
   type StructuralPropertyChange,
 } from "./tree/StructuralSelfChange";
 export { SyntheticAriaRefFactory } from "./tree/SyntheticAriaRefFactory";
-export {
-  projectStructuralNodeForest,
-  type ProjectedStructuralNode,
-  type ProjectedStructuralNodeForest,
-  type ProjectedStructuralProperty,
-} from "./projection/StructuralProjection";
+export { projectStructuralNodeForest } from "./projection/StructuralProjection";
 export { renderCompactStructuralNodeForest } from "./projection/CompactStructuralTreeRenderer";
 export {
   StructuralNodeForest,

@@ -9,18 +9,8 @@ import {
   syntheticRef,
   type AriaRef,
 } from "@ayme-dev/core/structural-observation";
+import type { ElementSnapshot } from "../../shared";
 import { nodeText } from "./elementText";
-
-/**
- * An element of a declared child, by ayme's own ref, its aria snapshot, those
- * of the elements inside it to leave out, and those to keep inside these.
- */
-export type ElementSnapshot = {
-  ref: string;
-  yaml: string;
-  leftOut: readonly string[];
-  kept: readonly string[];
-};
 
 /** Mints the refs of nodes Playwright's snapshot gave none. */
 export type MintedRefs = { create(): AriaRef };

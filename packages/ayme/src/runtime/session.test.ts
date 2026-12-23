@@ -388,7 +388,7 @@ it("drops only the class of the pageObjects option whose constructor throws, log
   const runtime = session([Bad, Model]);
 
   await start(runtime);
-  // This test's page cannot be captured: the registry's read answers a tree
+  // This test's page cannot be read: the registry's read answers a tree
   // of no Page Objects, which is all the block is read against.
   const read = vi
     .spyOn(pageRegistry(page), "readPageObjectTree")

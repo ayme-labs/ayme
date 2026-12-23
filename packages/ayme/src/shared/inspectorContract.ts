@@ -133,7 +133,7 @@ export type InspectorRootedInstance = Readonly<{
 export type InspectorElement = Readonly<{
   /** Its Structural Ref. */
   ref: string;
-  /** What tells it from its siblings: its `aria-label`, else its first text. */
+  /** What tells it from its siblings: the first label or text in it. */
   label: string;
 }>;
 

@@ -392,7 +392,7 @@ export function createPomRegistry(
   async function pageObjectIdsOf(
     roots: readonly PageObjectRoot[]
   ): Promise<(PageObjectId | undefined)[]> {
-    return (await pageObjectIds.rootsOf(roots)).map((root) => root?.id);
+    return pageObjectIds.idsOf(roots);
   }
 
   /**
@@ -548,14 +548,14 @@ export function createPomRegistry(
         ref: instance.ref,
       }))
     );
-    const current = await pageObjectIds.rootsOf(observed);
+    const ids = await pageObjectIds.idsOf(observed);
     let next = 0;
     return new Map(
       rooted.map(({ tool, instances }) => [
         tool.name,
         instances.flatMap(({ instance }) => {
-          const root = current[next++];
-          return root ? [{ ...instance, ...root }] : [];
+          const id = ids[next++];
+          return id ? [{ ...instance, id }] : [];
         }),
       ])
     );

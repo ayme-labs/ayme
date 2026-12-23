@@ -660,8 +660,8 @@ describe("Action Availability on a Node Host", () => {
     });
     expect(await instance("blocked")).toMatchObject({ available: true });
 
-    // The modal is named as soon as the probe finds it, whatever page state
-    // the agent read.
+    // The modal is named as soon as the probe finds it, whatever the agent
+    // read before.
     await page.evaluate(() => {
       document.querySelector<HTMLDialogElement>("#modal")!.showModal();
     });

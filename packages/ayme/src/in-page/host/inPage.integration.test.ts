@@ -6,9 +6,23 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { chromium, selectors, type Browser, type Page } from "@playwright/test";
+import {
+  chromium,
+  errors,
+  selectors,
+  type Browser,
+  type Page,
+} from "@playwright/test";
 import { Rolldown } from "tsdown";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type * as Playwright from "../../playwright";
 import { inPageContract } from "../../../testing/in-page/inPageContract.testSupport";
@@ -263,6 +277,41 @@ function exposingFails(page: Page, error: (name: string) => Error): Page {
   });
 }
 
+describe("a snapshot Playwright does not take in time", () => {
+  /** A page of two paragraphs, on which the first snapshot runs into its timeout, after `meanwhile`. */
+  async function slowPage(meanwhile?: (page: Page) => Promise<void>) {
+    const page = await newPage();
+    await page.setContent("<p>One</p><p>Two</p>");
+    const items = page.locator("p");
+    vi.spyOn(
+      Object.getPrototypeOf(items) as typeof items,
+      "ariaSnapshot"
+    ).mockImplementationOnce(async () => {
+      await meanwhile?.(page);
+      throw new errors.TimeoutError("Timeout 1000ms exceeded.");
+    });
+    return (await built.inPage(page).snapshots(items)).map(({ yaml }) => yaml);
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is taken again while the element is there, since an empty one says it is not", async () => {
+    expect(await slowPage()).toEqual([
+      expect.stringContaining("One"),
+      expect.stringContaining("Two"),
+    ]);
+  });
+
+  it("is empty once the element left", async () => {
+    const removeFirst = (page: Page) =>
+      page.evaluate(() => document.querySelector("p")!.remove());
+
+    expect(await slowPage(removeFirst)).toEqual([
+      "",
+      expect.stringContaining("Two"),
+    ]);
+  });
+});
+
 describe("a host's binding in Node", () => {
   it("is shared by a second Page object of one page, which finds it already registered", async () => {
     const raw = await newPage();
@@ -329,7 +378,7 @@ describe("a host in the page and a Node host on one document", () => {
     );
 
     expect(fromRuntime).toEqual(await node.elementKeys(refs));
-    expect(fromRuntime[0]?.key).toEqual(expect.any(String));
+    expect(fromRuntime[0]).toEqual(expect.any(String));
   });
 
   it("a Node host of another version gets a version error from the page's module", async () => {

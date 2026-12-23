@@ -5,7 +5,11 @@ import {
   callOnInPage,
   installInPage,
 } from "virtual:ayme-in-page";
-import { selectorForRef } from "@ayme-dev/core/structural-observation";
+import {
+  selectorForRef,
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 
 import { version as packageVersion } from "../../../package.json";
 import {
@@ -14,6 +18,7 @@ import {
   RuntimeStateError,
   type ActionOutcome,
   type DocumentToken,
+  type ElementSnapshot,
   type FilterCheck,
   type FilterData,
   type ReachMeasurement,
@@ -38,8 +43,12 @@ import type {
 export type { Bound, DocumentToken, HostKey } from "../page/install";
 export type { ReachMeasurement, RootState } from "../../shared";
 
-/** How long a read waits for an element that left between its two calls. */
-const SNAPSHOT_TIMEOUT_MS = 1_000;
+/**
+ * How long a read waits for the snapshot of an element before it looks whether
+ * the element is still there: Playwright waits for one that left between the
+ * read's two calls, and a snapshot of a large one, or of many, takes long.
+ */
+const SNAPSHOT_TIMEOUTS_MS = [1_000, 5_000, 30_000];
 
 const absent: MeasuredReach = { present: false, available: false };
 const reached: ReachMeasurement = { present: true, available: true };
@@ -128,20 +137,18 @@ export type InPage = {
     ignored?: SessionFilter
   ): Promise<(string | undefined)[]>;
   /**
-   * The key of the element each of `refs`, now or before, names, and the ref
-   * it has now, in the order given: a key names its element for as long as
-   * it lives, and never an element of another document. Undefined for a ref whose element left the document.
+   * The key of the element each of `refs` names, in the order given: like its
+   * ref it names the element for as long as it lives, and unlike a ref never
+   * an element of another document. Undefined once it left the document.
    */
-  elementKeys(
-    refs: readonly string[]
-  ): Promise<({ key: string; ref: string } | undefined)[]>;
+  elementKeys(refs: readonly string[]): Promise<(string | undefined)[]>;
   /**
-   * The ref the element each of `keys` names has now, in the order given.
+   * The ref of the element each of `keys` names, in the order given.
    * Undefined once it left the document, and for a key of another document.
    */
   keyedRefs(keys: readonly string[]): Promise<(string | undefined)[]>;
   /**
-   * Whether `ref`, now or before, names the one element `target` matches:
+   * Whether `ref` names the one element `target` matches:
    * what tells that a root found earlier is still the root.
    */
   names(target: Locator, ref: string): Promise<boolean>;
@@ -150,17 +157,6 @@ export type InPage = {
    * call into the page.
    */
   begin(): Promise<InPageAction>;
-};
-
-/**
- * An element by its Structural Ref, its aria snapshot, those of what to leave
- * out of it, and those of what to keep inside what is left out.
- */
-export type ElementSnapshot = {
-  ref: string;
-  yaml: string;
-  leftOut: readonly string[];
-  kept: readonly string[];
 };
 
 /** An action begun on a document. */
@@ -387,10 +383,18 @@ export function createInPageHost(version = packageVersion): InPageHost {
       );
 
     /** Playwright's own aria snapshot of the element `ref` names; empty once it left. */
-    function snapshot(ref: string): Promise<string> {
+    async function snapshot(ref: string): Promise<string> {
       const element = page.locator(selectorForRef(ref));
-      const timeout = SNAPSHOT_TIMEOUT_MS;
-      return element.ariaSnapshot({ mode: "ai", timeout }).catch(() => "");
+      let failure: unknown;
+      for (const timeout of SNAPSHOT_TIMEOUTS_MS)
+        try {
+          return await element.ariaSnapshot({ mode: "ai", timeout });
+        } catch (error) {
+          if ((await element.count()) === 0) return "";
+          failure = error;
+        }
+      // Never empty for an element that is there: a read would say it is not.
+      throw failure;
     }
 
     // The probe run under way: the snapshots of what is in the way, by ref,
@@ -494,9 +498,10 @@ export function createInPageHost(version = packageVersion): InPageHost {
       mint: (target) => callOn<string[]>(target, "mint"),
       async snapshots(target, ignored) {
         const leaveOut = await leavingOut(ignored);
+        // A Locator that fails, such as one into a frame, resolves to nothing.
         const seen = await callOn<
           { ref: string; leftOut: string[]; kept: string[] }[]
-        >(target, "seen", leaveOut);
+        >(target, "seen", leaveOut).catch(() => []);
         return Promise.all(
           seen.map(async ({ ref, leftOut, kept }) => ({
             ref,
@@ -515,10 +520,7 @@ export function createInPageHost(version = packageVersion): InPageHost {
       },
       async elementKeys(refs) {
         if (refs.length === 0) return [];
-        return call<({ key: string; ref: string } | undefined)[]>(
-          "elementKeys",
-          [refs]
-        );
+        return call<(string | undefined)[]>("elementKeys", [refs]);
       },
       async keyedRefs(keys) {
         if (keys.length === 0) return [];
@@ -528,9 +530,17 @@ export function createInPageHost(version = packageVersion): InPageHost {
       watch(probe) {
         return watcher.start({
           async probe(signal) {
-            const { roots } = (run = { named: new Map(), roots: new Map() });
-            await probe(signal).finally(() => (run = undefined));
-            await handRoots(roots);
+            const own: NonNullable<typeof run> = {
+              named: new Map(),
+              roots: new Map(),
+            };
+            run = own;
+            // A watch that starts before this one's last run ended has a run
+            // of its own by then.
+            await probe(signal).finally(() => {
+              if (run === own) run = undefined;
+            });
+            if (!signal.aborted) await handRoots(own.roots);
           },
           watching: (on) => call<ChangeState>("watch", [{ binding, on }]),
           changes: () => call<ChangeState>("changes", []),
@@ -562,12 +572,16 @@ export function createInPageHost(version = packageVersion): InPageHost {
   };
 }
 
-/** The role and name on the first line of an aria snapshot, as `dialog "Delete"`; none for text or a plain container. */
+/** The role and name an aria snapshot's first line gives, as `dialog "Delete"`; none for text or a plain container. */
 function roleAndName(yaml: string): string | undefined {
-  const [, role, name] =
-    /^- (?:')?([a-z]+)(?: ("(?:[^"\\]|\\.)*"))?/.exec(yaml) ?? [];
-  if (!role || role === "generic" || role === "text") return undefined;
-  return name ? `${role} ${name}` : role;
+  const [line] = yaml.split("\n", 1);
+  if (!line) return undefined;
+  const [node] = StructuralTree.fromAriaSnapshotYaml(
+    line,
+    new SyntheticAriaRefFactory()
+  ).getRootNodes();
+  if (!node || node.role === "generic") return undefined;
+  return node.name ? `${node.role} ${JSON.stringify(node.name)}` : node.role;
 }
 
 type WatcherPage = {

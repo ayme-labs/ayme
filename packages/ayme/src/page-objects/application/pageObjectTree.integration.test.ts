@@ -20,7 +20,7 @@ const driver = inPageDriver(() => inPage(page));
 const HEAD =
   "Page Object Code threw on this Tab, so ayme leaves out what it reads:";
 
-const ids = { rootsOf: async () => [] } as unknown as PageObjectIds;
+const ids = { idsOf: async () => [] } as unknown as PageObjectIds;
 const refs = mintedRefs();
 
 const failing = {
@@ -72,7 +72,7 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
   };
   const observed = await observePageObject(driver, new Plain(), manifest);
   const everyone = {
-    rootsOf: async (roots: unknown[]) => roots.map(() => ({ id: "po1" })),
+    idsOf: async (roots: unknown[]) => roots.map(() => "po1"),
   } as unknown as PageObjectIds;
 
   const { objects } = await readPageObjectTree(

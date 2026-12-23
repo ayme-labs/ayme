@@ -97,6 +97,29 @@ describe("the ignore filter", () => {
     }
   );
 
+  it.each<[string, ElementFilter | undefined]>([
+    ["a selector", ".ad"],
+    ["a Locator", (session: Page) => session.locator(".ad")],
+    ["`data-ayme-exclude`", undefined],
+  ])("leaves out what %s matches in a shadow root", async (_filter, ignore) => {
+    const page = await pageShowing("<main>App<div></div></main>");
+    await page.evaluate(
+      (mark) => {
+        document
+          .querySelector("div")!
+          .attachShadow({ mode: "open" }).innerHTML =
+          `<p>Card</p><p ${mark}>Ad</p>`;
+      },
+      ignore ? "class=ad" : "data-ayme-exclude"
+    );
+    const ayme = await hostOn(page, [shellModel()], { ignore });
+    await observePageObjects(ayme);
+
+    expect(await pageObjectTree(ayme)).toBe(
+      "Shell\n  main: main:\n    - text: App\n    - paragraph: Card"
+    );
+  });
+
   it("does not hide ignored content from the tool list", async () => {
     const page = await pageShowing(`
       <div id="assistant">

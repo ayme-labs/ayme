@@ -49,7 +49,7 @@ export function createPageObjectIds(
   }
 
   /**
-   * The Structural Ref each root still on the page has now, by id. An id
+   * The Structural Ref of each root still on the page, by id. An id
    * whose element left is forgotten, so its root is never read again.
    */
   async function current(): Promise<Map<PageObjectId, string>> {
@@ -69,37 +69,35 @@ export function createPageObjectIds(
 
   return {
     /**
-     * Each Page Object `asked` names by its class and the Structural Ref of
-     * its root, in the order given, as its id and the ref its root's
-     * element has now: a Page Object read for the first time gets the next
-     * id, and one whose element is not on the page is undefined.
+     * The id of each Page Object `asked` names by its class and the Structural
+     * Ref of its root, in the order given: a Page Object read for the first
+     * time gets the next id, and one whose element is not on the page has none.
      */
-    rootsOf(
+    idsOf(
       asked: readonly PageObjectRoot[]
-    ): Promise<({ id: PageObjectId; ref: string } | undefined)[]> {
+    ): Promise<(PageObjectId | undefined)[]> {
       return inTurn(async () => {
         await current();
         const byKey = new Map(
           [...roots].map(([id, root]) => [keyOf(root.className, root.key), id])
         );
-        const now = await driver.elementKeys(asked.map(({ ref }) => ref));
-        return now.map((root, index) => {
-          if (!root) return undefined;
+        const keys = await driver.elementKeys(asked.map(({ ref }) => ref));
+        return keys.map((key, index) => {
+          if (key === undefined) return undefined;
           const { className } = asked[index]!;
-          let id = byKey.get(keyOf(className, root.key));
+          let id = byKey.get(keyOf(className, key));
           if (!id) {
             id = source.next(className);
-            roots.set(id, { className, key: root.key });
-            byKey.set(keyOf(className, root.key), id);
+            roots.set(id, { className, key });
+            byKey.set(keyOf(className, key), id);
           }
-          return { id, ref: root.ref };
+          return id;
         });
       });
     },
     /**
-     * The class of `id`'s Page Object and the Structural Ref its root's
-     * element has now; undefined once it left the page, or for an id never
-     * given.
+     * The class of `id`'s Page Object and the Structural Ref of its root;
+     * undefined once it left the page, or for an id never given.
      */
     rootOf(id: string): Promise<PageObjectRoot | undefined> {
       return inTurn(async () => {

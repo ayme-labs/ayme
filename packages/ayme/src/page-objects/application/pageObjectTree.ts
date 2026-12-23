@@ -79,7 +79,7 @@ export async function readPageObjectTree(
   for (const { read, page, manifest } of reads)
     tree.push(...readNodes(read, page, manifest));
   const snapshots = await Promise.all(
-    pending.map(({ locator }) => driver.snapshots(locator).catch(() => []))
+    pending.map(({ locator }) => driver.snapshots(locator))
   );
   const forest = elementForest(
     pending.map(({ path }, index) => ({ path, elements: snapshots[index]! })),
@@ -96,11 +96,11 @@ export async function readPageObjectTree(
   });
   // One read of the ids for every root, in the order the tree shows them.
   const roots = reads.flatMap(({ read }) => read.roots);
-  const given = await ids.rootsOf(
+  const given = await ids.idsOf(
     roots.map(({ node, ref }) => ({ className: node.className, ref }))
   );
   roots.forEach(({ node }, index) => {
-    const id = given[index]?.id;
+    const id = given[index];
     if (id) node.id = id;
   });
   return { objects: tree, tree: forest.tree, threw };

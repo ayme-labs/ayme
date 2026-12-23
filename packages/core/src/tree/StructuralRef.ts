@@ -39,26 +39,6 @@ export function syntheticRef(name: string | number): AriaRef {
   return ref;
 }
 
-/**
- * Mints synthetic refs named `name` and a counter (`s_<name>1`, …), skipping
- * any that occur in `text`, so no allocated ref collides with one `text`
- * already names.
- */
-export function syntheticRefsAbsentFrom(
-  text: string,
-  name: string
-): { create(): AriaRef } {
-  let counter = 0;
-  return {
-    create() {
-      let ref: AriaRef;
-      do ref = syntheticRef(`${name}${++counter}`);
-      while (text.includes(ref));
-      return ref;
-    },
-  };
-}
-
 /** The ref a fragment that wraps several snapshot roots carries. */
 export const SYNTHETIC_ROOT_REF = syntheticRef("root");
 

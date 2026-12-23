@@ -21,6 +21,5 @@ export async function elementKeyOfLocator(
 ): Promise<string | undefined> {
   const refs = await refsOfLocator(page, locator);
   if (refs.length !== 1) return undefined;
-  const [named] = await inPage(page).elementKeys(refs);
-  return named?.key;
+  return (await inPage(page).elementKeys(refs))[0];
 }

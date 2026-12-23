@@ -4,7 +4,12 @@
 // `installInPage` (build/inPageModule.ts), which a host runs in the page:
 // Playwright Lite calls it, real Playwright sends its source. Nothing here may
 // rely on state outside that function.
-import { checkFilter, EXCLUDED_SUBTREE_SELECTOR } from "../../shared";
+import {
+  ancestry,
+  checkFilter,
+  elementsIn,
+  EXCLUDED_SUBTREE_SELECTOR,
+} from "../../shared";
 import type { FilterCheck, FilterData, DocumentToken } from "../../shared";
 import {
   createActions,
@@ -13,8 +18,8 @@ import {
   type Settled,
 } from "./actions";
 import { watchActivity } from "./activity";
-import { createElementKeys } from "./elementKeys";
-import { ancestry, createRefWorld } from "./refs";
+import { createNames } from "./names";
+import { createRefWorld } from "./refs";
 import { createMatches, filterOf } from "./filter";
 import { watchFullLoads, watchSameDocumentNavigations } from "./navigation";
 import { createReach, type MeasuredReach } from "./reach";
@@ -120,7 +125,7 @@ export type Slot = {
     refs: readonly string[],
     leaveOut: readonly FilterData[]
   ): (string | undefined)[];
-  /** Whether `ref`, now or before, names the one element given. */
+  /** Whether `ref` names the one element given. */
   names(host: HostKey, elements: readonly Element[], ref: string): boolean;
   /**
    * Whether `host` hears of changes through its binding, from now on, and
@@ -134,15 +139,9 @@ export type Slot = {
   begin(host: HostKey): Begun;
   /** The Settled Page after `host`'s `action`, or the load that ended it. */
   settle(host: HostKey, action: number): Promise<Settled>;
-  /**
-   * The key of the element each of `refs`, now or before, names, and the ref
-   * it has now; none for one whose element is no longer in the document.
-   */
-  elementKeys(
-    host: HostKey,
-    refs: readonly string[]
-  ): ({ key: string; ref: string } | undefined)[];
-  /** The ref the element each of `keys` names has now; none once it left the document. */
+  /** The key of the element each of `refs` names; none once it left the document. */
+  elementKeys(host: HostKey, refs: readonly string[]): (string | undefined)[];
+  /** The ref of the element each of `keys` names; none once it left the document. */
   keyedRefs(host: HostKey, keys: readonly string[]): (string | undefined)[];
   /** The connected element under `root` that `ref` names: the `ayme-ref` engine's query. */
   queryRef(ref: string, root?: Node): Element[];
@@ -180,8 +179,10 @@ function createSlot(version: string, installedBy: HostKey): Slot {
   // Each bound host's binding, through which the module calls it.
   const bindings = new Map<HostKey, string>();
   const refs = createRefWorld();
-  // Each Page Object Root's element by a key no rename retires.
-  const elementKeys = createElementKeys(token);
+  // What names a Page Object Root's element for the Page Object ids, and the
+  // one an Interaction acted on for the Inspector's highlight. Not its ref: a
+  // host keeps these past a full load, and the next document's refs start over.
+  const elementKeys = createNames(`${token}:`);
   const reach = createReach(refs.nameOf);
   // Each host's Locator filters' matches, as it handed them last.
   const matches = createMatches();
@@ -289,24 +290,20 @@ function createSlot(version: string, installedBy: HostKey): Slot {
       const left = leavingOut(host, leaveOut);
       const isUnseen = unseen(host, leaveOut);
       const { present, absent } = foundRoots.get(host) ?? noRoots;
-      const around = (element: Element) => ancestry(element)[1];
+      const isAroundUnseen = (one: Element) => isUnseen(ancestry(one)[1]);
       return elements
         .filter((element) => !isUnseen(element))
         .map((element) => {
-          const within = (roots: Set<Element>) =>
-            [...roots].filter((root) => ancestry(root).includes(element));
-          const absentWithin = within(absent);
-          const leftOut = new Set([
-            ...[...element.querySelectorAll("*")].filter(left),
-            ...absentWithin,
-          ]);
+          const inside = elementsIn(element);
           return {
             ref: refs.nameOf(element),
-            leftOut: [...leftOut]
-              .filter((one) => isUnseen(one) && !isUnseen(around(one)))
+            leftOut: inside
+              .filter((one) => left(one) || absent.has(one))
+              .filter((one) => isUnseen(one) && !isAroundUnseen(one))
               .map(refs.nameOf),
-            kept: (absentWithin.length > 0 ? within(present) : [])
-              .filter((one) => !isUnseen(one) && isUnseen(around(one)))
+            kept: inside
+              .filter((one) => present.has(one))
+              .filter((one) => !isUnseen(one) && isAroundUnseen(one))
               .map(refs.nameOf),
           };
         });
@@ -362,7 +359,7 @@ function createSlot(version: string, installedBy: HostKey): Slot {
     elementKeys: (_host: HostKey, asked: readonly string[]) =>
       asked.map((ref) => {
         const element = refs.elementOf(ref);
-        return element && { key: elementKeys.keyOf(element), ref };
+        return element && elementKeys.nameOf(element);
       }),
     keyedRefs: (_host: HostKey, keys: readonly string[]) =>
       keys.map((key) => {

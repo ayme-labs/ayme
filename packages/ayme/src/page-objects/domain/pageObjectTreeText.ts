@@ -8,7 +8,7 @@ import { StructuralTree } from "@ayme-dev/core/structural-observation";
 import {
   elementChanges,
   type ChildElement,
-  type ElementCaptures,
+  type ElementTrees,
 } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
@@ -189,7 +189,7 @@ function sameNode(left: PageObjectTreeNode, right: PageObjectTreeNode) {
  * went away marked `(removed)`, one that appeared shown in full after `+`,
  * with its children and id, and a declared child whose content only changed
  * order marked `(reordered)`. An element child's changes are read from the
- * two captures reconciled, so only what changed in it shows. Unchanged Page
+ * two reads' trees reconciled, so only what changed in it shows. Unchanged Page
  * Objects and children are left out. Undefined when nothing changed.
  */
 export function renderPageObjectTreeChanges(
@@ -267,9 +267,9 @@ function reorderedLines(after: PageObjectTreeChild): string[] {
   ];
 }
 
-/** The changes between two reads of the tree, by their captures reconciled. */
+/** The changes between two reads of the tree, by their trees reconciled. */
 class TreeChanges {
-  constructor(private readonly captures: ElementCaptures) {}
+  constructor(private readonly trees: ElementTrees) {}
 
   ofNode(before: PageObjectTreeNode, after: PageObjectTreeNode): string[] {
     const lines: string[] = [];
@@ -324,7 +324,7 @@ class TreeChanges {
   private ofElements(before: ElementsChild, after: ElementsChild): string[] {
     const one = !after.collection && after.elements.length === 1;
     const { head, lines, focusOnly } = elementChanges(
-      this.captures,
+      this.trees,
       before.elements,
       after.elements,
       one

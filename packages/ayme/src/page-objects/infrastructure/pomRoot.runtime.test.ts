@@ -223,7 +223,7 @@ describe("Page Object Root by option", () => {
     expect(await page.locator("output").textContent()).toBe("Hello");
   });
 
-  it("marks a root inside an open shadow root in the page state and runs its instance by the id shown there", async () => {
+  it("shows a root inside an open shadow root and runs its instance by the id shown there", async () => {
     const page = await pageShowing('<div id="host"></div>');
     await page.locator("#host").evaluate((host) => {
       host.attachShadow({ mode: "open" }).innerHTML =
@@ -630,7 +630,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [SideDrawer]);
     await observePageObjects(host);
     // The name anchors nothing: the element under the overlay is not a root
-    // a click must reach, and the page state does not mark it.
+    // a click must reach, and the look at the page does not show it as one.
     expect(listed(host, "SideDrawer.open")).toEqual(
       expect.objectContaining({ available: true })
     );

@@ -9,7 +9,13 @@ export type {
   SessionFilter,
 } from "./filter";
 export type { BuiltInCaller, Caller } from "./callers";
-export { containsThroughShadow, parentElement } from "./composedTree";
+export {
+  ancestry,
+  containsThroughShadow,
+  elementsIn,
+  parentElement,
+} from "./composedTree";
+export type { ElementSnapshot } from "./elementSnapshot";
 export { isJsonPrimitive, isJsonValue } from "./contracts";
 export type {
   DestructuredToolParameter,
