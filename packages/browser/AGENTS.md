@@ -21,7 +21,7 @@ Nothing checks these:
 
 [`playwright-range.json`](playwright-range.json) here states the range: the oldest Playwright ayme gets a browser with, and the newest verified. This package, CI's per-version job, the packed-consumer test and the recorder's sentences read it; the root one is the published packages' `@playwright/test` range. [`playwrightRange.check.test.ts`](src/playwrightRange.check.test.ts) names every place that states either one. Below it, finding the project's Playwright fails; above it, it succeeds, and `placeInRange` says so, which the recorder shows the person.
 
-To verify a new Playwright minor, run this package's compatibility suite, the recorder's and the recorder's main end-to-end test on it, then move `lastVerified`.
+To verify a new Playwright minor, run on it what CI's per-version job runs (`recorder-playwright` in [`ci.yml`](../../.github/workflows/ci.yml)), then move `lastVerified`.
 
 ## Testing
 

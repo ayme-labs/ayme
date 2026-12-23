@@ -3,7 +3,8 @@
  * styles: the palette, the semantic tokens and the components' sources.
  *
  * Import it after your own `@import "tailwindcss"` wherever the stylesheet
- * does not own the document, such as a shadow root. Pages that own the
+ * does not own the document, such as a shadow root, or keeps the fades
+ * that `globals.css` turns off under reduced motion. Other pages that own the
  * document import `globals.css` instead.
  */
 @import "tw-animate-css";

@@ -5,7 +5,6 @@ import { StructuralTree } from "../tree/StructuralTree";
 import { SyntheticAriaRefFactory } from "../tree/SyntheticAriaRefFactory";
 import { AriaRefSchema } from "../tree/StructuralTypes";
 import { StructuralObservationSession } from "./StructuralObservationSession";
-import { VisitIdSchema } from "./Visit";
 
 const PAGE = PageIdSchema.parse("page@test");
 
@@ -20,30 +19,7 @@ function sessionWithClock(values: number[]): StructuralObservationSession {
 }
 
 describe("StructuralObservationSession", () => {
-  it("exposes recorded visits through a defensive copy", () => {
-    const session = sessionWithClock([10]);
-    session.recordNavigation({
-      pageId: PAGE,
-      url: "https://example.test/one",
-      cause: "initial",
-    });
-    const visits = session.getVisits();
-    visits.push({
-      id: VisitIdSchema.parse("visit_999"),
-      pageId: PAGE,
-      urls: ["https://example.test/fake"],
-    });
-    visits[0]!.urls.push("https://example.test/mutated");
-
-    expect(session.getVisits()).toEqual([
-      expect.objectContaining({
-        pageId: PAGE,
-        urls: ["https://example.test/one"],
-      }),
-    ]);
-  });
-
-  it("returns the Visit it stored when a navigation starts one", () => {
+  it("returns the Visit a navigation starts", () => {
     const session = sessionWithClock([1, 2]);
 
     const first = session.recordNavigation({
@@ -59,23 +35,30 @@ describe("StructuralObservationSession", () => {
 
     if (first.kind !== "visit-started" || second.kind !== "visit-started")
       throw new Error("Expected both navigations to start a Visit.");
-    expect(session.getVisits().map((visit) => visit.id)).toEqual([
-      first.visit.id,
-      second.visit.id,
-    ]);
+    expect(first.visit).toEqual({
+      id: first.entry.startedVisitId,
+      pageId: PAGE,
+      urls: ["https://example.test/one"],
+    });
+    expect(second.visit).toEqual({
+      id: second.entry.startedVisitId,
+      pageId: PAGE,
+      urls: ["https://example.test/two"],
+    });
+    expect(second.visit.id).not.toBe(first.visit.id);
   });
 
-  it("orders visits by the session timeline and ignores normalized duplicate URLs", () => {
-    const session = sessionWithClock([20, 10, 30]);
+  it("ignores a URL that repeats the page's latest one once normalized", () => {
+    const session = sessionWithClock([10, 20, 30]);
 
     session.recordNavigation({
       pageId: PAGE,
-      url: "https://example.test/two",
+      url: "https://example.test/one",
       cause: "initial",
     });
     session.recordNavigation({
       pageId: PAGE,
-      url: "https://example.test/one",
+      url: "https://example.test/two",
       cause: "navigate",
     });
     const duplicate = session.recordNavigation({
@@ -85,19 +68,20 @@ describe("StructuralObservationSession", () => {
     });
 
     expect(duplicate).toEqual({ kind: "ignored" });
-    expect(session.getVisits().map((visit) => visit.urls)).toEqual([
-      ["https://example.test/one"],
-      ["https://example.test/two"],
-    ]);
   });
 
-  it("keeps hash-only navigations in the current visit URL history", () => {
-    const session = sessionWithClock([1, 2]);
+  it("keeps a page's hash-only navigation in its Visit while another page opens one in between", () => {
+    const session = sessionWithClock([1, 2, 3]);
 
     session.recordNavigation({
       pageId: PAGE,
       url: "https://example.test/",
-      cause: "initial",
+      cause: "openPage",
+    });
+    session.recordNavigation({
+      pageId: PageIdSchema.parse("other-page@test"),
+      url: "https://other.test/",
+      cause: "openPage",
     });
     const registration = session.recordNavigation({
       pageId: PAGE,
@@ -105,11 +89,13 @@ describe("StructuralObservationSession", () => {
       cause: "navigate",
     });
 
-    expect(registration.kind).toBe("navigation-recorded");
-    expect(session.getVisits()[0]?.urls).toEqual([
-      "https://example.test/",
-      "https://example.test/#details",
-    ]);
+    expect(registration).toMatchObject({
+      kind: "navigation-recorded",
+      entry: {
+        fromUrl: "https://example.test/",
+        toUrl: "https://example.test/#details",
+      },
+    });
   });
 
   it.each([
@@ -137,9 +123,10 @@ describe("StructuralObservationSession", () => {
       cause: "navigate",
     });
 
-    expect(registration.kind).toBe("navigation-recorded");
-    expect(session.getVisits()).toHaveLength(1);
-    expect(session.getVisits()[0]?.urls).toEqual([from, to]);
+    expect(registration).toMatchObject({
+      kind: "navigation-recorded",
+      entry: { fromUrl: from, toUrl: to },
+    });
   });
 
   it.each([
@@ -166,7 +153,6 @@ describe("StructuralObservationSession", () => {
     });
 
     expect(registration.kind).toBe("visit-started");
-    expect(session.getVisits()).toHaveLength(2);
   });
 });
 
@@ -181,9 +167,7 @@ it.each(["https://example.test/two", "https://example.test/#details"])(
     });
     const signal = { pageId: PAGE, url, cause: "navigate" } as const;
     expect(session.recordNavigation(signal).kind).not.toBe("ignored");
-    const visits = session.getVisits();
     expect(session.recordNavigation(signal)).toEqual({ kind: "ignored" });
-    expect(session.getVisits()).toEqual(visits);
   }
 );
 

@@ -246,7 +246,14 @@ function startOf(
         child.kill();
         return resolve(failed(alreadyOpen(place, claim.holder)));
       }
-      child.send({ claimed: claim.generation } satisfies FromOpener);
+      // A process that cannot be sent its claim is answered by its exit,
+      // which this hastens if it still runs.
+      child.send(
+        { claimed: claim.generation } satisfies FromOpener,
+        (error) => {
+          if (error) child.kill();
+        }
+      );
     });
     // A Session that did not start is gone once its process is: a new
     // start in the folder is not refused by it.
