@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme";
+import { HIT_TEST_THROUGH_ATTRIBUTE } from "@ayme-dev/ayme/inspector";
 import { createNodeHost, inspectorPortOf } from "@ayme-dev/ayme/internal";
 
 import { mountInspectorWithPort } from "./index";
@@ -53,10 +54,11 @@ it("mounts one Inspector in a closed Shadow Root and supports disposal and remou
   remounted.dispose();
 });
 
-it("marks its host as an excluded subtree", () => {
+it("marks its host as an excluded subtree that Reach looks through", () => {
   disposals.push(mountInspectorWithPort(emptyPort()).dispose);
 
   expect(hostOf()!.hasAttribute(EXCLUDE_ATTRIBUTE)).toBe(true);
+  expect(hostOf()!.hasAttribute(HIT_TEST_THROUGH_ATTRIBUTE)).toBe(true);
 });
 
 it("renders the React Inspector and its stylesheet inside the Shadow Root only", () => {

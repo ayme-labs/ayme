@@ -1,5 +1,6 @@
 import {
   EXCLUDE_ATTRIBUTE,
+  HIT_TEST_THROUGH_ATTRIBUTE,
   type InspectorContract,
 } from "@ayme-dev/ayme/inspector";
 
@@ -92,6 +93,9 @@ function attachInspectorHost() {
   // hook.
   // Stryker disable next-line StringLiteral: equivalent, the mark is the attribute itself, which its selector matches whatever its value.
   host.setAttribute(EXCLUDE_ATTRIBUTE, "");
+  // Reach looks through the panel, as a Run's click does while it is inert.
+  // Stryker disable next-line StringLiteral: equivalent, the opt-in is the attribute itself, whatever its value.
+  host.setAttribute(HIT_TEST_THROUGH_ATTRIBUTE, "");
   const shadowRoot = host.attachShadow({ mode: "closed" });
   exposeInspectorShadowRoot(host, shadowRoot);
   document.body.append(host);
