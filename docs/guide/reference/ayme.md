@@ -9,7 +9,7 @@ The decorators, `createAyme` and the runtime it returns over a Playwright `Page`
 | `@ayme-dev/ayme`            | Your Page Object Models and `ayme/page-objects.ts`: the decorators, the errors and the types. |
 | `@ayme-dev/ayme/playwright` | Your Playwright tests: [`createAyme`](#createayme), a runtime over a Playwright `Page`.       |
 
-Two more entries serve ayme itself: `@ayme-dev/ayme/internal` and `@ayme-dev/ayme/inspector`. Applications import none of them, and they may change in any release.
+Three more entries serve ayme itself: `@ayme-dev/ayme/internal`, `@ayme-dev/ayme/inspector` and `@ayme-dev/ayme/compiler`. Applications import none of them, and they may change in any release.
 
 ## Decorators
 

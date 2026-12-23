@@ -95,19 +95,3 @@ export const projectPlaywright = (
     const playwright = yield* load(() => requireFile(folder) as Playwright);
     return { playwright, version };
   });
-
-/**
- * The command line of the project's Playwright, `cli.js`: it runs the same
- * commands the project's own `npx playwright` does. Undefined when none is
- * installed.
- */
-export function projectPlaywrightCli(projectDir: string): string | undefined {
-  for (const name of PLAYWRIGHT_PACKAGES) {
-    const folder = installedIn(projectDir, name);
-    if (folder) {
-      const cli = join(folder, "cli.js");
-      if (existsSync(cli)) return cli;
-    }
-  }
-  return undefined;
-}

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { BrowserError, projectPlaywright, projectPlaywrightCli } from "./index";
+import { BrowserError, projectPlaywright } from "./index";
 
 // Outside the repository, so no Playwright resolves from it: the package
 // never falls back to one of its own.
@@ -18,7 +18,7 @@ afterEach(() => rm(folder, { recursive: true }));
 async function installPlaywright(
   root: string,
   name: string,
-  { version = "1.64.0", cli = false } = {}
+  { version = "1.64.0" } = {}
 ) {
   const installed = join(root, "node_modules", name);
   await mkdir(installed, { recursive: true });
@@ -30,7 +30,6 @@ async function installPlaywright(
     join(installed, "index.js"),
     `exports.chromium = { name: ${JSON.stringify(name)} };\n`
   );
-  if (cli) await writeFile(join(installed, "cli.js"), "");
   return installed;
 }
 
@@ -131,16 +130,4 @@ it("finds a Playwright newer than the verified range", async () => {
   await installPlaywright(folder, "playwright", { version: "1.99.0" });
 
   expect(await found(folder)).toMatchObject({ version: "1.99.0" });
-});
-
-it("gives the command line of the project's Playwright, or none", async () => {
-  expect(projectPlaywrightCli(folder)).toBeUndefined();
-
-  // An installed package without a command line is passed over.
-  await installPlaywright(folder, "playwright");
-  const withCli = await installPlaywright(folder, "@playwright/test", {
-    cli: true,
-  });
-
-  expect(projectPlaywrightCli(folder)).toBe(join(withCli, "cli.js"));
 });

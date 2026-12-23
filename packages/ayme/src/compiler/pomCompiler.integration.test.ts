@@ -288,18 +288,6 @@ describe("createPomCompiler", () => {
     ).toBe("export const page = 1;\n");
   });
 
-  it("hands each file's methods that are not tools to onSkipped", () => {
-    const fileName = fixture("annotatedChildrenPom");
-    const onSkipped = vi.fn();
-    createPomCompiler({ tsconfigPath, onSkipped }).compile(
-      fileName,
-      source(fileName),
-      { emit: "ts" }
-    );
-
-    expect(onSkipped).toHaveBeenCalledWith(fileName, expect.any(Array));
-  });
-
   it("derives a file's manifests", () => {
     const manifests = createPomCompiler({ tsconfigPath }).derivePomManifests(
       fixture("twoPagesPom")

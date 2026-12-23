@@ -29,7 +29,7 @@ import {
   type Page,
 } from "playwright-core";
 import { afterEach, expect, it, vi } from "vitest";
-import { projectPlaywright, projectPlaywrightCli } from "@ayme-dev/browser";
+import { projectPlaywright } from "@ayme-dev/browser";
 
 import { RecordedBrowser } from "../../../session/application";
 import type {
@@ -76,6 +76,10 @@ const projectDir =
  * Playwright, which needs no browser to connect. */
 const underTest = await Effect.runPromise(projectPlaywright(projectDir));
 const { chromium: projectChromium } = underTest.playwright;
+
+/** Its command line. npm installs playwright-core beside `playwright`, and it
+ * is the one Playwright this package has itself. */
+const stockCli = join(projectDir, "node_modules/playwright-core/cli.js");
 
 /** A recorded browser on stock Playwright, as the engine sees it. */
 type Harness = {
@@ -661,16 +665,12 @@ async function stockToolEvaluates(
   callId: string,
   expression: string
 ) {
-  const cli = projectPlaywrightCli(projectDir)!;
-  const { version } = JSON.parse(
-    await readFile(join(dirname(cli), "package.json"), "utf8")
-  ) as { version: string };
-  const [major, minor] = version.split(".").map(Number);
+  const [major, minor] = underTest.version.split(".").map(Number);
   const phase = major === 1 && minor! <= 62 ? "--name" : "--phase";
   // The tool keeps what it has opened in the folder it runs in.
   const cwd = await mkdtemp(join(tmpdir(), "ayme-recorder-compat-"));
   const tool = (...args: string[]) =>
-    promisify(execFile)(process.execPath, [cli, "trace", ...args], {
+    promisify(execFile)(process.execPath, [stockCli, "trace", ...args], {
       cwd,
       maxBuffer: 1 << 26,
     }).then(({ stdout }) => stdout);
@@ -696,10 +696,9 @@ const stockToolActions = (file: string) => stockToolList(file, "actions");
 const stockToolRequests = (file: string) => stockToolList(file, "requests");
 
 async function stockToolList(file: string, list: "actions" | "requests") {
-  const cli = projectPlaywrightCli(projectDir)!;
   const cwd = await mkdtemp(join(tmpdir(), "ayme-recorder-compat-"));
   const tool = (...args: string[]) =>
-    promisify(execFile)(process.execPath, [cli, "trace", ...args], {
+    promisify(execFile)(process.execPath, [stockCli, "trace", ...args], {
       cwd,
       maxBuffer: 1 << 26,
     }).then(({ stdout }) => stdout);
