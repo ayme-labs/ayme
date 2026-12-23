@@ -29,6 +29,10 @@ Rules-StartRecording:
 Path-StartRecording-Stop:
 Path-StartRecording-BlankPage:
 Path-StartRecording-Continue:
+Rules-StartLoading:
+Rule7-StartLoading:
+Path-StartLoading-Stop:
+Path-StartLoading-BlankPage:
 # Rules 7 and 12.
 Rule7:
 Rule7-Strict: F7s_MeasuredStrictly

@@ -3,7 +3,7 @@
 # Constants, in order:
 #   N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick
 #   LateRevisions LeaveOutB2 LateTypingReport, then after what to check, when
-#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate
+#   not the defaults: SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate LoadsAtStart
 # LeaveOutB2 leaves a known limit out, to check every other path of the same
 # rule; it is not a fix. LateRevisions, LateTypingReport, SlowFlush,
 # SlowPickEnd and SlowHeldMessage allow five races. Buttons is what the person
@@ -51,7 +51,7 @@ WPROBES="P15_NeverTextAheadOfRows P16_NeverStopsWithTextAhead P17_NeverFinishesW
 # The configs with --save-storage given (SaveStorage), which check the
 # storage save at the end; every other one ends as with no such step. And
 # those in which the package cannot be written (WriteFails).
-SAVES=" Rules-Ends Rules-StartRecording Surfaces TimeLimit-Holds Races Probes-Storage Rules-Ends-PassOnLate TimeLimit-Holds-PassOnLate "
+SAVES=" Rules-Ends Rules-StartRecording Rules-StartLoading Surfaces TimeLimit-Holds Races Probes-Storage Rules-Ends-PassOnLate TimeLimit-Holds-PassOnLate "
 WRITEFAILS=" Rules-Ends Probes-Storage Rules-Ends-PassOnLate "
 # The configs in which the page is read as it arrives at a document
 # (Arrivals): every config with a press, the press of a click released on
@@ -64,10 +64,10 @@ ARRIVES=" Rules Rules-Pages Rules-ReadsTimeOut Rules-Ends Rules-PassOnLate "
 # before it and nothing of the page is under way (PressOnRead): not a fix,
 # it leaves the known limit out to check every other path of a press.
 ONREAD=" Presses Presses-Untouched Path-TypingAfterPress "
-mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate]
+mk() { # name "INIT/NEXT or SPECIFICATION" N MaxDoc MaxGen MaxRounds MaxKeys MaxStops Closes Surfaces TimeLimit FinishTwice Quick LateRevisions LeaveOutB2 LateTypingReport "what to check" [SlowFlush SlowPickEnd Buttons SlowHeldMessage StartBlank ActOnBlank ContinueOnBlank PageNavigates NavAfterReports TypeAfterStopOnNewPage ReadHeardLate SameFieldElsewhere AddressChanges StartFails ReadsTimeOut ReadsOutOfOrder PassOnAnsweredLate LoadsAtStart]
   name=$1; head=$2; shift 2
   laterev=${12}; lob2=${13}; latetype=${14}; what=${15}
-  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}; passlate=${32:-FALSE}
+  slowflush=${16:-FALSE}; slowpick=${17:-FALSE}; buttons=${18:-$LR}; slowheld=${19:-FALSE}; startblank=${20:-FALSE}; actonblank=${21:-FALSE}; continueonblank=${22:-FALSE}; pagenavigates=${23:-FALSE}; navafterreports=${24:-TRUE}; typeafterstop=${25:-TRUE}; readlate=${26:-FALSE}; samefield=${27:-FALSE}; addrchanges=${28:-FALSE}; startfails=${29:-FALSE}; readstimeout=${30:-FALSE}; readsoutoforder=${31:-FALSE}; passlate=${32:-FALSE}; loadsatstart=${33:-FALSE}
   case $SAVES in *" $name "*) savestorage=TRUE ;; *) savestorage=FALSE ;; esac
   case $WRITEFAILS in *" $name "*) writefails=TRUE ;; *) writefails=FALSE ;; esac
   case "$ARRIVES $buttons" in *" $name "* | *'"press"'* | *'"leftStray'*) arrivals=TRUE ;; *) arrivals=FALSE ;; esac
@@ -95,6 +95,7 @@ CONSTANTS
   SlowHeldMessage = $slowheld
   PassOnAnsweredLate = $passlate
   StartBlank = $startblank
+  LoadsAtStart = $loadsatstart
   ActOnBlank = $actonblank
   ContinueOnBlank = $continueonblank
   PageNavigates = $pagenavigates
@@ -157,6 +158,14 @@ mk Path-StartRecording-BlankPage "$IN" 2 2 1 1 1 1   $F     $F   $F   $F    $T  
 # recorded.
 mk Limit-BlankPageInput "$IN" 2 2 1 1 0    1     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS X3_NothingYouDidIsDropped R04_FinishSavesEverything F1_ShowsOnceItHasItsPlace" $F $F "$LR" $F $T $T
 mk Path-StartRecording-Continue "$IN" 2 2 1 2 1 0    $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS F1_ShowsOnceItHasItsPlace X3_NothingYouDidIsDropped R04_FinishSavesEverything" $F $F "$LR" $F $T $F $T
+# ayme capture <url> without --start-recording: the page is on its way to its
+# address from the start, so it arrives before Record, while Record is
+# answered, or at any time after it, a pause and a Continue included.
+mk Rules-StartLoading "$IN" 2 2 1    2   1    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANTS $HOLD $FILLS
+$PROPS" $F $F "$LR" $F $T $F $T $F $T $T $F $F $F $F $F $F $F $T
+mk Rule7-StartLoading "$IN" 2 2 1    1   1    1     $T     $F   $F   $F    $T    $F      $F $F "INVARIANT F7_MeasuredFromFirstKey" $F $F "$LR" $F $T $F $F $F $T $T $F $F $F $F $F $F $F $T
+mk Path-StartLoading-Stop "$IN" 2 2 1 1  1    1     $F     $F   $F   $F    $T    $F      $T $F "INVARIANTS X4_WrapUpNeverGetsStuck X5_StopWindowIsRecorded N1_AfterStopInTimeOrder X2_SnapshotsInTimeOrder X8_StartsNoLaterThanTheInput F7_MeasuredFromFirstKey" $F $F "$LR" $F $T $F $F $F $T $T $F $F $F $F $F $F $F $T
+mk Path-StartLoading-BlankPage "$IN" 2 2 1 1 1 1    $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS X3v_NothingDroppedOffTheBlankPage R04v_FinishSavesAllOffTheBlankPage F1v_ShowsOffTheBlankPage" $F $F "$LR" $F $T $T $F $F $T $T $F $F $F $F $F $F $F $T
 # Rule 7 and 12 after Continue: typing right after picking an element, before
 # the recorder has read the page for it (12c8bf83).
 mk Rule7-AssertThenType "$IN" 2 1 1  2   1    0     $F     $F   $F   $F    $T    $F      $F $F "INVARIANTS F7_MeasuredFromFirstKey X12a_AssertionReadsInTimeOrder"
