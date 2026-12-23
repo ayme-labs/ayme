@@ -48,8 +48,16 @@ export async function readPageObjectTree(
   driver: Pick<PageDriver, "refs" | "currentRefs">,
   registrations: readonly TreeRegistration[],
   ids: PageObjectIds,
-  capture: (keep: readonly string[]) => Promise<PageStateCapture>
+  capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+  // SPIKE (recorder Page Objects): the most Page Objects a read may find.
+  limit?: number
 ): Promise<PageObjectTreeRead> {
+  const found = registrations.reduce(
+    (sum, { instances = [] }) => sum + instances.length,
+    0
+  );
+  if (limit !== undefined && found > limit) throw new TooManyPageObjects(found);
+  const phase = phaseTimer();
   const pending: PendingChild[] = [];
   // Read before the capture, which may commit a newer observation.
   const threw = registrations.flatMap(
@@ -88,10 +96,13 @@ export async function readPageObjectTree(
   const refs = await Promise.all(
     pending.map(({ locator }) => driver.refs(locator).catch(() => []))
   );
+  phase("refs");
   const captured = await capture(refs.flat());
+  phase("capture");
   // A ref minted before the capture gives way to the one it marked the
   // element with, such as after the element's name changed.
   const current = await driver.currentRefs(refs.flat());
+  phase("currentRefs");
   let at = 0;
   pending.forEach(({ child, siblings }, index) => {
     const named = refs[index]!.map((ref) => current[at++] ?? ref);
@@ -108,8 +119,43 @@ export async function readPageObjectTree(
     const id = given[index]?.id;
     if (id) node.id = id;
   });
-  return { objects: tree, tree: captured.tree, threw };
+  phase("ids");
+  lastReadPhases.pageObjects = found;
+  lastReadPhases.elements = refs.flat().length;
+  return {
+    objects: tree,
+    tree: captured.tree,
+    threw,
+    // SPIKE: where each root is in the capture, for a Recorder's targets.
+    roots: new Map(
+      roots.flatMap(({ node, ref }) => {
+        const named = capturedRef(captured, ref);
+        return named === undefined ? [] : [[node, named] as const];
+      })
+    ),
+  };
 }
+
+/** SPIKE (recorder Page Objects): a page with more Page Objects than a read
+ * beside a recording may take: reading each costs questions to the page. */
+export class TooManyPageObjects extends Error {
+  constructor(readonly found: number) {
+    super(`too many Page Objects to read beside a recording: ${found}`);
+  }
+}
+
+/** SPIKE: how long each part of the last read took, in milliseconds, and
+ * how much it read: for the spike's measurements only. */
+export const lastReadPhases: Record<string, number> = {};
+
+const phaseTimer = () => {
+  let at = performance.now();
+  return (name: string) => {
+    const now = performance.now();
+    lastReadPhases[name] = Math.round(now - at);
+    at = now;
+  };
+};
 
 type MutableNode = {
   -readonly [K in keyof PageObjectTreeNode]: PageObjectTreeNode[K];

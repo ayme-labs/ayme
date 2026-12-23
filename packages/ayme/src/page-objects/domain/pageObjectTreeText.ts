@@ -4,7 +4,10 @@
 // with its id; and how that tree changed, as a Page Object Tool's answer to
 // an agent carries it. Text only: no Structural Ref, tool name or schema
 // appears.
-import { StructuralTree } from "@ayme-dev/core/structural-observation";
+import {
+  StructuralTree,
+  type AriaRef,
+} from "@ayme-dev/core/structural-observation";
 import { elementChanges, type ChildElement } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
@@ -32,6 +35,9 @@ export type PageObjectTreeRead = {
    * from, so the tree and what it leaves out never disagree: the Page Object
    * Code that threw, and ayme's own diagnostics. */
   threw: readonly PageObjectCodeEntry[];
+  /** SPIKE (recorder Page Objects): the capture's ref of each Page Object
+   * Root the capture holds a node of. */
+  roots?: ReadonlyMap<PageObjectTreeNode, AriaRef>;
 };
 
 export type PageObjectTreeChild =

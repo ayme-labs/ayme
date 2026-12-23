@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 
+import type { BindingAnswer, notExposedThere } from "../pageRules";
 import type { Gate } from "./gate";
 
 // The calls the stock adapter makes into a recorded page, one function each.
@@ -91,6 +92,34 @@ export function boxesIn(
     .map((element) => element.getBoundingClientRect())
     .filter((box) => box.width > 0 && box.height > 0)
     .map(({ x, y, width, height }) => ({ x, y, width, height }));
+}
+
+/**
+ * Has the page wait for the answer of the Playwright client that exposed a
+ * function, when another client in the browser, as an ayme Session, answers
+ * the call first with an error (`notExposedThere`): Playwright takes the
+ * first answer, so the page's part of its recorder would never hear that it
+ * records (#1933). `controller` names Playwright's object in the page that
+ * takes the answers, a private part of Playwright (ADR-0077) that all clients
+ * share. It stays so in a document once the recorder is gone: put back, the
+ * other client's errors would have the page's part of Playwright's recorder
+ * ask for its mode every second.
+ */
+export function awaitItsClient(
+  controller: string,
+  rules: { readonly notExposedThere: typeof notExposedThere }
+): void {
+  const answers = (
+    window as unknown as Record<
+      string,
+      { deliverBindingResult(answer: BindingAnswer): void } | undefined
+    >
+  )[controller];
+  if (!answers?.deliverBindingResult) return;
+  const deliver = answers.deliverBindingResult.bind(answers);
+  answers.deliverBindingResult = (answer) => {
+    if (!rules.notExposedThere(answer)) deliver(answer);
+  };
 }
 
 /** Switches the gate, the activity watch and the target watch off, for a

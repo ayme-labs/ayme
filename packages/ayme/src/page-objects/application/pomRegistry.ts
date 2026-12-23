@@ -58,7 +58,11 @@ import {
   type PageObjectIds,
   type PageObjectRoot,
 } from "./pageObjectIds";
-import { readPageObjectTree as readTree } from "./pageObjectTree";
+import {
+  lastReadPhases,
+  readPageObjectTree as readTree,
+  TooManyPageObjects,
+} from "./pageObjectTree";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
@@ -448,9 +452,22 @@ export function createPomRegistry(
    * which keeps the elements `keep` names as nodes of their own.
    */
   async function readPageObjectTree(
-    capture: (keep: readonly string[]) => Promise<PageStateCapture>
+    capture: (keep: readonly string[]) => Promise<PageStateCapture>,
+    // SPIKE (recorder Page Objects): the most Page Objects a read may find.
+    limit?: number
   ): Promise<PageObjectTreeRead> {
+    // SPIKE: by the last observation first, since a probe of a page with
+    // thousands of Page Objects takes minutes and cannot be stopped.
+    if (limit !== undefined) {
+      const found = [...registeredPoms].reduce(
+        (sum, { instances = [] }) => sum + instances.length,
+        0
+      );
+      if (found > limit) throw new TooManyPageObjects(found);
+    }
+    const started = performance.now();
     await probeRegisteredPomMembers();
+    lastReadPhases["probe"] = Math.round(performance.now() - started);
     // Read before the capture, which may commit a newer observation, as the
     // failures are.
     const clashes = sameNamedClashes();
@@ -458,7 +475,8 @@ export function createPomRegistry(
       driver,
       [...registeredPoms],
       pageObjectIds,
-      capture
+      capture,
+      limit
     );
     return { ...read, threw: [...read.threw, ...clashes] };
   }

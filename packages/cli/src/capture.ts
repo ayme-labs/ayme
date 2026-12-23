@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 import {
   RecorderStartError,
   startRecorder,
+  type PageObjectsRead,
+  type PageObjectsReader,
   type Recorder,
   type RecorderOptions,
   type RecordingOutcome,
   type UnverifiedPlaywright,
 } from "@ayme-dev/recorder";
+import { askSession, type SessionAnswer } from "@ayme-dev/session";
 
 import type { CaptureTarget } from "./readCommand";
 
@@ -192,6 +195,72 @@ export function startFailure(
   return `${error.message}\n${install}`;
 }
 
+/** Whether two addresses of a DevTools protocol name one browser: the same
+ * port on this machine. */
+const sameBrowser = (one: string, other: string) => {
+  try {
+    return new URL(one).port === new URL(other).port;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * SPIKE (recorder Page Objects): the project's Page Objects of the browser
+ * at `cdp`, as the folder's Session reads them: the one `AYME_SESSION`
+ * names, or the default one. A Session is the only Host of Page Objects
+ * (ADR-0074), so the Recorder asks it over the commands' socket. With no
+ * Session there, or one on another browser, it reads nothing, and the
+ * recording is as without Page Objects.
+ */
+export function sessionPageObjects(
+  cdp: string,
+  ask: (request: Parameters<typeof askSession>[1]) => Promise<SessionAnswer>
+): PageObjectsReader {
+  // No Session on this browser: no later read asks again.
+  let none = false;
+  return {
+    async read(url) {
+      if (none) return null;
+      const answer = await ask({ pageObjectRead: { tab: url } });
+      if (!answer.ok) {
+        if (/too many Page Objects/.test(answer.text)) return "tooMany";
+        // A Tab that could not be read may be readable next time.
+        none = / is open in /.test(answer.text);
+        return null;
+      }
+      const { address, id, tab, tree, actions, targets, phases } =
+        answer.data as {
+          address: string;
+          id: string;
+          tab: string;
+          tree: string;
+          actions: Record<string, readonly string[]>;
+          targets?: PageObjectsRead["targets"];
+          phases?: Record<string, number>;
+        };
+      if (!sameBrowser(address, cdp)) {
+        none = true;
+        return null;
+      }
+      return {
+        id,
+        tab,
+        tree,
+        actions,
+        ...(targets ? { targets } : {}),
+        ...(phases ? { phases } : {}),
+      };
+    },
+    async changes(tab, before, after) {
+      const answer = await ask({ pageObjectChanges: { tab, before, after } });
+      return answer.ok
+        ? (answer.data as { changes: string | null }).changes
+        : null;
+    },
+  };
+}
+
 /** Starts the recorder in the project the command was started in. A start
  * error is printed and gives no recorder. */
 async function start(
@@ -203,6 +272,24 @@ async function start(
       browser,
       window: { folder: windowFolder(import.meta.url) },
       toolbar: { script: toolbarScript(import.meta.url) },
+      // SPIKE (recorder Page Objects): only a joined browser can have a
+      // Session on it.
+      ...("attach" in browser &&
+      process.env["AYME_SPIKE_NO_PAGE_OBJECTS"] !== "1"
+        ? {
+            pageObjects: sessionPageObjects(
+              browser.attach.cdpEndpoint,
+              (request) =>
+                askSession(
+                  {
+                    projectDir: process.cwd(),
+                    name: process.env["AYME_SESSION"],
+                  },
+                  request
+                )
+            ),
+          }
+        : {}),
     });
   } catch (error) {
     const told = startFailure(error, browser);
@@ -301,5 +388,9 @@ export async function capture(target: CaptureTarget): Promise<number> {
   const browser = browserOf(target, process.env);
   const recorder = await start(browser);
   if (!recorder) return 1;
-  return runUntilEnd(recorder, browser, process);
+  const code = await runUntilEnd(recorder, browser, process);
+  // SPIKE (recorder Page Objects): a read the Session has not answered yet
+  // holds a socket open, and the command would wait for it after the save.
+  if ("attach" in browser) process.stdout.write("", () => process.exit(code));
+  return code;
 }

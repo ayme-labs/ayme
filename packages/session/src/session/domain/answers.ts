@@ -464,3 +464,37 @@ export const setupHeld = (
  * run it again. */
 export const dialogOpenAtRun = (dialog: Dialog): string =>
   `${dialogSentences(dialog)} Answer it with your browser automation. The action stopped there: ayme refuses its further calls on the page, however the dialog is answered. Check the page before you choose the next step.`;
+
+/** SPIKE (recorder Page Objects): why a Session answers no read for a
+ * Recorder. */
+export const READS_NOT_OFFERED =
+  "The project's @ayme-dev/ayme offers no Page Object reads for a recording.";
+
+/** SPIKE: a Recorder's read of the Tab `tab`, in the browser at `address`. */
+export const pageObjectReadAnswer = (
+  tab: string,
+  address: string,
+  read: {
+    readonly id: string;
+    readonly tree: string;
+    readonly actions: Readonly<Record<string, readonly string[]>>;
+    readonly targets?: {
+      readonly owners: readonly string[];
+      readonly nodes: readonly (readonly [string, string, number])[];
+    };
+  }
+): SessionAnswer => ({
+  ok: true,
+  text: read.tree,
+  data: { tab, address, ...read },
+});
+
+/** SPIKE: the changes between two of a Recorder's reads; null when one of
+ * them is no longer kept. */
+export const pageObjectChangesAnswer = (
+  changes: string | null
+): SessionAnswer => ({
+  ok: true,
+  text: changes ?? "A read is no longer kept.",
+  data: { changes },
+});

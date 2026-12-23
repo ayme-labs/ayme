@@ -49,6 +49,13 @@ import {
 } from "./refs";
 import { pictureBefore, type PictureBefore } from "./reportPicture";
 import { locateTarget } from "./target";
+import {
+  pageObjectTargetAt,
+  shortTree,
+  targetPlace,
+  type PageObjectsLog,
+  type TargetPlace,
+} from "./pageObjects";
 
 export type { PackageHeader } from "./packageText";
 
@@ -161,6 +168,9 @@ const measurable = (written: Written): written is Measurable =>
 type Measured = {
   readonly target: FirstRef | undefined;
   readonly named: NamedElement | null;
+  /** SPIKE (recorder Page Objects): where its target is in the read it was
+   * found in, for a Session to say which Page Object member holds it. */
+  readonly targetAt?: TargetAt | undefined;
   readonly change: StructuralTree | null;
   /** What measuring it could not work out. Absent when it worked out all it
    * set out to. */
@@ -291,9 +301,36 @@ function continuesClick(
  * changes names: the one a highlight of the row looks for. */
 type Entry = KeptEntry & {
   readonly rows: readonly (NamedElement | null)[];
+  /** SPIKE (recorder Page Objects): the reads its changes are between, when
+   * both are of its Visit. */
+  readonly span?: Span;
+  /** SPIKE: where its target is, for the Page Object member that holds it. */
+  readonly targetAt?: TargetAt;
   /** Its target ref is the nearest ancestor the report's picture lists:
    * the picture does not list the element itself. */
   readonly byAncestor?: true;
+};
+
+/** SPIKE (recorder Page Objects): an entry's target by its place in the
+ * Recorder's read `at`. */
+type TargetAt = { readonly at: SnapshotId; readonly place: TargetPlace };
+
+/** SPIKE (recorder Page Objects): the Recorder's own reads an entry's
+ * changes are between. */
+type Span = { readonly from: SnapshotId; readonly to: SnapshotId };
+
+/** A read's text with the focus left out: a click's press moves the focus
+ * before the click's own read, and that is the click's change. */
+const focusAside = (tree: string) => tree.replaceAll(" [active]", "");
+
+/** SPIKE: a target's place in the read `at`, whose tree is `tree`. */
+const targetAtOf = (
+  at: SnapshotId,
+  tree: StructuralTree,
+  ref: AriaRef | undefined
+): TargetAt | undefined => {
+  const place = targetPlace(tree, ref);
+  return place && { at, place };
 };
 
 /** A target in its tree, named; null when the tree does not know it. */
@@ -469,6 +506,82 @@ const placeIn = (visit: Visit, snapshot: SnapshotId | null) =>
  * one before adding the next.
  */
 export class Timeline {
+  /** SPIKE (recorder Page Objects): the project's Page Objects as read
+   * beside this recording's reads; without it, nothing here differs. */
+  constructor(private readonly pageObjects?: PageObjectsLog) {}
+
+  /** SPIKE: the read's text, focus aside, worked out once. */
+  private readonly unfocused = new WeakMap<Kept, string>();
+  /** SPIKE: the read that stands for each read, once one is found. */
+  private readonly standsFor = new Map<SnapshotId, SnapshotId>();
+
+  private unfocusedOf(read: Kept) {
+    let text = this.unfocused.get(read);
+    if (text === undefined)
+      this.unfocused.set(read, (text = focusAside(read.snapshot.tree)));
+    return text;
+  }
+
+  /**
+   * SPIKE: the Recorder's read whose Page Objects stand for the page at the
+   * read at `index` of `visit`: that read's own, or those of the nearest
+   * read around it that shows the same page, the focus aside. A read taken
+   * while a click is held is often overtaken by the click, and the read
+   * before it shows the same page.
+   */
+  private pageObjectsNear(visit: Visit, index: number): SnapshotId | undefined {
+    const log = this.pageObjects;
+    const at = visit.snapshots[index];
+    if (!log || !at) return undefined;
+    const known = this.standsFor.get(at.snapshot.id);
+    if (known) return known;
+    const found = (() => {
+      if (log.at(at.snapshot.id)) return at.snapshot.id;
+      if (!isKept(at)) return undefined;
+      const same = this.unfocusedOf(at);
+      for (const step of [-1, 1])
+        for (let near = index + step; ; near += step) {
+          const read = visit.snapshots[near];
+          if (!read || !isKept(read) || this.unfocusedOf(read) !== same) break;
+          if (log.at(read.snapshot.id)) return read.snapshot.id;
+        }
+      return undefined;
+    })();
+    if (found) this.standsFor.set(at.snapshot.id, found);
+    return found;
+  }
+
+  /**
+   * SPIKE: how the Page Objects changed with an entry, in the notation of a
+   * Page Object Tool's `changes`: "" for nothing, null when it is not
+   * known, and undefined when the recording has no Page Objects, the entry
+   * is between no two reads of its Visit, or the Session is still asked.
+   */
+  private pageObjectChanges(visit: Visit, span: Span | undefined) {
+    const log = this.pageObjects;
+    if (!log?.any() || !span) return undefined;
+    const from = this.pageObjectsNear(visit, placeIn(visit, span.from));
+    const to = this.pageObjectsNear(visit, placeIn(visit, span.to));
+    if (!from || !to)
+      return this.pageObjects!.pending(span.to) ? undefined : null;
+    return log.changes(from, to);
+  }
+
+  /** SPIKE: the Page Object Tree where a Visit starts, cut short. */
+  private pageObjectsAtStart(visit: Visit): string | undefined {
+    const at = this.pageObjectsNear(
+      visit,
+      visit.start ?? visit.snapshots.length - 1
+    );
+    const read = at && this.pageObjects!.at(at);
+    return read ? shortTree(read.tree) : undefined;
+  }
+
+  /** SPIKE: tells the entries again, as a read or a comparison arrived. */
+  retell(): void {
+    if (this.pageObjects?.any()) this.tell();
+  }
+
   // One factory for the recording, so that the refs core makes up for nodes
   // the browser gave none never collide across trees.
   private readonly refs = new SyntheticAriaRefFactory();
@@ -524,8 +637,43 @@ export class Timeline {
       url: visit.url,
       cause: visit.cause,
       ...(visit.inputsNotRecorded ? { inputsNotRecorded: true as const } : {}),
-      entries: visit.entries.map(({ entry }) => entry),
+      ...this.startingPageObjects(visit),
+      entries: visit.entries.map((kept) => this.withPageObjects(visit, kept)),
     }));
+  }
+
+  /** SPIKE: a Visit's Page Object Tree at its start, when it was read. */
+  private startingPageObjects(visit: Visit) {
+    const pageObjects = this.pageObjectsAtStart(visit);
+    return pageObjects === undefined ? {} : { pageObjects };
+  }
+
+  /** SPIKE: an entry as it is told, with how the Page Objects changed. */
+  private withPageObjects(visit: Visit, { entry, span, targetAt }: Entry) {
+    if (entry.kind === "gap" || entry.discarded) return entry;
+    const pageObjectChanges = this.pageObjectChanges(visit, span);
+    const pageObjectTarget = this.pageObjectTarget(visit, targetAt);
+    return {
+      ...entry,
+      ...(pageObjectChanges === undefined ? {} : { pageObjectChanges }),
+      ...(pageObjectTarget === undefined ? {} : { pageObjectTarget }),
+    };
+  }
+
+  /**
+   * SPIKE: who holds an entry's target: a Page Object member, a Page Object
+   * Root, or nobody, in the Session's words. Null when it is not known, as
+   * when the Session's read does not show the page the Recorder's does, and
+   * undefined when the recording has no Page Objects, the entry has no
+   * target, or the Session is still asked.
+   */
+  private pageObjectTarget(visit: Visit, targetAt: TargetAt | undefined) {
+    const log = this.pageObjects;
+    if (!log?.any() || !targetAt) return undefined;
+    const near = this.pageObjectsNear(visit, placeIn(visit, targetAt.at));
+    const targets = near && log.at(near)?.targets;
+    if (!targets) return log.pending(targetAt.at) ? undefined : null;
+    return pageObjectTargetAt(targets, targetAt.place);
   }
 
   async add(addition: TimelineAddition): Promise<void> {
@@ -1538,6 +1686,7 @@ export class Timeline {
     const measured = {
       target: targetRef && firstOf(targetRef),
       named: namedTarget(tree, targetRef),
+      targetAt: targetAtOf(from.snapshot.id, tree, targetRef),
     };
     if (!to) return { ...measured, change: null };
     return {
@@ -1573,6 +1722,9 @@ export class Timeline {
       // Every ref of a kept snapshot has its first ref.
       target: located && comparable(read)!.firstRefs.get(located),
       named: isKept(read) ? namedTarget(read.tree, located) : null,
+      targetAt: isKept(read)
+        ? targetAtOf(read.snapshot.id, read.tree, located)
+        : undefined,
       ...(to
         ? await this.changeOf(
             this.change(from, to, pressed ?? from.tree, toTree)
@@ -1584,7 +1736,7 @@ export class Timeline {
   private entryOf(
     written: Written,
     interaction: RecordedInteraction,
-    { target, named, change, lacks = [], detail }: Measured,
+    { target, named, targetAt, change, lacks = [], detail }: Measured,
     discarded?: true
   ): Entry {
     written.target = target;
@@ -1620,6 +1772,8 @@ export class Timeline {
       },
       change: changed,
       rows: told ? told.rows : [],
+      ...this.spanOf(written),
+      ...(targetAt ? { targetAt } : {}),
       ...detailOf(
         interaction.textLost,
         ...reports.map((report) => report.detail),
@@ -1632,6 +1786,16 @@ export class Timeline {
         ? { byAncestor: true as const }
         : {}),
     };
+  }
+
+  /** SPIKE (recorder Page Objects): the reads an Interaction's entry is
+   * between: its "before" and the "after" it was last measured to, when
+   * that is a read of its Visit. */
+  private spanOf(written: Written): { span?: Span } {
+    const to = written.measured?.after;
+    return to && placeIn(written.visit, to) >= 0
+      ? { span: { from: written.from.snapshot.id, to } }
+      : {};
   }
 
   /** What an Interaction's entry falls short on, beside what measuring it
@@ -1884,14 +2048,18 @@ export class Timeline {
       ? null
       : await this.change(through, next, through.tree, pressed ?? next.tree);
     if (change && changedSomething(change))
-      this.writeChange(visit, next.snapshot.at, change);
+      this.writeChange(visit, next.snapshot.at, change, {
+        from: through.snapshot.id,
+        to: next.snapshot.id,
+      });
   }
 
   /** Writes a change of its own: one no Interaction explains. */
   private writeChange(
     visit: Visit,
     at: number,
-    change: StructuralTree
+    change: StructuralTree,
+    span?: Span
   ): EntryId {
     const id = `change_${++this.changes}` as EntryId;
     const told = this.rowsOf(change);
@@ -1899,6 +2067,7 @@ export class Timeline {
       entry: ownChange(id, at, told),
       change,
       rows: told.rows,
+      ...(span ? { span } : {}),
       ...detailOf(told.detail),
     });
     return id;
@@ -1962,7 +2131,77 @@ export class Timeline {
         ...this.firstTree(visit, visit.start),
       });
     }
-    return renderPackage(header, visits, this.tracePoints(callIds));
+    const read = await this.pageObjectsRead();
+    const packed = visits.map((visit) => this.packageVisit(visit));
+    return renderPackage(
+      { ...header, ...read, ...this.pageObjectActions(packed) },
+      packed,
+      this.tracePoints(callIds)
+    );
+  }
+
+  /** SPIKE (recorder Page Objects): waits for the reads and comparisons
+   * under way, asking for each entry's comparison first, so the package has
+   * them. Nothing waits on a person by now: the recording is over. */
+  private async pageObjectsRead(): Promise<{
+    pageObjects?: "read" | "tooSlow" | "readUntilTooSlow";
+  }> {
+    const log = this.pageObjects;
+    if (!log) return {};
+    for (let round = 0; round < 4; round += 1) {
+      await log.settled();
+      const asked = this.all.flatMap((visit) =>
+        visit.entries.map(({ span }) => this.pageObjectChanges(visit, span))
+      );
+      if (!asked.includes(undefined) || !log.busy()) break;
+    }
+    if (log.tooSlow() !== undefined)
+      return { pageObjects: log.any() ? "readUntilTooSlow" : "tooSlow" };
+    return log.any() ? { pageObjects: "read" } : {};
+  }
+
+  /** SPIKE: the Page Object Actions of each class the package names, so a
+   * reader reuses one instead of writing the step again. */
+  private pageObjectActions(
+    visits: readonly {
+      pageObjects?: string;
+      entries: readonly { pageObjectChanges?: string | null }[];
+    }[]
+  ): { pageObjectActions?: Readonly<Record<string, readonly string[]>> } {
+    const text = visits
+      .flatMap(({ pageObjects, entries }) => [
+        pageObjects,
+        ...entries.map(({ pageObjectChanges }) => pageObjectChanges),
+      ])
+      .join("\n");
+    const named = Object.entries(this.pageObjects?.actions() ?? {}).filter(
+      ([className]) => new RegExp(`\\b${className}\\b`).test(text)
+    );
+    return named.length > 0
+      ? { pageObjectActions: Object.fromEntries(named) }
+      : {};
+  }
+
+  /** SPIKE: a Visit as the package writes it, with its Page Objects. */
+  private packageVisit<
+    V extends { visitId: string; entries: readonly KeptEntry[] },
+  >(packed: V): V {
+    const visit = this.all.find(({ id }) => id === packed.visitId);
+    if (!visit || !this.pageObjects?.any()) return packed;
+    return {
+      ...packed,
+      ...this.startingPageObjects(visit),
+      entries: (packed.entries as readonly Entry[]).map((kept) => {
+        if (kept.entry.kind === "gap" || kept.entry.discarded) return kept;
+        const pageObjectChanges = this.pageObjectChanges(visit, kept.span);
+        const pageObjectTarget = this.pageObjectTarget(visit, kept.targetAt);
+        return {
+          ...kept,
+          ...(pageObjectChanges === undefined ? {} : { pageObjectChanges }),
+          ...(pageObjectTarget === undefined ? {} : { pageObjectTarget }),
+        };
+      }),
+    };
   }
 
   /**

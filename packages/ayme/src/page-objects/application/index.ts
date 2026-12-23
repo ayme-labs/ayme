@@ -9,6 +9,7 @@ export type {
   RegisterCompiledPom,
 } from "./compiledPoms";
 export { createPomRegistry, reachableClasses } from "./pomRegistry";
+export { lastReadPhases } from "./pageObjectTree";
 export type {
   CallerAwarePomTool,
   PomPageStates,

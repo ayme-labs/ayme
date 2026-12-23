@@ -14,3 +14,5 @@ export type {
 } from "./contract";
 export { startRecorder, type Recorder, type RecorderOptions } from "./engine";
 export { RecorderStartError, type RecorderStartReason } from "./session/domain";
+// SPIKE (recorder Page Objects): who reads the project's Page Objects.
+export type { PageObjectsRead, PageObjectsReader } from "./timeline/domain";

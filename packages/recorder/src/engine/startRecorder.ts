@@ -1,6 +1,8 @@
+import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { stockBrowser } from "../playwright/infrastructure";
+import { PageObjectsLog, type PageObjectsReader } from "../timeline/domain";
 import {
   serveWindow,
   toolbarBridge,
@@ -56,7 +58,36 @@ export type RecorderOptions = {
   /** Put the in-page toolbar in every recorded page: `script` is the path
    * of its built script. The engine knows nothing else of the toolbar. */
   readonly toolbar?: { readonly script: string };
+  /** SPIKE (recorder Page Objects): whoever reads the project's Page Objects
+   * of a recorded page, a Session on the same browser. The recording then
+   * also says how they changed with each step. Used only with `attach`. */
+  readonly pageObjects?: PageObjectsReader;
 };
+
+// A Session reads about 30 Page Objects a second, so a read that has not
+// come by now is of a page too large to follow: it is given up, the log asks
+// for no more (SLOW_READ_MS), and the save at the end never hangs on it.
+const PAGE_OBJECTS_READ_MS = Number(process.env["AYME_SPIKE_READ_MS"] ?? 3_000);
+
+/** `work`, or null once it has taken longer than a read may. */
+const inTime = <T>(work: Promise<T>): Promise<T | null> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), PAGE_OBJECTS_READ_MS);
+    void work
+      .then(resolve, () => resolve(null))
+      .finally(() => clearTimeout(timer));
+  });
+
+/** SPIKE: the log of the Page Object reads of one recorder; none without a
+ * reader. */
+export const pageObjectsLogOf = (
+  reader: PageObjectsReader | undefined
+): PageObjectsLog | undefined =>
+  reader &&
+  new PageObjectsLog({
+    read: (url) => inTime(reader.read(url)),
+    changes: (tab, before, after) => inTime(reader.changes(tab, before, after)),
+  });
 
 /** The in-page toolbar: its script's text, and its way to the recorder. */
 export type ToolbarKit = {
@@ -78,7 +109,8 @@ export async function toolbarFor(
 export function stockOptionsOf(
   options: RecorderOptions,
   windowUrl: string | undefined,
-  toolbar: ToolbarKit | undefined
+  toolbar: ToolbarKit | undefined,
+  pageObjects?: PageObjectsLog
 ): Parameters<typeof stockBrowser>[0] {
   const { projectDir } = options;
   const shown = toolbar && {
@@ -90,6 +122,16 @@ export function stockOptionsOf(
       projectDir,
       cdpEndpoint: options.browser.attach.cdpEndpoint,
       toolbar: shown,
+      ...(pageObjects
+        ? {
+            pageObjects: {
+              reading: (snapshot, page, url) =>
+                pageObjects.reading(snapshot, page, url),
+              overtake: () => pageObjects.overtake(),
+              tooLarge: () => pageObjects.tooLarge(),
+            },
+          }
+        : {}),
     };
   const {
     url,
@@ -126,10 +168,27 @@ export async function startRecorder(
   const window = options.window
     ? await serveWindow(options.window.folder)
     : undefined;
+  const pageObjects = pageObjectsLogOf(options.pageObjects);
   const recorder = await startRecorderOn(
-    stockBrowser(stockOptionsOf(options, window?.url, toolbar)),
-    { projectDir: options.projectDir, window, toolbar: toolbar?.bridge }
+    stockBrowser(stockOptionsOf(options, window?.url, toolbar, pageObjects)),
+    {
+      projectDir: options.projectDir,
+      window,
+      toolbar: toolbar?.bridge,
+      pageObjects,
+    }
   );
+  // SPIKE: each read's time, for the spike's measurements.
+  const timings = process.env["AYME_SPIKE_TIMINGS"];
+  if (timings && pageObjects)
+    void recorder.done.then(() => {
+      // At once: the command may exit right after the save.
+      try {
+        writeFileSync(timings, JSON.stringify(pageObjects.timings));
+      } catch {
+        // The measurements are for the spike only.
+      }
+    });
   if ("launch" in options.browser && options.browser.launch.startRecording)
     await recorder.send({ type: "record" });
   return recorder;

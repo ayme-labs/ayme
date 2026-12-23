@@ -82,6 +82,7 @@ import {
 } from "../pageRules";
 import {
   ancestorRefs,
+  awaitItsClientIn,
   followPickingIn,
   highlightIn,
   installGate,
@@ -176,7 +177,41 @@ type Attach = {
   readonly projectDir: string;
   readonly cdpEndpoint: string;
   readonly toolbar?: Toolbar;
+  readonly pageObjects?: PageObjectsTap;
 };
+
+/**
+ * SPIKE (recorder Page Objects): who reads the project's Page Objects
+ * beside the adapter's own reads. The adapter only says when it starts a
+ * read of a page, and when something reached a page or the page went
+ * elsewhere; it waits for nothing of it.
+ */
+export type PageObjectsTap = {
+  readonly reading: (snapshot: SnapshotId, page: PageId, url: string) => void;
+  readonly overtake: () => void;
+  /** The adapter's own read found a page too large to ask about. */
+  readonly tooLarge: () => void;
+};
+
+// A page whose own read has more lines than this is not asked about: a
+// Session's read of its Page Objects takes minutes and cannot be stopped,
+// and while it runs the page answers the gate late, so clicks are held
+// longer (0.8 s for 0.6 s on the spike's 5000-row page).
+const LARGE_PAGE_LINES = 1_500;
+
+const linesOf = (tree: string) => tree.split("\n").length;
+
+/** What reaches a page, or moves it, as the adapter tells or is asked it:
+ * a read of the Page Objects under way then may show either side of it. */
+// Not a report of an Interaction: it comes after the page settled, when the
+// read of the page after it is already under way, and would drop that read.
+const OVERTAKES: ReadonlySet<string> = new Set([
+  "inputHeld",
+  "inputPassedOn",
+  "inputGone",
+  "pageNavigated",
+  "dialogOpened",
+]);
 
 /**
  * The in-page toolbar, which every recorded document gets: its script, and
@@ -215,6 +250,7 @@ export const stockBrowser = (
       const launch = attach ? undefined : (options as Launch);
       const storageState = yield* loadedStorage(launch?.loadStorage);
       const signals = yield* Queue.unbounded<BrowserSignal>();
+      const tap = attach?.pageObjects;
       // Every dialog is the person's to answer, as in Playwright's own
       // recorder: what their answer did is what the recording shows.
       const request: BrowserToGet = attach
@@ -252,8 +288,12 @@ export const stockBrowser = (
                   saveStorage: launch!.saveStorage,
                 },
             options.projectDir,
-            (signal) => Queue.offerUnsafe(signals, signal),
-            options.toolbar
+            (signal) => {
+              if (OVERTAKES.has(signal.kind)) tap?.overtake();
+              return Queue.offerUnsafe(signals, signal);
+            },
+            options.toolbar,
+            tap
           ),
         catch: (cause) =>
           cause instanceof NoPlaywrightRecorder
@@ -288,6 +328,8 @@ export const stockBrowser = (
         // told.
         ask: (request) =>
           Effect.sync(() => {
+            // SPIKE: a held input is on its way to its page from here on.
+            if (request.kind === "passOn") tap?.overtake();
             void recorded.carryOut(request).catch((cause: unknown) =>
               Queue.offerUnsafe(signals, {
                 kind: "requestFailed",
@@ -438,7 +480,8 @@ async function openPage(
     | { readonly attached: true },
   projectDir: string,
   tell: (signal: BrowserSignal) => void,
-  toolbar: Toolbar | undefined
+  toolbar: Toolbar | undefined,
+  pageObjects?: PageObjectsTap
 ) {
   browser.on("disconnected", () => tell({ kind: "browserGone" }));
   const context =
@@ -920,6 +963,17 @@ async function openPage(
       .then(make)
       .then(tell, (cause: unknown) => tell(reportLost(cause, page)));
   };
+  // Before anything in a page waits for an answer, in the documents open now
+  // too: the first wrong one would stand.
+  await context.addInitScript(awaitItsClientIn, PLAYWRIGHT_ANSWERS);
+  await Promise.all(
+    context
+      .pages()
+      .flatMap((page) => page.frames())
+      .map((frame) =>
+        frame.evaluate(awaitItsClientIn, PLAYWRIGHT_ANSWERS).catch(() => {})
+      )
+  );
   await context.addInitScript(installTargetWatch, chainBinding);
   // Every document gets the gate and the activity watch, both switched off,
   // before its own scripts run.
@@ -1153,6 +1207,9 @@ async function openPage(
     }
   }
 
+  /** SPIKE (recorder Page Objects): each page's size at its last read. */
+  const pageLines = new Map<PageId, number>();
+
   async function takeSnapshot(request: Asked<"takeSnapshot">) {
     const open = pages.get(request.page);
     if (!open) return;
@@ -1162,7 +1219,19 @@ async function openPage(
     // read that a navigation overtook is not taken for the new document's.
     const url = open.url();
     const trace = marked;
+    // SPIKE (recorder Page Objects): read beside this read, never waited
+    // for, and only on a page the last read found small enough. A page not
+    // read yet is asked about once this read says how large it is.
+    const lines = pageLines.get(request.page);
+    if (lines !== undefined && lines <= LARGE_PAGE_LINES)
+      pageObjects?.reading(request.snapshot, request.page, url);
     const tree = await unlessDialog(open, open.ariaSnapshot({ mode: "ai" }));
+    if (tree !== undefined && pageObjects) {
+      pageLines.set(request.page, linesOf(tree));
+      if (linesOf(tree) > LARGE_PAGE_LINES) pageObjects.tooLarge();
+      else if (lines === undefined)
+        pageObjects.reading(request.snapshot, request.page, url);
+    }
     if (tree === undefined)
       throw new Error(
         "The page has a dialog open: it can be read once the dialog is answered."
@@ -1595,6 +1664,9 @@ function reportOf(action: PlaywrightAction): InteractionReport {
   };
 }
 
+/** Playwright's object in a page that takes the answers to the page's calls,
+ * a private part of Playwright (`awaitItsClient`). */
+const PLAYWRIGHT_ANSWERS = "__playwright__binding__controller__";
 /** The page function the toolbar calls (the contract's `ToolbarBinding`). */
 const TOOLBAR_BINDING: ToolbarBinding = "__aymeRecorderToolbar";
 /** The event on the toolbar's host that takes it out of the page. */

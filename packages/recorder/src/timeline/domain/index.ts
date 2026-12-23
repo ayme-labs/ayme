@@ -27,3 +27,9 @@ export {
   Timeline,
   type PackageHeader,
 } from "./timeline";
+export {
+  PageObjectsLog,
+  type PageObjectsRead,
+  type PageObjectsReader,
+  type PageObjectsTiming,
+} from "./pageObjects";

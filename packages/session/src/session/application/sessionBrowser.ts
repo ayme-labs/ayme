@@ -55,7 +55,35 @@ export interface HostedTab {
   readonly swap: (
     pageObjects: BuiltPageObjects
   ) => Effect.Effect<void, TabReadError>;
+  /** SPIKE (recorder Page Objects): the Tab's Page Object Tree as a Recorder
+   * reads it beside a recording. Absent on a project whose ayme has none. */
+  readonly reads?: TabReads;
 }
+
+/** A Tab's Page Object Tree read for a Recorder: at once, outside the Tab's
+ * turn, so a read never waits for a Run and no Run waits for a read. */
+export interface TabReads {
+  /** Reads the tree now: the read's id, the tree's text, and each class's
+   * Page Object Actions by class name. */
+  readonly read: Effect.Effect<TabRead, TabReadError>;
+  /** How the tree changed between two reads, in the notation of a Page
+   * Object Tool's `changes`: "" for nothing, null when a read is no longer
+   * kept. It reads nothing of the page. */
+  readonly changes: (before: string, after: string) => string | null;
+}
+
+export type TabRead = {
+  readonly id: string;
+  readonly tree: string;
+  readonly actions: Readonly<Record<string, readonly string[]>>;
+  /** Who holds each element of the page, for a Recorder's step targets. */
+  readonly targets?: TabReadTargets;
+};
+
+export type TabReadTargets = {
+  readonly owners: readonly string[];
+  readonly nodes: readonly (readonly [string, string, number])[];
+};
 
 /** A Tab's Inspector contract, in the plain data a window sends and
  * reads. */

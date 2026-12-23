@@ -10,6 +10,7 @@ import type {
 import type { ToolbarBridge, WindowServer } from "../server/infrastructure";
 import { RecorderSession, type RecordedBrowser } from "../session/application";
 import type { RecorderStartError } from "../session/domain";
+import type { PageObjectsLog } from "../timeline/domain";
 import { saveRecording } from "../timeline/infrastructure";
 
 /** One started recorder. Promises, callbacks and plain data only. */
@@ -50,6 +51,9 @@ export async function startRecorderOn(
     /** The in-page toolbar's way to the recorder: it reaches the recorder
      * from now on, and is closed when the recorder has ended. */
     readonly toolbar?: ToolbarBridge;
+    /** SPIKE (recorder Page Objects): the project's Page Objects as read
+     * beside the recording. */
+    readonly pageObjects?: PageObjectsLog;
   }
 ): Promise<Recorder> {
   const runtime = ManagedRuntime.make(
@@ -63,6 +67,7 @@ export async function startRecorderOn(
           trace,
           playwright,
         }),
+      ...(options.pageObjects ? { pageObjects: options.pageObjects } : {}),
     }).pipe(Layer.provide(browser))
   );
   // A failed start rejects with what failed: the start error itself.

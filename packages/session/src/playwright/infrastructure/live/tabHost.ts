@@ -70,6 +70,19 @@ type NodeHostEntry = {
   pageObjectToolTakesId(ayme: unknown, tool: string): boolean;
   observePageObjects(ayme: unknown): Promise<void>;
   inspectorPortOf(ayme: unknown): InspectorPort;
+  // SPIKE (recorder Page Objects). From an ayme too old to give them, absent.
+  pageObjectReadsOf?(ayme: unknown): {
+    read(): Promise<{
+      id: string;
+      tree: string;
+      actions: Readonly<Record<string, readonly string[]>>;
+      targets?: {
+        readonly owners: readonly string[];
+        readonly nodes: readonly (readonly [string, string, number])[];
+      };
+    }>;
+    changes(before: string, after: string): string | null;
+  };
   pageObjectCallerOf(
     ayme: unknown,
     by: string
@@ -387,6 +400,7 @@ const hostedTab = (
   { entry, ayme }: { readonly entry: NodeHostEntry; readonly ayme: unknown },
   classes: readonly unknown[]
 ): HostedTab => ({
+  ...recorderReads(entry, ayme),
   // Each takes the Tab's turn, so it waits for the Run under way.
   listing: Effect.tryPromise({
     try: async () => {
@@ -441,6 +455,27 @@ const hostedTab = (
       catch: (cause) => new TabReadError(reason(cause)),
     }),
 });
+
+/** SPIKE (recorder Page Objects): the Tab's reads for a Recorder, when the
+ * project's ayme offers them. They take no turn: a read never waits for a
+ * Run. */
+const recorderReads = (
+  entry: NodeHostEntry,
+  ayme: unknown
+): Pick<HostedTab, "reads"> => {
+  const reads = entry.pageObjectReadsOf?.(ayme);
+  if (!reads) return {};
+  return {
+    reads: {
+      read: Effect.tryPromise({
+        try: () => reads.read(),
+        catch: (cause) =>
+          new TabReadError(`ayme could not read the page: ${reason(cause)}`),
+      }),
+      changes: (before, after) => reads.changes(before, after),
+    },
+  };
+};
 
 /** What every Tab's Host shares: the project's entry, the one source of
  * Page Object Ids, and Playwright's selectors. */

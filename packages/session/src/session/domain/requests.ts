@@ -23,6 +23,18 @@ export type SessionRequest =
   | {
       readonly call: { readonly tool: string; readonly input: unknown } & OnTab;
     }
+  /** SPIKE (recorder Page Objects): a Recorder's read of the Page Object
+   * Tree of the Tab, taken at once, outside the Tab's turn. `tab` is the
+   * Tab's id or the URL its page shows. */
+  | { readonly pageObjectRead: { readonly tab: string } }
+  /** SPIKE: how that Tab's tree changed between two of those reads. */
+  | {
+      readonly pageObjectChanges: {
+        readonly tab: string;
+        readonly before: string;
+        readonly after: string;
+      };
+    }
   /** `ayme inspect` and the Inspector window. */
   | { readonly inspector: InspectorRequest };
 
