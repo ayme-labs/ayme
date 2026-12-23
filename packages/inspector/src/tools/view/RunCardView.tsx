@@ -507,8 +507,10 @@ function RunResult({
         // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
         "flex flex-col gap-1 rounded-md px-2 py-1.5 text-xs inert:opacity-50",
         failed
-          ? "bg-destructive/10 text-destructive"
-          : "bg-success/10 text-success"
+          ? // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "bg-destructive/10 text-destructive"
+          : // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "bg-success/10 text-success"
       )}
     >
       <div className="flex items-center gap-1.5">
