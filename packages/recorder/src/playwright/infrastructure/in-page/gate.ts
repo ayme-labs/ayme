@@ -294,7 +294,11 @@ export function gateIn(held: string, rules: GateWith): void {
     return target instanceof Element ? target : null;
   };
   const heard = () =>
-    rules.reachesPlaywright((value) => JSON.stringify(value), parse);
+    rules.reachesPlaywright(
+      (value) => JSON.stringify(value),
+      parse,
+      (window as unknown as Record<string, unknown>)[held]
+    );
   // Said of every input it leaves to the page, not once: a Visit begun later
   // in this document, after Clear or a new address, hears of it too.
   const unheard = () => note(held, location.href);

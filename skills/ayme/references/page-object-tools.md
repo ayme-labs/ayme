@@ -76,8 +76,9 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 
 `ayme call` answers in a few lines:
 
-- `settled`: whether the page settled after the action. It is `false` after
-  an action that started loading a new document.
+- `settled`: whether the page settled after the action. It is `false` when
+  a new document started loading during the action or while the page
+  settled after it.
 - `result`: what the action returned, when that is a JSON value.
 - `url`: the new URL, when the action changed it.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared

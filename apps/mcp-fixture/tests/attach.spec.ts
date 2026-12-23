@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -39,9 +40,10 @@ async function automationAt(url: string): Promise<Automation> {
   cleanups.push(() => context.close());
   const page = context.pages()[0] ?? (await context.newPage());
   await page.goto(url);
-  const port = (
-    await readFile(join(profile, "DevToolsActivePort"), "utf8")
-  ).split("\n")[0]!;
+  // Chromium writes the file just after the launch can resolve.
+  const portFile = join(profile, "DevToolsActivePort");
+  await expect.poll(() => existsSync(portFile)).toBe(true);
+  const port = (await readFile(portFile, "utf8")).split("\n")[0]!;
   return { address: `http://127.0.0.1:${port}`, context, page };
 }
 
@@ -118,6 +120,27 @@ test("ayme attach says it does not apply the baseURL and locateOnlyVisible of th
   expect(await ayme("call", "ShopPage.readHeading")).toMatchObject({
     code: 0,
     stdout: expect.stringContaining('result: "Shop"'),
+  });
+});
+
+test("a call that goes to a relative URL in a Session started with ayme attach keeps Playwright's error and says why, when the project's Playwright config sets a baseURL", async ({
+  ayme,
+  baseURL,
+  project,
+}) => {
+  await writeFile(
+    join(project, "playwright.config.ts"),
+    `export default { use: { baseURL: "${baseURL}" } };\n`
+  );
+  const { address } = await automationAt(`${baseURL}/account.html`);
+  await ayme("attach", `--cdp=${address}`);
+
+  expect(await ayme("call", "AccountPage.openShop")).toEqual({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringMatching(
+      /^page\.\w+: Protocol error \(Page\.navigate\): Cannot navigate to invalid URL\n[^]*\nayme does not apply your Playwright config's baseURL to a browser it attaches to\. Use a full URL, or start the Session with ayme open\.\n$/
+    ),
   });
 });
 
@@ -239,8 +262,12 @@ test("a folder has a Session of each name, ayme list shows them, and -s picks th
   ayme,
   project,
 }) => {
-  expect(await ayme("-s=one", "open")).toMatchObject({ code: 0 });
-  expect(await ayme("open", "-s", "two")).toMatchObject({ code: 0 });
+  // stderr too, so that a failed open shows why.
+  expect(await ayme("-s=one", "open")).toMatchObject({ code: 0, stderr: "" });
+  expect(await ayme("open", "-s", "two")).toMatchObject({
+    code: 0,
+    stderr: "",
+  });
 
   expect(await ayme("list")).toMatchObject({
     code: 0,

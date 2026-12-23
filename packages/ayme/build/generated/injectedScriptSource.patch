@@ -1,0 +1,116 @@
+Dual ARIA capture for Playwright's InjectedScript: one call that returns
+Playwright's own ai snapshot and the full one it distils, with the same refs
+in both. scripts/syncInjectedScript.mjs applies this to the Playwright commit
+it names, to generate injectedScriptSource.ts.
+
+diff --git a/packages/injected/src/ariaSnapshot.ts b/packages/injected/src/ariaSnapshot.ts
+index 35384ad2f2..acd897d18b 100644
+--- a/packages/injected/src/ariaSnapshot.ts
++++ b/packages/injected/src/ariaSnapshot.ts
+@@ -83,7 +83,12 @@ function toInternalOptions(options: AriaTreeOptions): InternalOptions {
+ }
+ 
+ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOptions): AriaSnapshot {
+-  const options = toInternalOptions(publicOptions);
++  const snapshot = buildAriaTree(rootElement, toInternalOptions(publicOptions));
++  distillAriaSnapshot(snapshot, publicOptions);
++  return snapshot;
++}
++
++function buildAriaTree(rootElement: Element, options: InternalOptions): AriaSnapshot {
+   const visited = new Set<Node>();
+   // For each node, the elements that contributed to its accessible name.
+   const nameSourceElements = new Map<aria.AriaNode, Set<Element> | undefined>();
+@@ -215,10 +220,19 @@ export function generateAriaTree(rootElement: Element, publicOptions: AriaTreeOp
+     roleUtils.endAriaCaches();
+   }
+ 
+-  distillAriaSnapshot(snapshot, publicOptions);
+   return snapshot;
+ }
+ 
++export function captureAriaSnapshot(rootElement: Element, options: AriaTreeOptions): { distilledText: string, fullText: string, refsByElement: Map<Element, string> } {
++  const distilledSnapshot = generateAriaTree(rootElement, options);
++  const fullSnapshot = buildAriaTree(rootElement, { ...toInternalOptions(options), refs: 'all' });
++  return {
++    distilledText: renderAriaTree(distilledSnapshot, options, fullSnapshot.refs).text,
++    fullText: renderAriaTree(fullSnapshot, options).text,
++    refsByElement: fullSnapshot.refs,
++  };
++}
++
+ function computeAriaRef(ariaNode: aria.AriaNode, options: InternalOptions) {
+   if (options.refs === 'none')
+     return;
+@@ -466,12 +480,13 @@ function indent(depth: number): string {
+   return '  '.repeat(depth);
+ }
+ 
+-export function renderAriaTree(ariaSnapshot: AriaSnapshot, publicOptions: AriaTreeOptions): { text: string, iframeDepths: Record<string, number> } {
++export function renderAriaTree(ariaSnapshot: AriaSnapshot, publicOptions: AriaTreeOptions, refs: Map<Element, string> = ariaSnapshot.refs): { text: string, iframeDepths: Record<string, number> } {
+   const options = toInternalOptions(publicOptions);
+   const lines: string[] = [];
+   const iframeDepths: Record<string, number> = {};
+   const includeText = options.renderStringsAsRegex ? textContributesInfo : () => true;
+   const renderString = options.renderStringsAsRegex ? convertToBestGuessRegex : (str: string) => str;
++  const refForNode = (ariaNode: aria.AriaNode) => refs.get(ariaNodeElement(ariaNode)) ?? ariaNode.ref;
+ 
+   // Do not render the root fragment, just its children.
+   const nodesToRender = ariaSnapshot.root.role === 'fragment' ? ariaSnapshot.root.children : [ariaSnapshot.root];
+@@ -517,8 +532,9 @@ export function renderAriaTree(ariaSnapshot: AriaSnapshot, publicOptions: AriaTr
+     if (ariaNode.selected === true)
+       key += ` [selected]`;
+ 
+-    if (ariaNode.ref) {
+-      key += ` [ref=${ariaNode.ref}]`;
++    const ref = refForNode(ariaNode);
++    if (ref) {
++      key += ` [ref=${ref}]`;
+       if (renderCursorPointer && aria.hasPointerCursor(ariaNode))
+         key += ' [cursor=pointer]';
+     }
+@@ -540,8 +556,9 @@ export function renderAriaTree(ariaSnapshot: AriaSnapshot, publicOptions: AriaTr
+     if (publicOptions.depth && depth > publicOptions.depth)
+       return;
+ 
+-    if (ariaNode.role === 'iframe' && ariaNode.ref)
+-      iframeDepths[ariaNode.ref] = depth;
++    const ref = refForNode(ariaNode);
++    if (ariaNode.role === 'iframe' && ref)
++      iframeDepths[ref] = depth;
+ 
+     const escapedKey = indent(depth) + '- ' + yamlEscapeKeyIfNeeded(createKey(ariaNode, renderCursorPointer));
+     const singleTextChild = getSingleTextChild(ariaNode);
+@@ -564,7 +581,7 @@ export function renderAriaTree(ariaSnapshot: AriaSnapshot, publicOptions: AriaTr
+       for (const [name, value] of Object.entries(ariaNode.props))
+         lines.push(indent(depth + 1) + '- /' + name + ': ' + yamlEscapeValueIfNeeded(value));
+ 
+-      const inCursorPointer = !!ariaNode.ref && renderCursorPointer && aria.hasPointerCursor(ariaNode);
++      const inCursorPointer = !!ref && renderCursorPointer && aria.hasPointerCursor(ariaNode);
+       for (const child of ariaNode.children) {
+         if (typeof child === 'string')
+           visitText(includeText(ariaNode, child) ? child : '', depth + 1);
+diff --git a/packages/injected/src/injectedScript.ts b/packages/injected/src/injectedScript.ts
+index 4c61203318..73c4e3bfbe 100644
+--- a/packages/injected/src/injectedScript.ts
++++ b/packages/injected/src/injectedScript.ts
+@@ -20,7 +20,7 @@ import { splitTestIdAttributeNames } from '@isomorphic/locatorUtils';
+ import { parseAttributeSelector, parseSelector, stringifySelector, visitAllSelectorParts } from '@isomorphic/selectorParser';
+ import { cacheNormalizedWhitespaces, normalizeWhiteSpace, trimStringWithEllipsis } from '@isomorphic/stringUtils';
+ 
+-import { generateAriaTree, getAllElementsMatchingExpectAriaTemplate, matchesExpectAriaTemplate, renderAriaTree, findNewElement } from './ariaSnapshot';
++import { captureAriaSnapshot, generateAriaTree, getAllElementsMatchingExpectAriaTemplate, matchesExpectAriaTemplate, renderAriaTree, findNewElement } from './ariaSnapshot';
+ import { beginDOMCaches, enclosingShadowRootOrDocument, endDOMCaches, isElementVisible, isInsideScope, parentElementOrShadowHost, setGlobalOptions } from './domUtils';
+ import { Highlight } from './highlight';
+ import { kLayoutSelectorNames, layoutSelectorScore } from './layoutSelectorUtils';
+@@ -328,6 +328,10 @@ export class InjectedScript {
+     return { text: rendered.text, iframeRefs: ariaSnapshot.iframeRefs, iframeDepths: rendered.iframeDepths };
+   }
+ 
++  captureAriaSnapshot(root: Element): { distilledText: string, fullText: string, refsByElement: Map<Element, string> } {
++    return captureAriaSnapshot(root, { mode: 'ai', refPrefix: this._frameSeq ? 'f' + this._frameSeq : '' });
++  }
++
+   ariaSnapshotForRecorder(): { ariaSnapshot: string, refs: Map<Element, string> } {
+     const tree = generateAriaTree(this.document.body, { mode: 'ai' });
+     const { text: ariaSnapshot } = renderAriaTree(tree, { mode: 'ai' });

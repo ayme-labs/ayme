@@ -10,19 +10,12 @@ import {
   normalizeNavigationUrl,
   startsNewVisit,
   type StructuralVisitSnapshot,
-  type StructuralActionCompletedEntry,
-  type StructuralActionStartedEntry,
   type StructuralNavigationEntry,
   type StructuralObservationEntry,
   type StructuralVisitOpeningNavigationEntry,
 } from "./StructuralTimeline";
 import { VisitIdFactory } from "./VisitIdFactory";
-import {
-  StructuralIdentityLedger,
-  type StructuralLifecycleMoment,
-} from "./StructuralIdentityLedger";
-
-export type { StructuralVisitSnapshot } from "./StructuralTimeline";
+import { StructuralIdentityLedger } from "./StructuralIdentityLedger";
 
 /**
  * A page's identity ledger and the observations it has not reconciled yet.
@@ -32,10 +25,7 @@ export type { StructuralVisitSnapshot } from "./StructuralTimeline";
  */
 type PageIdentities = {
   readonly ledger: StructuralIdentityLedger;
-  readonly pending: {
-    entry: StructuralObservationEntry;
-    moment: StructuralLifecycleMoment;
-  }[];
+  readonly pending: StructuralObservationEntry[];
   /** The observation the ledger last reconciled. */
   through: StructuralObservationEntry | null;
   drained: Promise<unknown>;
@@ -118,36 +108,14 @@ export class StructuralObservationSession {
   recordObservation(
     entry: StructuralObservationEntry
   ): StructuralObservationEntry {
-    this._pageIdentities(entry.pageId).pending.push({
-      entry,
-      moment: {
-        visitId:
-          entry.capturedForVisitId ??
-          this._timeline.currentVisitIdForPage(entry.pageId),
-        afterActionId:
-          entry.relation !== "before" && entry.capturedForActionId
-            ? entry.capturedForActionId
-            : this._timeline.latestActionStartedForPage(
-                entry.pageId,
-                entry.at,
-                entry.capturedForActionId
-              ),
-      },
-    });
+    this._pageIdentities(entry.pageId).pending.push(entry);
     return entry;
-  }
-
-  recordActionStarted(
-    entry: StructuralActionStartedEntry
-  ): StructuralActionStartedEntry {
-    return this._timeline.recordActionStarted(entry);
   }
 
   /**
    * Read the page's identity ledger once every observation recorded so far is
    * reconciled into it, in recording order. Continuity runs through every
-   * observation of the page, across its Visits; each appearance and
-   * disappearance names its Visit and the action it followed.
+   * observation of the page, across its Visits.
    *
    * `read` runs in the same step as the last reconcile and receives the
    * observation the ledger now stands at, so a caller can pair the ledger's
@@ -172,22 +140,16 @@ export class StructuralObservationSession {
       .catch(() => {})
       .then(async () => {
         while (page.pending.length > 0) {
-          const { entry, moment } = page.pending[0]!;
+          const entry = page.pending[0]!;
           const tree = await entry.tree.resolve();
           page.pending.shift();
-          page.ledger.advance(tree, moment);
+          page.ledger.advance(tree);
           page.through = entry;
         }
         return read(page.ledger, page.through);
       });
     page.drained = result;
     return result;
-  }
-
-  recordActionCompleted(
-    entry: StructuralActionCompletedEntry
-  ): StructuralActionCompletedEntry {
-    return this._timeline.recordActionCompleted(entry);
   }
 
   /**
@@ -223,10 +185,6 @@ export class StructuralObservationSession {
           ledger.sameIdentity(beforeRef, afterRef),
       })
     );
-  }
-
-  getVisits(): StructuralVisitSnapshot[] {
-    return [...this._timeline.visits()];
   }
 
   private _pageIdentities(pageId: PageId): PageIdentities {

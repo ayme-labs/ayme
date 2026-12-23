@@ -14,7 +14,7 @@ With a Session running, `ayme inspect` prints the address of its Inspector. Open
 npx ayme inspect
 ```
 
-- It shows the Page Objects and the Page Object Tools of the tab the Session works on, and follows the browser to another tab.
+- It shows the Page Objects and the Page Object Tools of the tab the Session works on, and the [WebMCP tools](#the-three-lenses) its page registers itself, and follows the browser to another tab.
 - Closing the window leaves the Session as it was. When the Session ends, the window says so; start a new one and run `ayme inspect` again.
 
 ### In your Agent App's chat: `ayme mcp`
@@ -60,12 +60,14 @@ Then ask the agent to show you the Inspector. The Agent App shows it in the chat
 
   ![The Model lens: the page's models, with ListItem selected, its two Page Objects on the page and its action mark](../images/inspector-model.png)
 
-- **Tools**: the Page Object Tools of the page. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
+- **Tools**: the Page Object Tools of the page, and the WebMCP Tools the page registers itself, below. A tool that cannot run now shows dimmed, with its reason under its name; Run stays enabled, so you can check the refusal. A tool's detail shows its run card and, under **What the model sees**, what your agent gets of it.
 
   ![The Tools lens: the page's Page Object Tools, with ListItem.mark selected, its run card with the instance picker and the state to set, and what the model sees](../images/inspector-tools.png)
 
+  Under **WebMCP Tools** it also lists the tools the page registers itself with WebMCP's `document.modelContext.registerTool`, whether or not the app ships ayme, and follows them as the page registers and drops them. You run one as any other tool. An argument whose schema states a default starts on it, marked **default**, and your Run sends it as shown; one left at **Not set** is left out, so a default that only the tool's own code knows does not show. Its Runs show its input and its answer, or the reason it threw, and a call another agent in the browser makes shows as a Run by **an agent through WebMCP**, from the moment the Inspector first opened on the tab. Your agent's `ayme tools` and `ayme call` reach the Page Object Tools alone. A browser that `ayme open` starts has WebMCP on; one that `ayme attach` joins lists WebMCP Tools only if it was started with `--enable-blink-features=WebMCP`.
+
 ## Running tools
 
-Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first.
+Every detail runs its tools through the same run card. For a Page Object Tool on several components, as `ListItem.mark` above, you pick the instance first. While a Page Object Tool runs on the tab, the instances to pick from and the highlights on the page stay as they were; they catch up when its Run ends.
 
 A tab runs one tool at a time, so a tool you run waits for your agent's call under way there, and the other way round. Your agent gets the same answers with the Inspector open or closed.
