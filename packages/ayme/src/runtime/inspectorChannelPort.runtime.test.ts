@@ -105,8 +105,7 @@ it("answers why a Page Object whose present predicate threw is absent, by its pa
     ((await contract.request("getState", undefined)) as State).pageObjects[0];
 
   expect((await shell())?.threw).toStrictEqual({
-    panel:
-      "Panel at Shell.panel: its present predicate threw broken on purpose.",
+    panel: "Error in its present predicate: broken on purpose.",
   });
 
   fail = false;

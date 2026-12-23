@@ -104,8 +104,8 @@ export type InspectorPageObject = Readonly<{
   rootMemberPaths: readonly string[];
   /**
    * Why an instance the last observation found absent is, when its present
-   * or root predicate threw: the failure's sentence, by the instance's path.
-   * Absent while none threw.
+   * or root predicate threw: the failure's sentence without its path, by the
+   * instance's path. Absent while none threw.
    */
   threw?: Readonly<Record<string, string>>;
   tools: readonly RegisteredPomTool[];

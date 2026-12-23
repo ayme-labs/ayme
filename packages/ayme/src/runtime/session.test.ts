@@ -380,7 +380,7 @@ function throwingClass(className: string) {
   return Throwing;
 }
 
-const BOOM = "Bad: its constructor threw boom.";
+const BOOM = "Bad: Error in its constructor: boom.";
 
 it("drops only the class of the pageObjects option whose constructor throws, logging its sentence once, and lists it in page_objects until a Swap makes the classes again", async () => {
   const logged = vi.spyOn(console, "error").mockImplementation(() => {});

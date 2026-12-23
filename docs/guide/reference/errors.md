@@ -20,7 +20,7 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 ## While a Session runs
 
 - **`Page Object rebuild failed. Keeping the current Page Objects. …`**: an edit made the Page Objects fail to build, and the line names the first error. The tools listed are those the Tab runs now. Fix the error and save: the Session builds again and swaps the fixed Page Objects in, without a restart.
-- **`Page Object rebuild failed on this Tab. Keeping its current Page Objects. …`**: the rebuild built, but this Tab could not take it, for the reason given, such as a constructor that throws on its page: `Basket: its constructor threw Error: no basket on this page. (ayme/pom/Basket.ts:5)`. The Tab keeps the Page Objects it runs, and tries again at the next edit.
+- **`Page Object rebuild failed on this Tab. Keeping its current Page Objects. …`**: the rebuild built, but this Tab could not take it, for the reason given, such as a constructor that throws on its page: `Basket: Error in its constructor: Error: no basket on this page. (ayme/pom/Basket.ts:5)`. The Tab keeps the Page Objects it runs, and tries again at the next edit.
 - **`The Page Objects' source cannot be watched, so an edit may not be rebuilt. …`**: ayme could not watch a folder of the Page Objects' source, for the reason given, such as the system's limit on watched files. Raise the limit, or close and open the Session after an edit.
 - **`The Session in process <pid> cannot be reached at its socket <path>.`**: the Session's process runs, but its socket in the system's temporary folder is gone or nobody listens on it, as when the system cleaned that folder. Run the `ayme close` command the error ends with, which names the Session and sends that process SIGTERM and does not wait for it to end, then start a new Session. If the name is still taken, the process has not ended yet: try again.
 - **`The page started loading <url> while ayme read it. …`**: the Tab started loading a new document, as after a sign-in, while the command read the page, so the command did nothing. Wait for the load with the browser automation, then run the command again.
@@ -33,8 +33,8 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
   ```text
   Tab t1: Projects (http://localhost:5173/projects)
   Page Object Code threw on this Tab, so ayme leaves out what it reads:
-  - LoginPage, SignUpPage, HomePage and 12 more: their present predicate threw ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:12)
-  - Sidebar.links: its method threw TypeError: store is undefined. (ayme/pom/Sidebar.ts:30)
+  - LoginPage, SignUpPage, HomePage and 12 more: Error in their present predicate: ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:12)
+  - Sidebar.links: Error in its method: TypeError: store is undefined. (ayme/pom/Sidebar.ts:30)
   Sidebar
     links: (threw, see above)
   ```
@@ -61,7 +61,7 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 | Reason                                                      | Cause                                                                                                                                                                                      |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `a click would not reach it; dialog "Delete" is in the way` | Something covers the Page Object Root, named by its role and name, such as an open dialog. Without a role to name it by, such as a plain `div` overlay, the reason ends at `reach it`.     |
-| `<where>: its <what> threw <error>.`                        | Page Object Code threw, so the tool's Page Object is absent or its [availability predicate](ayme.md#action-availability) failed.                                                           |
+| `<where>: Error in its <what>: <error>.`                    | Page Object Code threw, so the tool's Page Object is absent or its [availability predicate](ayme.md#action-availability) failed.                                                           |
 | `its Page Object is not on the page`                        | The tool's Page Object has left the page, such as a removed row.                                                                                                                           |
 | `its locator matches no element`                            | The Page Object's root left the page as the call started. It comes as `RefResolutionError`, such as `RefResolutionError: ProjectRow "po2" is unavailable: its locator matches no element.` |
 | any other text                                              | The action's [availability predicate](ayme.md#action-availability) returned it, such as `Only admins can remove projects.`                                                                 |

@@ -813,7 +813,7 @@ describe("Action Availability on a Node Host", () => {
     expect(listed(host, "Panel.remove")).toMatchObject({
       available: false,
       reason:
-        "Panel.remove: its available predicate threw TypeError: store is undefined.",
+        "Panel.remove: Error in its available predicate: TypeError: store is undefined.",
     });
   });
 

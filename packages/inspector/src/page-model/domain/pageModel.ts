@@ -48,7 +48,7 @@ export type PageObjectNode = {
   live: boolean;
   /**
    * Why it is not on the page, when Page Object Code threw: the sentence
-   * every output names the failure with.
+   * every output names the failure with, without the path, which the node has.
    */
   threw?: string;
   /** A collection's item count. */
@@ -81,7 +81,8 @@ export type ObjectMember = {
   state?: string;
   /**
    * Why it is not on the page, when its read failed, such as Page Object
-   * Code that threw: the sentence every output names it with.
+   * Code that threw: the sentence every output names it with, without the
+   * path, which the member has.
    */
   threw?: string;
   /**

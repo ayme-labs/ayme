@@ -553,9 +553,8 @@ it("shows an object's children as the page probe found them, marking only the on
 });
 
 // Page Object Code that threw, as every output names it.
-const dialogThrew =
-  "ArchiveDialog at TodoPage.archiveDialog: its present predicate threw boom.";
-const inputThrew = "TodoPage.newItemInput: its getter threw boom.";
+const dialogThrew = "Error in its present predicate: boom.";
+const inputThrew = "Error in its getter: boom.";
 
 /** The page model with the dialog's present predicate and the input's getter throwing. */
 function withFailures(node: PageObjectNode): PageObjectNode {
@@ -634,7 +633,7 @@ it("says why a Page Object whose code threw is not on the page, in its detail's 
 });
 
 it("says why a page whose code threw is not present, in its row in the page's detail", async () => {
-  const pageThrew = "TodoPage: its root predicate threw boom.";
+  const pageThrew = "Error in its root predicate: boom.";
   renderLens({
     selection: { kind: "page" },
     pageModel: {
@@ -648,7 +647,7 @@ it("says why a page whose code threw is not present, in its row in the page's de
     .toBe(`page · Not present. ${pageThrew}`);
 });
 
-const itemsThrew = "TodoPage.items: its getter threw boom.";
+const itemsThrew = "Error in its getter: boom.";
 
 /** The page model with the items' getter throwing: no items, and why. */
 function withItemsThrew(node: PageObjectNode): PageObjectNode {
@@ -684,7 +683,7 @@ it("gives a collection whose getter threw why in place of its item count, in its
 
 // A strict-mode violation with Playwright's call log: one unbroken line past
 // any box's width, then a dozen more.
-const longFirstLine = `ArchiveDialog at TodoPage.archiveDialog: its present predicate threw Error: strict mode violation: ${"getByRole('dialog').filter({ has: getByText('Archive') })".repeat(4)} resolved to 2 elements:`;
+const longFirstLine = `Error in its present predicate: Error: strict mode violation: ${"getByRole('dialog').filter({ has: getByText('Archive') })".repeat(4)} resolved to 2 elements:`;
 const longThrew = [
   longFirstLine,
   ...Array.from(

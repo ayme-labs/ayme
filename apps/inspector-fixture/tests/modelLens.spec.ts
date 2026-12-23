@@ -81,7 +81,7 @@ test("clicking a simple child pins it: the page highlights it solid and the pane
 test.describe("on a page whose Page Object Code throws", () => {
   test.use({ fixturePath: "/models.html?broken" });
 
-  test("the window says where each failure threw, with the sentence the Session's commands give", async ({
+  test("the window says where each failure threw, with the error the Session's commands give", async ({
     inspector,
   }) => {
     const { page: tree } = inspector.navigator;
@@ -92,19 +92,19 @@ test.describe("on a page whose Page Object Code throws", () => {
     await expect
       .poll(() => tree.notOnPageText(dialog))
       .toBe(
-        "Not present. ArchiveDialog at TodoPage.archiveDialog: its present predicate threw the dialog is broken on purpose."
+        "Not present. Error in its present predicate: the dialog is broken on purpose."
       );
 
     // A getter that threw: the child says why, in place of its state.
     await tree.object("TodoPage").click();
     await expect(detail.memberThrew("addItemButton")).toHaveText(
-      "TodoPage.addItemButton: its getter threw the add button is broken on purpose."
+      "Error in its getter: the add button is broken on purpose."
     );
 
     // An available predicate that threw: its action says why it won't run.
     await tree.object("TodoPage.items[0]").click();
     await expect(inspector.detail.runCard("archive").reason).toHaveText(
-      "TodoPage.items[0].archive: its available predicate threw archiving is broken on purpose."
+      "TodoPage.items[0].archive: Error in its available predicate: archiving is broken on purpose."
     );
   });
 });

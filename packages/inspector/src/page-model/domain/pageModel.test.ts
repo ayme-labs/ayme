@@ -420,8 +420,7 @@ describe("the page model", () => {
   });
 
   it("says why a Page Object whose present predicate threw is not on the page, on its node and its member", () => {
-    const sentence =
-      "ArchiveDialog at TodoPage.archiveDialog: its present predicate threw boom.";
+    const sentence = "Error in its present predicate: boom.";
     const { objects } = buildPageModel(
       [{ ...registration(), threw: { archiveDialog: sentence } }],
       live,
@@ -445,7 +444,7 @@ describe("the page model", () => {
   });
 
   it("says why a child Page Object whose getter threw is not on the page, from its root's observation", () => {
-    const sentence = "TodoPage.archiveDialog: its getter threw boom.";
+    const sentence = "Error in its getter: boom.";
     const { objects } = buildPageModel(
       [
         registration(
@@ -465,7 +464,7 @@ describe("the page model", () => {
   });
 
   it("shows why a collection's getter threw in place of its item count", () => {
-    const sentence = "TodoPage.items: its getter threw boom.";
+    const sentence = "Error in its getter: boom.";
     const { objects } = buildPageModel(
       [
         registration(
@@ -497,7 +496,7 @@ describe("the page model", () => {
   });
 
   it("says why the page is not there when its root's read threw", () => {
-    const sentence = "TodoPage: its root predicate threw boom.";
+    const sentence = "Error in its root predicate: boom.";
     const { objects } = buildPageModel(
       [
         registration([
@@ -519,8 +518,7 @@ describe("the page model", () => {
   });
 
   it("says why an item is not on the page, on its node and its collection's member", () => {
-    const sentence =
-      "TodoItem at TodoPage.items[1]: its present predicate threw boom.";
+    const sentence = "Error in its present predicate: boom.";
     const { objects } = buildPageModel(
       [{ ...registration(), threw: { "items[1]": sentence } }],
       live,
@@ -577,7 +575,7 @@ describe("the page model", () => {
   });
 
   it("shows why a locator's read failed in place of its state", () => {
-    const sentence = "TodoPage.newItemInput: its getter threw boom.";
+    const sentence = "Error in its getter: boom.";
     const { objects } = buildPageModel(
       [
         registration(

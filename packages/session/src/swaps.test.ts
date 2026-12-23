@@ -471,7 +471,7 @@ it("a build a Tab cannot register counts there as a failed build: the Tab keeps 
 // What ayme's Page Object Code sentence says of a constructor that threw
 // while the Tab's Swap made the rebuilt classes, whose error spans two lines.
 const constructorThrew = (lineBreak: string) =>
-  `Basket: its constructor threw Error: no basket${lineBreak}on this page. (ayme/pom/Basket.ts:5)`;
+  `Basket: Error in its constructor: Error: no basket${lineBreak}on this page. (ayme/pom/Basket.ts:5)`;
 
 it.each(["\n", "\r\n", "\r"])(
   "a Swap refused because a constructor threw names the class and the error, whole on one line whatever breaks its lines (%j), and the Tab keeps its classes",
@@ -485,7 +485,7 @@ it.each(["\n", "\r\n", "\r"])(
     await browser.until(() => browser.swapsTried.length === 1);
 
     const line =
-      "Page Object rebuild failed on this Tab. Keeping its current Page Objects. Basket: its constructor threw Error: no basket on this page. (ayme/pom/Basket.ts:5)";
+      "Page Object rebuild failed on this Tab. Keeping its current Page Objects. Basket: Error in its constructor: Error: no basket on this page. (ayme/pom/Basket.ts:5)";
     expect(await session.ask({ tools: {} })).toMatchObject({
       ok: true,
       text: expect.stringContaining(`\n${line}\n`),

@@ -133,7 +133,7 @@ it("hands over each registered Page Object's sets as lists", () => {
 });
 
 it("hands over why each instance whose predicate threw is absent, by its path", () => {
-  const sentence = "Cart.dialog: its present predicate threw boom.";
+  const sentence = "Error in its present predicate: boom.";
   const [pageObject] = registeredPageObjects({
     listRegisteredPoms: () =>
       [

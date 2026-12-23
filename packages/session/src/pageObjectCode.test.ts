@@ -14,7 +14,7 @@ import {
 const opening = { open: { headed: false } } as const;
 
 const BLOCK =
-  "Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.";
+  "Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- PresentThrows: Error in its present predicate: ReferenceError: URLPattern is not defined.";
 
 const FAILURES: readonly PageObjectCodeFailure[] = [
   {
@@ -143,7 +143,7 @@ it("a call --json that was refused carries the failures as a data field, beside 
   browser.answerRuns(() =>
     Promise.reject(
       new ActionNotStarted(
-        "ShopPage.checkout is unavailable: PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+        "ShopPage.checkout is unavailable: PresentThrows: Error in its present predicate: ReferenceError: URLPattern is not defined.",
         undefined,
         undefined,
         FAILURES
@@ -154,7 +154,7 @@ it("a call --json that was refused carries the failures as a data field, beside 
 
   expect(await session.ask(call)).toEqual({
     ok: false,
-    text: "ShopPage.checkout is unavailable: PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.",
+    text: "ShopPage.checkout is unavailable: PresentThrows: Error in its present predicate: ReferenceError: URLPattern is not defined.",
     data: { pageObjectCodeFailures: FAILURES },
   });
 });

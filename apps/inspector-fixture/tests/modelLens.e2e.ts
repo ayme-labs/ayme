@@ -97,7 +97,7 @@ test("clicking a simple child pins it: the page highlights it solid and the pane
 const broken = testIn("/models.html?broken");
 
 broken(
-  "the window says where each failure threw, with the sentence the Session's commands give",
+  "the window says where each failure threw, with the error the Session's commands give",
   async ({ inspector }) => {
     const { page: tree } = inspector.navigator;
     const { model: detail } = inspector.detail;
@@ -108,7 +108,7 @@ broken(
         tree.object("TodoPage.archiveDialog").getAttribute("aria-description")
       )
       .toBe(
-        "Not present. ArchiveDialog at TodoPage.archiveDialog: its present predicate threw the dialog is broken on purpose."
+        "Not present. Error in its present predicate: the dialog is broken on purpose."
       );
 
     // A getter that threw: the child says why, in place of its state.
@@ -118,7 +118,7 @@ broken(
         detail.member("addItemButton").getAttribute("aria-description")
       )
       .toBe(
-        "locator · Not present. TodoPage.addItemButton: its getter threw the add button is broken on purpose."
+        "locator · Not present. Error in its getter: the add button is broken on purpose."
       );
 
     // An available predicate that threw: its action says why it won't run.
@@ -126,7 +126,7 @@ broken(
     await expect(
       await inspector.detail.runCard("archive").reason.front()
     ).toHaveText(
-      "TodoPage.items[0].archive: its available predicate threw archiving is broken on purpose."
+      "TodoPage.items[0].archive: Error in its available predicate: archiving is broken on purpose."
     );
   }
 );

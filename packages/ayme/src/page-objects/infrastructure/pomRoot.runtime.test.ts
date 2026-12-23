@@ -793,11 +793,11 @@ describe("Page Object Root by option", () => {
   it.each([
     [
       "present",
-      "Panel at Shell.panel: its present predicate threw TypeError: broken.",
+      "Panel at Shell.panel: Error in its present predicate: TypeError: broken.",
     ],
     [
       "root",
-      "Panel at Shell.panel: its root predicate threw TypeError: broken.",
+      "Panel at Shell.panel: Error in its root predicate: TypeError: broken.",
     ],
     [
       "invalid root",
@@ -861,12 +861,12 @@ describe("Page Object Root by option", () => {
     await observePageObjects(host);
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      "BrokenPage.link: its getter threw getter failed."
+      "BrokenPage.link: Error in its getter: getter failed."
     );
     expect((await registeredPoms(host))[0]!.memberObservations).toMatchObject([
       {
         memberName: "link",
-        error: "BrokenPage.link: its getter threw getter failed.",
+        error: "Error in its getter: getter failed.",
       },
       {
         memberName: "child.root",
@@ -889,7 +889,7 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(await pageShowing(""), [BrokenPage]);
     await observePageObjects(host);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      "BrokenPage.link: its getter threw no link yet."
+      "BrokenPage.link: Error in its getter: no link yet."
     );
     failsOnRead = false;
     await observePageObjects(host);
@@ -919,12 +919,12 @@ describe("Page Object Root by option", () => {
     const host = await hostOn(page, [shellWithPanel(Panel)]);
     await observePageObjects(host);
     expect(logged).toHaveBeenLastCalledWith(
-      "Panel at Shell.panel: its root predicate threw first."
+      "Panel at Shell.panel: Error in its root predicate: first."
     );
     problem = "second";
     await observePageObjects(host);
     expect(logged).toHaveBeenLastCalledWith(
-      "Panel at Shell.panel: its root predicate threw second."
+      "Panel at Shell.panel: Error in its root predicate: second."
     );
     problem = undefined;
     await observePageObjects(host);
@@ -963,7 +963,7 @@ describe("Page Object Root by option", () => {
     throws = true;
     await observePageObjects(host);
     expect(logged).toHaveBeenLastCalledWith(
-      "Shell: its root predicate threw broken."
+      "Shell: Error in its root predicate: broken."
     );
     expect(pageObjectToolNames(host)).toEqual(["Panel.close"]);
   });
@@ -1012,12 +1012,11 @@ describe("Page Object Root by option", () => {
         memberName: "panel.root",
         kind: "component-root",
         count: 0,
-        error:
-          "Panel at Shell.panel: its root predicate threw TypeError: frame is undefined.",
+        error: "Error in its root predicate: TypeError: frame is undefined.",
       },
     ]);
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      "Panel at Shell.panel: its root predicate threw TypeError: frame is undefined."
+      "Panel at Shell.panel: Error in its root predicate: TypeError: frame is undefined."
     );
 
     await page.evaluate(() => {

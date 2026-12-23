@@ -80,7 +80,7 @@ describe("Page Object Presence by predicate", () => {
     await observePageObjects(host);
 
     await expect(host.tools.run("Broken.open" as never, {})).rejects.toThrow(
-      "Broken.open is unavailable: Broken: its present predicate threw no URLPattern."
+      "Broken.open is unavailable: Broken: Error in its present predicate: no URLPattern."
     );
     await expect(host.tools.run("Away.open" as never, {})).rejects.toThrow(
       "Away.open is unavailable: its Page Object is not on the page."
@@ -223,7 +223,7 @@ describe("Page Object Presence by predicate", () => {
       const host = await hostOn(page, [ProjectPage]);
       await observePageObjects(host);
       expect(pageObjectToolNames(host)).toEqual([]);
-      const sentence = `ProjectPage: its ${option} predicate threw TypeError: store is undefined.`;
+      const sentence = `ProjectPage: Error in its ${option} predicate: TypeError: store is undefined.`;
       expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
       expect(await pageObjectTree(host)).toBe(
         `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
@@ -262,9 +262,11 @@ describe("Page Object Presence by predicate", () => {
 
     expect(logged.mock.calls).toEqual([
       [
-        "ProjectPage: its present predicate threw TypeError: store is undefined.",
+        "ProjectPage: Error in its present predicate: TypeError: store is undefined.",
       ],
-      ["ProjectPage: its present predicate threw TypeError: store is null."],
+      [
+        "ProjectPage: Error in its present predicate: TypeError: store is null.",
+      ],
     ]);
   });
 
@@ -287,7 +289,7 @@ describe("Page Object Presence by predicate", () => {
     await observePageObjects(host);
 
     const sentence =
-      "ProjectPage: its root predicate threw TypeError: store is undefined.";
+      "ProjectPage: Error in its root predicate: TypeError: store is undefined.";
     expect(logged).toHaveBeenCalledExactlyOnceWith(sentence);
     expect(await pageObjectTree(host)).toBe(
       `Page Object Code threw on this Tab, so ayme leaves out what it reads:\n- ${sentence}\nNo Page Object is on the page.`
