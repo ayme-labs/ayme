@@ -13,11 +13,11 @@ export const SETTLED_PAGE_DEADLINE_MS = 2_000;
  *
  * Core owns the quiet window, the deadline and what stable means, so that a
  * Settled Page means the same in every context; each context supplies only
- * a raw "something happened" signal. It waits on that signal rather than
- * polling captures: a capture runs on the browser's main thread and costs
- * more as the page grows, and polling a real page kept that thread busy
- * when measured. Work that starts after the quiet window has ended is not
- * seen.
+ * a raw "something happened" signal and how much longer what it has under
+ * way takes. It waits on those rather than polling captures: a capture runs
+ * on the browser's main thread and costs more as the page grows, and polling
+ * a real page kept that thread busy when measured. Work that starts after the
+ * quiet window has ended is not seen.
  *
  * What `activity` says is under way counts as activity until it ends, unless
  * that is at or after the deadline: waiting could not show its end, and an
