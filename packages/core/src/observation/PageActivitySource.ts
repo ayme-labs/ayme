@@ -7,4 +7,9 @@ export interface PageActivitySource {
    * out knows of none.
    */
   underWay?(): readonly number[];
+  /**
+   * Whether the page has something under way with no known end, such as a
+   * request nobody answered yet, whose end `subscribe`'s listeners hear of.
+   */
+  waiting?(): boolean;
 }

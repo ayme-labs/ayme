@@ -160,6 +160,51 @@ describe("waitForSettled", () => {
     });
   });
 
+  describe("with a page that is waiting", () => {
+    const waitingPage = () => {
+      const harness = createHarness();
+      const page = { waiting: true };
+      const result = waitForSettled({
+        activity: { ...harness.activity, waiting: () => page.waiting },
+        clock: harness.clock,
+        quietMs: 250,
+        deadlineMs: 2_000,
+      });
+      return { ...harness, page, result };
+    };
+
+    it("settles once the page was quiet after what it waited for ended", async () => {
+      const { page, result, emit, advance } = waitingPage();
+
+      await advance(250);
+      await advance(450);
+      page.waiting = false;
+      emit();
+      await advance(249);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      await advance(1);
+
+      await expect(result).resolves.toEqual({
+        stable: true,
+        reason: "quiet",
+        settledAfterMs: 950,
+      });
+    });
+
+    it("resolves stable false when the deadline passes while it waits", async () => {
+      const { result, advance } = waitingPage();
+
+      await advance(250);
+      await advance(1_750);
+
+      await expect(result).resolves.toEqual({
+        stable: false,
+        reason: "deadline",
+        settledAfterMs: 2_000,
+      });
+    });
+  });
+
   it("subscribes on call and unsubscribes when it resolves", async () => {
     const subscribe = vi.fn<(onActivity: () => void) => () => void>();
     const unsubscribe = vi.fn();
