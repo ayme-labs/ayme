@@ -550,6 +550,34 @@ it("a Run still waiting for its turn when the Session ends never reaches the pag
   expect(browser.runs.map(({ tool }) => tool)).toEqual(["Basket.hold"]);
 });
 
+it("a Run and a listing whose Caller went away while they waited for the Tab's turn never start, and the Session lets go of them", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  browser.answerRuns(() => held.then(() => ({ settled: true })));
+  const first = session.ask({ call: { tool: "Basket.hold", input: {} } });
+  expect(await pending(first)).toBe(true);
+  let gone = false;
+  const late = session.ask(
+    { call: { tool: "Basket.add", input: {} } },
+    () => gone
+  );
+  const listing = session.ask({ tools: {} }, () => gone);
+  const letGo = Promise.allSettled([late, listing]);
+  expect(await pending(letGo)).toBe(true);
+
+  gone = true;
+  release();
+
+  expect(await first).toMatchObject({ ok: true });
+  expect((await letGo).map(({ status }) => status)).toEqual([
+    "rejected",
+    "rejected",
+  ]);
+  expect(browser.runs.map(({ tool }) => tool)).toEqual(["Basket.hold"]);
+  expect(browser.listingsRead).toBe(0);
+});
+
 it("a Session joins the browser it is asked to and answers its start with that browser's address", async () => {
   const { session, browser } = await startScriptedSession(joining);
 

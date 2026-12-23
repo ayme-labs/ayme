@@ -14,8 +14,8 @@ import { RecorderToolbar } from "./RecorderToolbar";
 //
 // It is no part of the recorded page: its host hides from the page's
 // structure and holds a closed shadow root, and every input given to it
-// stops at the window, before the page, the recorder's gate and
-// Playwright's recorder hear of it.
+// stops at the window, before the page and Playwright's recorder hear of
+// it. The release of a press made on the page is the page's.
 
 /** The host's tag. The engine's gate leaves an input on it alone. */
 export const TOOLBAR_HOST = "ayme-recorder-toolbar";
@@ -179,8 +179,14 @@ function stopperFor(
   };
   const onToolbar = (event: Event) =>
     event.isTrusted && event.composedPath().includes(host);
+  let pressedHere: boolean | undefined;
   return (event: Event) => {
-    if (!onToolbar(event)) return;
+    const here = onToolbar(event);
+    // Only a person's: the page may dispatch its own during a press here.
+    if (event.type === "pointerdown" && event.isTrusted) pressedHere = here;
+    if (!here) return;
+    // Stopped, the release of a drag begun on the page would leave it going.
+    if (["pointerup", "mouseup"].includes(event.type) && !pressedHere) return;
     event.stopImmediatePropagation();
     afterStopping[event.type]?.(event);
   };

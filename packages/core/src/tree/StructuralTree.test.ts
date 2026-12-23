@@ -144,6 +144,60 @@ describe("StructuralTree YAML lines", () => {
     expect(tree.wasBeforeRefAmbiguous(id("e1"))).toBe(false);
   });
 
+  it("keeps a line separator in a property value, as Playwright 1.64 printed it", () => {
+    const tree = parse(
+      '- main [ref=e2]:\n  - text: Note\n  - textbox "Note" [ref=e3]:\n    - /placeholder: First line\u2028second line\n  - button "Save" [ref=e4]'
+    );
+    expect(tree.getNode(id("e3"))!.props).toEqual({
+      placeholder: "First line\u2028second line",
+    });
+    expect(tree.getNode(id("e4"))!.name).toBe("Save");
+  });
+
+  it.each([
+    ["line separator", "\u2028"],
+    ["paragraph separator", "\u2029"],
+  ])("keeps a %s in a name, text and a quoted key", (_label, separator) => {
+    const tree = parse(
+      [
+        `- list [ref=e1]:`,
+        `  - button "a${separator}b" [ref=e2]: c${separator}d`,
+        `  - link /x${separator}y/ [ref=e3]`,
+        `  - text: e${separator}f`,
+        `  - 'button "#${separator}1" [ref=e4]': g${separator}h`,
+      ].join("\n")
+    );
+    const button = tree.getNode(id("e2"))!;
+    expect(button.name).toBe(`a${separator}b`);
+    expect(button.children).toEqual([`c${separator}d`]);
+    expect(tree.getNode(id("e3"))!.name).toBe(`/x${separator}y/`);
+    expect(tree.getNode(id("e1"))!.children[2]).toBe(`e${separator}f`);
+    const quoted = tree.getNode(id("e4"))!;
+    expect(quoted.name).toBe(`#${separator}1`);
+    expect(quoted.children).toEqual([`g${separator}h`]);
+  });
+
+  it("reads a property or text line with nothing after its colon as empty", () => {
+    const tree = parse("- main [ref=e1]:\n  - /url:\n  - text:");
+    const main = tree.getNode(id("e1"))!;
+    expect(main.props).toEqual({ url: "" });
+    expect(main.children).toEqual([""]);
+  });
+
+  it.each([
+    [
+      "property",
+      "- main [ref=e1]:\n  - /placeholder: a\rb",
+      /Invalid property line/,
+    ],
+    ["text", "- main [ref=e1]:\n  - text: a\rb", /Invalid text line/],
+  ])(
+    "still rejects a carriage return inside a %s line",
+    (_label, yaml, error) => {
+      expect(() => parse(yaml)).toThrow(error);
+    }
+  );
+
   it.each([
     ["a quoted role", '- "x" - button'],
     ["text after a single-quoted key", "- 'button' x"],
@@ -701,6 +755,33 @@ describe("StructuralTree.toCurrentTree", () => {
     expect(textbox.ref).toBe("e2");
   });
 
+  it("preserves the current props of kept nodes, changed or not", () => {
+    const [beforeLinks, afterLinks] = parsePair(
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /old
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim(),
+      `
+- generic [ref=e1]:
+  - link "Moved" [ref=e2]:
+    - /url: /new
+  - link "Kept" [ref=e3]:
+    - /url: /keep
+`.trim()
+    );
+
+    const current = StructuralTree.reconcile(
+      beforeLinks,
+      afterLinks
+    ).toCurrentTree();
+
+    expect(current.getNode(ref("e2"))?.props).toEqual({ url: "/new" });
+    expect(current.getNode(ref("e3"))?.props).toEqual({ url: "/keep" });
+  });
+
   it("keeps fragment roots while dropping removed top-level roots", () => {
     const beforeRoots = parse(
       `
@@ -801,6 +882,27 @@ describe("StructuralTree factory-identity reconciliation", () => {
       changes: [{ property: "disabled", to: "true" }],
     });
     expect(reconciled.getBeforeNode(ref("e3"))?.ref).toBe(ref("e2"));
+    expect(reconciled.getNodesByStatus("added")).toEqual([]);
+    expect(reconciled.getNodesByStatus("removed")).toEqual([]);
+  });
+
+  it("takes the page's ref for a matched node whose before side had only a synthetic ref", () => {
+    const [before, after] = parsePair(
+      `
+- generic [ref=e1]:
+  - button "Save"
+`.trim(),
+      `
+- generic [ref=e1]:
+  - button "Save" [ref=e5]
+`.trim()
+    );
+    const syntheticRef = expectNode(before.getRootNodes()[0]!.children[0]).ref;
+
+    const reconciled = StructuralTree.reconcile(before, after);
+
+    expect(reconciled.getNode(ref("e5"))?.name).toBe("Save");
+    expect(reconciled.getNode(syntheticRef)).toBeNull();
     expect(reconciled.getNodesByStatus("added")).toEqual([]);
     expect(reconciled.getNodesByStatus("removed")).toEqual([]);
   });

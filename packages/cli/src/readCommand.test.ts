@@ -55,16 +55,12 @@ describe("readCommand", () => {
   });
 
   it("refuses --cdp-endpoint as any unknown option", () => {
-    const command = readCommand([
-      "capture",
-      "--cdp-endpoint",
-      "http://127.0.0.1:9222",
-    ]);
-
-    expect(command).toHaveProperty(
-      "text",
-      expect.stringMatching(/^Unknown option '--cdp-endpoint'/)
-    );
+    expect(
+      readCommand(["capture", "--cdp-endpoint", "http://127.0.0.1:9222"])
+    ).toEqual({
+      kind: "error",
+      text: `Unknown option '--cdp-endpoint'.\n\n${USAGE}`,
+    });
   });
 
   it("fails with the usage text when it is given both a URL and a running browser", () => {
@@ -101,14 +97,10 @@ describe("readCommand", () => {
   });
 
   it("refuses --headed for capture as any unknown option, and no longer lists it there", () => {
-    const command = readCommand(["capture", "http://localhost", "--headed"]);
-
-    expect(command.kind).toBe("error");
-    expect(command).toHaveProperty(
-      "text",
-      expect.stringMatching(/^Unknown option '--headed'/)
-    );
-    expect(command).toHaveProperty("text", expect.stringContaining(USAGE));
+    expect(readCommand(["capture", "http://localhost", "--headed"])).toEqual({
+      kind: "error",
+      text: `Unknown option '--headed'.\n\n${USAGE}`,
+    });
     // `ayme open` takes --headed: it opens Chromium headless by default.
     expect(
       USAGE.split("\n").filter((line) => line.includes("ayme capture"))
@@ -227,16 +219,31 @@ describe("readCommand", () => {
     expect(readCommand(args)).toEqual({ kind: "error", text: USAGE });
   });
 
-  it("fails with the message and the usage text for an unknown option", () => {
-    const command = readCommand(["capture", "http://localhost", "--nope"]);
-
-    expect(command.kind).toBe("error");
-    expect(command).toHaveProperty(
-      "text",
-      expect.stringMatching(/^Unknown option '--nope'/)
-    );
-    expect(command).toHaveProperty("text", expect.stringContaining(USAGE));
-  });
+  // The whole text, because Node's own message continues with advice to put
+  // the option after `--`, where no command of ayme reads it.
+  it.each([
+    [["--nope"], "Unknown option '--nope'."],
+    [["-x"], "Unknown option '-x'."],
+    [["capture", "http://localhost", "--nope=1"], "Unknown option '--nope'."],
+    [["mcp", "--version"], "Unknown option '--version'."],
+    [["call", "X", "--params", "-", "--nope"], "Unknown option '--nope'."],
+    [["tools", "--tab=-1", "--nope"], "Unknown option '--nope'."],
+    [["tools", "--tab", "http://a-b", "--nope"], "Unknown option '--nope'."],
+    [["close", "--json", "--nope", "--tab"], "Unknown option '--nope'."],
+    [["capture", "--cdp"], "Option '--cdp' needs a value."],
+    [["tools", "--tab", "--json"], "Option '--tab' needs a value."],
+    [["call", "X", "--params", "-\n{}"], "Option '--params' needs a value."],
+    [["close", "-s"], "Option '-s' needs a value."],
+    [["close", "--json=1"], "Option '--json' takes no value."],
+  ])(
+    "says in one sentence what is wrong with an option, then the usage text: `%s`",
+    (args, message) => {
+      expect(readCommand(args)).toEqual({
+        kind: "error",
+        text: `${message}\n\n${USAGE}`,
+      });
+    }
+  );
 });
 
 describe("readCommand for a Session", () => {
