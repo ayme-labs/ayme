@@ -52,6 +52,7 @@ import {
   TabLoading,
   unknownRequest,
   withBuildLine,
+  withNoEntry,
   withTabsAlike,
 } from "../domain";
 import {
@@ -284,6 +285,10 @@ export const openSession = (
         return listed(started, request.tools, toolsAnswer);
       if ("call" in request) {
         const { tool, input, tab } = request.call;
+        // Without an entry there is no tool to call, and "There is no tool"
+        // would not say why; a new entry that does not build says its error.
+        if (started.rebuilds.noEntry() !== undefined)
+          return Effect.succeed(failed(started.rebuilds.buildLine()!));
         const run = (hosted: Effect.Effect<SwappingTab, TabReadError>) =>
           hosted.pipe(
             Effect.catch((error) => Effect.fail(new RunError(error.message))),
@@ -324,12 +329,15 @@ export const openSession = (
     return {
       // A browser that went away before the start was answered is no
       // Session (rule 2).
-      started: afterStart(({ held }) =>
+      started: afterStart(({ held, rebuilds }) =>
         Effect.gen(function* () {
           if (!(yield* Deferred.isDone(ending)))
-            return opened
-              ? openedAnswer(held.address, name)
-              : joinedAnswer(held.address, name, held.unapplied);
+            return withNoEntry(
+              opened
+                ? openedAnswer(held.address, name)
+                : joinedAnswer(held.address, name, held.unapplied),
+              rebuilds.noEntry()
+            );
           return failed(endedAtStart(yield* Deferred.await(ended)));
         })
       ),

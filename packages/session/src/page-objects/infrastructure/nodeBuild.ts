@@ -10,7 +10,7 @@ import { Effect, Exit, Layer } from "effect";
 import * as esbuild from "esbuild";
 
 import { PageObjectsBuild } from "../../session/application";
-import { SessionStartError } from "../../session/domain";
+import { noPageObjectsEntry, SessionStartError } from "../../session/domain";
 import {
   buildFailed,
   compileErrors,
@@ -29,6 +29,8 @@ export type NodePageObjects = {
    * them. */
   readonly nodeHost: string;
   readonly projectDir: string;
+  /** Why there are no classes, when the project has no entry. */
+  readonly noEntry?: string;
 };
 
 /** What the Session uses of the project's `@ayme-dev/ayme/compiler`. */
@@ -63,13 +65,17 @@ const importFile = <A>(
       ),
   });
 
-/** What to install when the compiler did not load because the project has
- * no TypeScript: an optional peer of @ayme-dev/ayme, so nothing installs it
- * for the project. */
+/** What to do when the compiler did not load because the project has no
+ * TypeScript: an optional peer of @ayme-dev/ayme, so nothing installs it
+ * for the project. The install needs a new Session: Node remembers, for as
+ * long as it runs, that the package was not there, and then names it by the
+ * path of a file it never had. */
 const typeScriptAdvice = (cause: unknown) =>
   cause instanceof Error &&
-  /Cannot find (?:package|module) 'typescript'/.test(cause.message)
-    ? `. The compiler runs on the project's own TypeScript: install it, for example with "npm install -D typescript".`
+  /Cannot find (?:package|module) '(?:typescript|[^']*[\\/]node_modules[\\/]typescript[\\/][^']*)'/.test(
+    cause.message
+  )
+    ? `. The compiler runs on the project's own TypeScript: install it, for example with "npm install -D typescript", then start the Session again.`
     : "";
 
 /** Whether `file` is in a `node_modules` folder: installed, not the
@@ -345,7 +351,10 @@ const buildForNode = (
 /** The build of the Page Objects of the project in `projectDir`, on its own
  * `@ayme-dev/ayme`, which must be `aymeVersion`, this ayme's version. Its
  * edits are those to its entry and to the files its builds read, watched
- * for as long as the layer lives. */
+ * for as long as the layer lives. A project without an entry builds to no
+ * classes, with neither its compiler nor TypeScript, until a build of its
+ * entry succeeded: an entry gone after that fails the build, so a branch
+ * switch or an editor that replaces the file drops no Page Object. */
 export const projectPageObjects = (
   projectDir: string,
   aymeVersion: string
@@ -354,6 +363,7 @@ export const projectPageObjects = (
     PageObjectsBuild,
     Effect.gen(function* () {
       const watch = sourceWatch();
+      let hadEntry = false;
       yield* Effect.addFinalizer(() => Effect.sync(watch.close));
       return {
         build: Effect.suspend(() => {
@@ -361,9 +371,24 @@ export const projectPageObjects = (
           // Watched also when it is missing, so its return is an edit.
           watch.reads(join(projectDir, ENTRY));
           return projectAyme(projectDir, aymeVersion).pipe(
-            Effect.flatMap((project) =>
-              buildForNode(project, projectDir, watch.reads)
-            ),
+            Effect.flatMap((project) => {
+              if (existsSync(project.entry))
+                return buildForNode(project, projectDir, watch.reads).pipe(
+                  Effect.tap(() => Effect.sync(() => (hadEntry = true)))
+                );
+              return hadEntry
+                ? Effect.fail(
+                    new SessionStartError(
+                      `${projectDir} has no ayme/page-objects.ts. A Session runs the Page Objects that file lists: its default export is an array of the project's Page Object classes.`
+                    )
+                  )
+                : Effect.succeed<NodePageObjects>({
+                    classes: [],
+                    nodeHost: project.nodeHost,
+                    projectDir,
+                    noEntry: noPageObjectsEntry(projectDir),
+                  });
+            }),
             Effect.onExit((exit) =>
               Effect.sync(() => watch.finished(Exit.isFailure(exit)))
             )
@@ -371,6 +396,7 @@ export const projectPageObjects = (
         }),
         edits: watch.edits,
         unwatched: watch.lost,
+        noEntry: (built) => (built as NodePageObjects).noEntry,
       };
     })
   );

@@ -49,6 +49,22 @@ export const swapRefusedLine = (reason: string) =>
 export const unwatchedLine = (reason: string) =>
   `The Page Objects' source cannot be watched, so an edit may not be rebuilt. ${firstLine(reason)}`;
 
+/** Why a Session of the project in `projectDir` has no Page Objects. It
+ * also has to help someone who started it in the wrong folder, or whose
+ * entry was deleted, since no start is refused for either. */
+export const noPageObjectsEntry = (projectDir: string) =>
+  `${projectDir} has no ayme/page-objects.ts, the file that lists a project's Page Objects, so this Session has none. If you expected some, check that this is the project's folder and that the file is there.`;
+
+/** `answer`, to the command that started a Session, with why the Session
+ * has no Page Objects, when it has none. */
+export const withNoEntry = (
+  answer: SessionAnswer,
+  noEntry: string | undefined
+): SessionAnswer =>
+  noEntry === undefined
+    ? answer
+    : { ...answer, text: `${answer.text}\n${noEntry}` };
+
 /** `answer`, a listing's or the reason it read no page, with `line`, the
  * build line, after its Tab line, in its text and its data alike. An
  * answer without a Tab line, such as "no tab is open", gets none, since the

@@ -140,11 +140,3 @@ it("refuses an @ayme-dev/ayme whose package.json states no entries", async () =>
     `The @ayme-dev/ayme at ${installed} has no ./compiler entry, which ayme runs Page Objects with. Install @ayme-dev/ayme 0.3.0 again, for example with "npm install @ayme-dev/ayme@0.3.0", without -D, which keeps it in the dependency section it is in.`
   );
 });
-
-it("refuses a project without a Page Objects entry, saying what the entry holds", async () => {
-  await installAyme(folder);
-
-  expect(await refusal(folder)).toBe(
-    `${folder} has no ayme/page-objects.ts. A Session runs the Page Objects that file lists: its default export is an array of the project's Page Object classes.`
-  );
-});

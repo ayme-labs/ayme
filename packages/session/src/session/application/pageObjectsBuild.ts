@@ -30,5 +30,8 @@ export class PageObjectsBuild extends Context.Service<
     /** Why the source cannot be watched, while it cannot: an edit there
      * may go untold. */
     readonly unwatched: () => string | undefined;
+    /** Why `built` holds no Page Objects, when the project has no entry
+     * that lists them. */
+    readonly noEntry: (built: BuiltPageObjects) => string | undefined;
   }
 >()("@ayme-dev/session/session/PageObjectsBuild") {}

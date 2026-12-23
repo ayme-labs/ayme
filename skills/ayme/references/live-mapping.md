@@ -31,7 +31,7 @@ Map a user flow into a POM against the running app, in this order:
 
 3. **Verify** with a Session. At the project's first Page Object, set the
    project up first, as [Browser setup](browser-setup.md) says: a Session
-   does not start without `ayme/page-objects.ts`. List a new class there
+   has no Page Objects without `ayme/page-objects.ts`. List a new class there
    unless a class it lists already reaches it. Start a Session on the
    same browser as your automation, as
    [Using ayme with browser automation tools](browser-automation-tools.md)

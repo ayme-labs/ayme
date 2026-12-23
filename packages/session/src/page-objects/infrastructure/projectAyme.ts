@@ -7,7 +7,8 @@ import { SessionStartError } from "../../session/domain";
 /** What a Session runs a project's Page Objects with: the files of the
  * project's own `@ayme-dev/ayme`, and the project's Page Objects entry. */
 export type ProjectAyme = {
-  /** `ayme/page-objects.ts`, whose default export lists the classes. */
+  /** `ayme/page-objects.ts`, whose default export lists the classes,
+   * whether or not it exists. */
   readonly entry: string;
   /** Its `./compiler` entry, which compiles the Page Object Models. */
   readonly compiler: string;
@@ -66,11 +67,11 @@ const reinstall = (version: string) =>
   `"npm install @ayme-dev/ayme@${version}", without -D, which keeps it in the dependency section it is in`;
 
 /**
- * The project's own `@ayme-dev/ayme` and Page Objects entry, refused unless
- * the copy is `aymeVersion`, the version of this ayme: the packages are
- * released together, so only the same version pairs. Compiled Page Objects
- * register with the copy they import, so the Session runs that copy and
- * never one of its own.
+ * The project's own `@ayme-dev/ayme`, and where its Page Objects entry is,
+ * refused unless the copy is `aymeVersion`, the version of this ayme: the
+ * packages are released together, so only the same version pairs. Compiled
+ * Page Objects register with the copy they import, so the Session runs that
+ * copy and never one of its own.
  */
 export const projectAyme = (
   projectDir: string,
@@ -112,13 +113,8 @@ export const projectAyme = (
         );
       files[subpath] = file;
     }
-    const entry = join(projectDir, ENTRY);
-    if (!existsSync(entry))
-      return refuse(
-        `${projectDir} has no ayme/page-objects.ts. A Session runs the Page Objects that file lists: its default export is an array of the project's Page Object classes.`
-      );
     return Effect.succeed({
-      entry,
+      entry: join(projectDir, ENTRY),
       compiler: files["./compiler"]!,
       nodeHost: files["./internal"]!,
     });
