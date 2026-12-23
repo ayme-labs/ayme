@@ -176,6 +176,8 @@ function readNode(
   const children: PageObjectTreeChild[] = [];
   const node: MutableNode = { className: instance.className, children };
   addRoot(read, node, instance);
+  // Not read here, so a collection it holds is not shown as empty.
+  if (instance.repeated) return node;
   for (const member of manifest.members) {
     const path = joinPath(instance.path, member.memberName);
     const failure = instance.memberFailures.get(member.memberName);
