@@ -60,6 +60,9 @@ export type ChildRun = {
    * such as that the page started loading.
    */
   cause?: string;
+  /** What ayme says under its error of why it failed, beyond what the
+   * error says, as the Session adds it. */
+  note?: string;
   /** When it started, in epoch milliseconds. */
   startedAt: number;
   durationMs?: number;
@@ -79,9 +82,6 @@ export type Run = ChildRun & {
    */
   earlierDocument?: true;
 };
-
-/** The runtime's name for the tool that lists the page's Page Objects. */
-export const pageObjectsToolName = "page_objects";
 
 /** A request to bring one run into view. A new `at` repeats it. */
 export type RunFocus = { runId: string; at: number };

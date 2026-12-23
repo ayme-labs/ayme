@@ -40,7 +40,9 @@ export type {
 export {
   asSentence,
   AymeError,
+  contextDestroyed,
   errorText,
+  pageWentAway,
   RefResolutionError,
   RuntimeStateError,
   ToolInputError,

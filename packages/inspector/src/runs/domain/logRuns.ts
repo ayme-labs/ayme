@@ -1,6 +1,14 @@
-import type { Run as LogRun, callers } from "@ayme-dev/ayme/inspector";
+import type {
+  Run as RecordedRun,
+  callers,
+  InspectorRun,
+} from "@ayme-dev/ayme/inspector";
 
 import type { ChildRun, CollectionItem, Run, ToolArguments } from "./run";
+
+/** A Run as the Inspector contract lists it: the log's own, with the note
+ * a Session may add to it on its way, which the log never records. */
+export type LogRun = RecordedRun & Pick<InspectorRun, "note">;
 
 /** The Caller the panel's own runs name, as `callers` exports it. */
 export const inspectorCaller: (typeof callers)["inspector"] = "inspector";
@@ -69,6 +77,7 @@ function nodeOf(
     ...resultOf(run),
     ...(run.error === undefined ? {} : { error: run.error }),
     ...(run.cause === undefined ? {} : { cause: run.cause }),
+    ...(run.note === undefined ? {} : { note: run.note }),
     startedAt: run.startedAt,
     ...(run.durationMs === undefined
       ? {}
@@ -108,8 +117,8 @@ export function shownRuns({
     if (run.parent !== undefined)
       childrenOf.set(run.parent, [...(childrenOf.get(run.parent) ?? []), run]);
   const notesOf: Notes = (rowId) => ({
-    ...keptNotes.get(rowId),
     ...notes.get(rowId),
+    ...keptNotes.get(rowId),
   });
   const live = log
     .filter(

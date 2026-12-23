@@ -2,11 +2,12 @@ import type {
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  ThemePreference,
   ToolbarMessage,
 } from "@ayme-dev/recorder/contract";
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 // The Playwright provider takes Playwright's own click options.
 import type {} from "@vitest/browser-playwright";
 
@@ -46,12 +47,24 @@ function scriptedPage() {
   const sent: RecorderCommand[] = [];
   let latest: RecorderUpdate | undefined;
   let revision = 0;
+  let theme: ThemePreference = "system";
   const waiting = new Set<() => void>();
+  const wakeAll = () => {
+    for (const wake of [...waiting]) {
+      waiting.delete(wake);
+      wake();
+    }
+  };
   const asked = { updates: 0 };
   const call: ToolbarCall = async (message: ToolbarMessage) => {
     if (message.kind === "send") {
       sent.push(message.command);
       return "applied";
+    }
+    if (message.kind === "theme") {
+      while (theme === message.after)
+        await new Promise<void>((resolve) => waiting.add(resolve));
+      return theme;
     }
     asked.updates += 1;
     // The toolbar pulls the first update above the newest it heard.
@@ -74,10 +87,12 @@ function scriptedPage() {
           ...state,
         },
       } as unknown as RecorderUpdate;
-      for (const wake of [...waiting]) {
-        waiting.delete(wake);
-        wake();
-      }
+      wakeAll();
+    },
+    /** The window is on this theme from now on. */
+    showTheme(next: ThemePreference) {
+      theme = next;
+      wakeAll();
     },
   };
 }
@@ -248,8 +263,7 @@ describe("the toolbar", () => {
     const { call, tell } = scriptedPage();
     mount(call);
     tell({ phase: "notRecording", commands: ["record"] });
-    const dark = () =>
-      toolbar.root.evaluate((root) => root.closest(".dark") !== null);
+    const dark = () => toolbar.isDark();
 
     await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
     expect(await dark()).toBe(true);
@@ -257,6 +271,96 @@ describe("the toolbar", () => {
     await expect.poll(dark).toBe(false);
     system.set(true);
     await expect.poll(dark).toBe(true);
+  });
+
+  it("shows the theme the window is on, and the system's scheme again once the window does", async () => {
+    const system = scheme(false);
+    const { call, tell, showTheme } = scriptedPage();
+    mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    expect(await toolbar.isDark()).toBe(false);
+
+    showTheme("dark");
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+    system.set(true);
+    showTheme("light");
+    await expect.poll(() => toolbar.isDark()).toBe(false);
+    showTheme("system");
+    await expect.poll(() => toolbar.isDark()).toBe(true);
+  });
+
+  it("shows a press, its states and that it is busy without the page, or what the recorder watches of it, telling", async () => {
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
+    removals.push(
+      () =>
+        void cdp().send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        })
+    );
+    const { call, tell } = scriptedPage();
+    const host = mount(call);
+    tell({ phase: "recording", commands: ["stop", "assertVisibility"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Stop"]);
+    await fill(toolbar.stopButton);
+    const told: string[] = [];
+    // All the recorder's activity watch observes, and more.
+    const observer = new MutationObserver((records) =>
+      told.push(...records.map(({ type }) => type))
+    );
+    observer.observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+    const note = ({ type }: Event) => told.push(type);
+    const types = ["run", "start", "end", "cancel"]
+      .map((each) => `transition${each}`)
+      .concat("animationstart", "animationiteration", "animationend", "input");
+    for (const type of types) addEventListener(type, note, true);
+    removals.push(() => {
+      observer.disconnect();
+      for (const type of types) removeEventListener(type, note, true);
+    });
+    // What moves inside the toolbar, from its own root.
+    const moved = new Set<string>();
+    const watch = (root: HTMLElement) =>
+      root.addEventListener("transitionrun", (event) =>
+        moved.add(event.propertyName)
+      );
+    await toolbar.root.evaluate(watch);
+    const page = document.documentElement.outerHTML;
+
+    const box = (await toolbar.stopButton.boundingBox())!;
+    await userEvent.click(host, {
+      position: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      force: true,
+      delay: 200,
+    });
+    tell({
+      phase: "recording",
+      picking: true,
+      commands: ["stop", "leaveAssertVisibility"],
+    } as Partial<RecorderState>);
+    await expect.poll(() => toolbar.picking()).toBe(true);
+    await fill(toolbar.assertVisibility);
+    tell({ phase: "wrappingUp", then: "pause" } as Partial<RecorderState>);
+    await expect.poll(() => toolbar.busy()).not.toBeNull();
+    expect(
+      await toolbar.busyIndicator.evaluate(
+        (busy) => busy.getAnimations({ subtree: true }).length
+      )
+    ).toBe(1);
+
+    expect([...moved].toSorted()).toEqual(
+      expect.arrayContaining(["background-color", "scale"])
+    );
+    expect(document.getAnimations()).toEqual([]);
+    expect(document.documentElement.outerHTML).toBe(page);
+    expect(told).toEqual([]);
   });
 
   it("comes back when the page takes it out of its document", async () => {
@@ -459,6 +563,59 @@ describe("a person's input on the toolbar", () => {
       "click",
     ]);
     expect(sent).toEqual([]);
+  });
+
+  it("gives the page the release of a drag begun on the page, and presses no button by it", async () => {
+    const { call, sent, tell } = scriptedPage();
+    const host = mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    const box = (await toolbar.recordButton.boundingBox())!;
+    const card = document.createElement("div");
+    card.textContent = "The page's own";
+    card.style.userSelect = "none";
+    document.body.append(card);
+    removals.push(() => card.remove());
+    const heard = pageListens();
+
+    await userEvent.dragAndDrop(card, host, {
+      targetPosition: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      force: true,
+    });
+
+    expect(heard).toEqual([
+      "pointerdown",
+      "mousedown",
+      "pointerup",
+      "mouseup",
+      // The browser gives it to the element above both.
+      "click",
+    ]);
+    expect(sent).toEqual([]);
+  });
+
+  it("stops a press whole while the page dispatches a pointerdown of its own", async () => {
+    const { call, sent, tell } = scriptedPage();
+    // On the window before the toolbar, as only that hears the press: the
+    // page's own pointerdown then comes between the press and its release.
+    const dispatchOwn = () =>
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true })
+      );
+    window.addEventListener("mousedown", dispatchOwn, true);
+    removals.push(() =>
+      window.removeEventListener("mousedown", dispatchOwn, true)
+    );
+    const host = mount(call);
+    tell({ phase: "notRecording", commands: ["record"] });
+    await expect.poll(() => toolbar.offered()).toEqual(["Record"]);
+    const heard = pageListens();
+
+    await personClicks(host, toolbar.recordButton);
+
+    // Its own only.
+    expect(heard).toEqual(["pointerdown"]);
+    expect(sent).toEqual([{ type: "record" }]);
   });
 });
 

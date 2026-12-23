@@ -181,6 +181,27 @@ Here the page re-created the cart button, so it shows as a new button and a
 removed one. Had the page kept the button and changed only its text, the tree
 would show `<changed> [ref=e4] button "Cart, 2 items"` instead.
 
+`<reordered>` marks a node whose child elements changed order, as when the
+user sorts a list or drags an item in it. All of them are below it in the new
+order. One with no mark is there for its place: what is inside it is listed
+only where it changed.
+
+```text
+- [ref=e1]:
+  - <reordered> [ref=e3] list "Queue":
+    - [ref=e5] listitem: Bravo
+    - [ref=e6] listitem: Charlie
+    - [ref=e4] listitem: Alpha
+```
+
+An item whose words are inside it, such as a table row with its cells, shows
+only its role and ref, as `- [ref=e12] row`: find that ref in the visit's
+baseline tree, or where it was `<added>` since.
+
+The order before is that of the visit's baseline tree with the changes since.
+A child that appeared or was removed has its own mark; that alone does not
+mark the parent `<reordered>`.
+
 An interaction names its target by `targetRef`, a node in the visit's baseline
 tree or one `<added>` earlier in the same visit, or a node a discarded change
 added; [Discarded entries](#discarded-entries) says how to read that one.
@@ -192,6 +213,21 @@ right-click, which the user made to open a menu; or `middle` for a middle
 click, as on a link to open it in a new tab. A middle click on a checkbox or
 a radio is a `click` with `button: middle`, not a `check`: it checks nothing.
 Its `clickCount` is 2 for a double click.
+
+A `click` with `selectedText: true` is a double click that selected a word
+on the page, or a triple click that selected a paragraph. The user may have
+meant only that, such as to copy it, so leave the step out of the test,
+unless its `changeTree` shows the app acted on it too, as when a double click
+opens an editor. A `changeTree` that shows only the focus (`[active]`) moving
+is no such sign. Keep the step, too, when its target is a control, such as a
+button or a link: quick clicks on one built from a `div` select its words as
+well, and what it did may not be in the tree, as when it zooms a canvas. Keep
+one with a `dialog`. Keep one, too, when a later step acts on the selected
+text, such as a click on a Bold button or a key pressed in an editor. When its
+`incomplete` lists `changeTree`, or the page changed right after it, in a
+`kind: change` entry or a new visit, or a later step needs what it did, such
+as a file it downloaded, check in the trace or ask the user. The package does
+not say which text was selected.
 
 A `click` with `pressOnly: true` is a press of the left button that the page
 acted on with no click on the pressed element after it: the page picked an
@@ -220,8 +256,8 @@ led; or it was pressed while the page was being read for the step before,
 and what it changed is listed under that step or in a `kind: change` entry
 after it; or its page could not be read, and its `incomplete` lists its
 `changeTree` ([Incomplete entries](#incomplete-entries)). When its `changeTree`
-shows something moved, such as an item at another place in a list, the user
-dragged it: ask the user rather than replay it as a click.
+shows something moved, such as a `<reordered>` list, the user dragged it: ask
+the user rather than replay it as a click.
 
 ```text
 interaction:
@@ -285,7 +321,11 @@ before, is in that click's own change tree, not a change before it, nor in
 the change tree of the step just before it, such as the typing before a
 click. A page's first click can lack it, when another element, such as a
 field the page focused by itself, had the focus. A change no recorded action explains can also come from a hover, or from
-something the page does on its own in between, such as an async update.
+something the page does on its own in between, such as an async update. One
+that only shows a `<reordered>` list can be the user's drag: the browser takes
+over the press on an element with the `draggable` attribute, so the package
+has no step for it. Ask the user. Before the first step, such a drag leaves no
+entry at all: the baseline tree already has the new order.
 
 A recording can have pauses: the user pressed Stop, did something, and pressed
 Continue. What the page changed during a pause is not in the package at all,

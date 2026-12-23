@@ -1,4 +1,9 @@
-export { inputSchemaFor, patternViolations } from "./actionTool";
+export {
+  actionFacts,
+  actionInputViolations,
+  inputSchemaFor,
+  typeRequires,
+} from "./actionTool";
 export { ayme } from "./decorators";
 export type {
   ActionAvailability,
@@ -16,6 +21,7 @@ export {
 } from "./pomDefinitionText";
 export type { PageObjectId } from "./pageObjectId";
 export {
+  elementRefsOf,
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";

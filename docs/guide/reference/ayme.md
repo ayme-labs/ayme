@@ -79,7 +79,7 @@ Agents see only the parts you mark, and ayme reaches a child Page Object's tools
 
 `present`, `root` and `available` are predicates: functions ayme calls with the live Page Object as `self`. ayme calls them often, each time it reads the page, and never as part of a tool call.
 
-Keep them to reads, such as `page.url()`, `isVisible()` or `count()`. A predicate that clicks, scrolls or focuses would change the page each time ayme reads it.
+Keep them to reads that [answer at once](../guides/ayme-page-objects.md#ayme), such as `page.url()`, `isVisible()` or `count()`. A predicate that clicks, scrolls or focuses would change the page each time ayme reads it.
 
 A `present` or `root` that throws leaves its Page Object absent, and an `available` that throws leaves its action unavailable. [Errors](errors.md#a-page-object-has-no-tools) shows where ayme reports it.
 
@@ -88,14 +88,15 @@ A `present` or `root` that throws leaves its Page Object absent, and an `availab
 `present` answers whether the Page Object is on the page now. While it returns `true`, the model's tools are listed. While it returns `false`, they are withdrawn, and none of the model's parts are listed.
 
 ```ts
-const onPage = (self: AppPage) =>
-  new URL(self.page.url()).pathname === self.path;
+const onPage = async (self: AppPage) =>
+  new URL(self.page.url()).pathname === self.path &&
+  (await self.landmark.isVisible());
 
 @ayme({ present: onPage })
 export abstract class AppPage { … }
 ```
 
-Every page that extends `AppPage` is then present while the URL's path is its `path`.
+Every page that extends `AppPage` is then present while the URL's path is its `path` and its `landmark`, an element only the real page renders, is visible. The URL alone cannot tell the page from a no-access or error screen at the same URL: see [Page Object Models](../guides/ayme-page-objects.md#ayme).
 
 | The model declares | It is present                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
@@ -151,6 +152,8 @@ ayme asks it for each instance on the page, and the tool stays listed either way
   ```text
   RuntimeStateError: ProjectRow "po2" is unavailable: Only admins can remove projects.
   ```
+
+`available` guards the tool call only. An action that calls another action as a method runs it without asking that action's `available`, as a Playwright test that calls the method does.
 
 Without `available`, an action can run while its Page Object can: its root is on the page and a click would reach it.
 
@@ -269,7 +272,7 @@ For a Page Object Tool, `run` resolves once its action has returned and the page
 }
 ```
 
-`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a collection whose items only changed order reads `(reordered)` after its name, with its items below in their new order. It is absent when the Page Objects did not change.
+`changes` is written as `page_objects` writes the page: a Page Object that went away is marked `(removed)`, one that appeared is shown in full after `+`, with its declared children and its id, a declared child whose value changed reads `old → new`, and a declared child whose content only changed order, such as a list or table that was sorted, reads `(reordered)` after its name, with its content below in the new order. When something else in the child changed too, only that is listed, not the new order. A focus that moved does not count as such a change: the child still reads `(reordered)`, and `[active]` in its content shows where the focus is now. It is absent when the Page Objects did not change.
 
 ```ts
 {
@@ -290,7 +293,7 @@ Item po2
     - checkbox "Pick" → checkbox "Pick" [checked]
 ```
 
-When the action starts loading a new document, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
+When a new document starts loading while the action runs or while the page settles after it, `settled` is `false`, `url` is the URL being loaded when it differs from the page's, and `changes` is absent: list the Page Objects again to read the new page. The load need not be the action's own: one the page's code starts, such as after its router navigated, is answered the same way. For a form submit, `url` is the form's `action`. The call still lasts until its action returns, with no time limit, and the next call on the page waits for it.
 
 ### ToolInfo
 

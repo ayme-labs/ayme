@@ -231,7 +231,9 @@ export const EMPTY_LISTING: Listing = {
 /** The Session's interface with each member as a promise. */
 export interface ScriptedSession {
   readonly started: Promise<SessionAnswer>;
-  ask(request: SessionRequest): Promise<SessionAnswer>;
+  /** `gone` tells the Session whether the request's Caller went away; the
+   * promise then rejects once the Session let go of the request. */
+  ask(request: SessionRequest, gone?: () => boolean): Promise<SessionAnswer>;
   readonly ended: Promise<SessionEnd>;
   /** Listens to the Session's events from now on, as an Inspector window
    * does. */
@@ -293,6 +295,12 @@ export type ScriptedOptions = {
   readonly held?: true;
   /** The build waits for the test: `finishBuild` or `failBuild`. */
   readonly heldBuild?: true;
+  /** The settings of the project's Playwright config the browser does not
+   * get: none when not given. */
+  readonly unapplied?: readonly string[];
+  /** Which Run errors are the browser refusing a URL that is not a whole
+   * one: none when not given. */
+  readonly refusedUrlIn?: (error: string) => boolean;
 };
 
 export type ScriptedSessionOptions = SessionBrowserRequest &
@@ -537,7 +545,12 @@ function scriptedTab(
 
 /** A scripted browser and build, as the layer a Session gets them from,
  * and their remote control. */
-export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
+export function scriptedBrowser({
+  held,
+  heldBuild,
+  unapplied = [],
+  refusedUrlIn = () => false,
+}: ScriptedOptions = {}): {
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>;
   browser: ScriptedBrowser;
   /** Tells what waits in `browser.until` that something changed. */
@@ -641,7 +654,8 @@ export function scriptedBrowser({ held, heldBuild }: ScriptedOptions = {}): {
         Effect.andThen(Deferred.await(opened)),
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
-          unapplied: [],
+          unapplied,
+          refusedUrlIn,
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
             Effect.sync(() => {
@@ -727,6 +741,8 @@ export async function startScriptedSession(
   const {
     held,
     heldBuild,
+    unapplied,
+    refusedUrlIn,
     name = "default",
     inspector,
     agentApp,
@@ -735,6 +751,8 @@ export async function startScriptedSession(
   const { layer, browser, changed } = scriptedBrowser({
     ...(held ? { held } : {}),
     ...(heldBuild ? { heldBuild } : {}),
+    ...(unapplied ? { unapplied } : {}),
+    ...(refusedUrlIn ? { refusedUrlIn } : {}),
   });
   const scope = Effect.runSync(Scope.make());
   onTestFinished(() => Effect.runPromise(Scope.close(scope, Exit.void)));
@@ -749,7 +767,7 @@ export async function startScriptedSession(
   return {
     session: {
       started: run(session.started),
-      ask: (asking) => run(session.ask(asking)),
+      ask: (asking, gone) => run(session.ask(asking, gone)),
       ended: run(session.ended),
       listen: () => {
         const heard: InspectorEvent[] = [];

@@ -6,7 +6,7 @@ import {
   argumentsToJson,
   fieldsOf,
   groupFields,
-  initialArguments,
+  initialValues,
   signatureOf,
   withArgument,
 } from "./fields";
@@ -57,7 +57,8 @@ describe("schema to fields", () => {
         optional: false,
         kind: "choice",
         options: ["low", "normal", "high"],
-        typeLabel: "low | normal | high",
+        // Its dropdown shows the options.
+        typeLabel: "",
       },
       {
         name: "details",
@@ -166,7 +167,33 @@ describe("schema to fields", () => {
   });
 
   it("starts a form from the first choice of a required choice", () => {
-    expect(initialArguments(addItem)).toEqual({ priority: "low" });
+    expect(initialValues(fieldsOf(addItem))).toEqual({ priority: "low" });
+  });
+
+  it("starts a required box unticked and a required list empty", () => {
+    expect(
+      initialValues(
+        fieldsOf({
+          type: "object",
+          properties: {
+            sliced: { type: "boolean" },
+            tags: { type: "array", items: { type: "string" } },
+          },
+          required: ["sliced", "tags"],
+        })
+      )
+    ).toEqual({ sliced: false, tags: [] });
+  });
+
+  it("labels a list of choices with its options, which no dropdown shows yet", () => {
+    const [toppings] = fieldsOf({
+      type: "object",
+      properties: {
+        toppings: { type: "array", items: { enum: ["ham", 2, null] } },
+      },
+    });
+
+    expect(toppings).toMatchObject({ typeLabel: "(ham | 2 | null)[]" });
   });
 
   it("writes the signature it is given, and none without arguments", () => {
@@ -196,6 +223,95 @@ describe("schema to fields", () => {
       fields: [{ kind: "json", typeLabel: "<object>" }],
     });
     expect(text).toMatchObject({ kind: "text", typeLabel: "string" });
+  });
+});
+
+describe("a stated default", () => {
+  const stated: JsonSchema = {
+    type: "object",
+    properties: {
+      size: { type: "string", enum: ["S", "M", "L"], default: "M" },
+      note: { type: "string", default: "none" },
+      count: { type: "integer", default: 0 },
+      sliced: { type: "boolean", default: false },
+    },
+  };
+
+  it.each([[[]], [["size", "note", "count", "sliced"]]])(
+    "is what a field starts from, with %j required",
+    (required) => {
+      expect(initialValues(fieldsOf({ ...stated, required }))).toEqual({
+        size: "M",
+        note: "none",
+        count: 0,
+        sliced: false,
+      });
+    }
+  );
+
+  it("is ignored when the field's control can't show it", () => {
+    const fields = fieldsOf({
+      type: "object",
+      properties: {
+        size: { type: "string", enum: ["S", "M"], default: "XXL" },
+        note: { type: "string", default: 1 },
+        count: { type: "integer", default: "1" },
+        sliced: { type: "boolean", default: "true" },
+      },
+    });
+
+    expect(fields.filter((field) => "default" in field)).toEqual([]);
+    // Strictly: an argument given as undefined still counts as given.
+    expect(initialValues(fields)).toStrictEqual({});
+  });
+
+  it("starts inside a required object, and leaves an optional one out", () => {
+    const box = { ...stated, properties: { size: stated.properties!.size! } };
+
+    expect(
+      initialValues(
+        fieldsOf({
+          type: "object",
+          properties: { needed: box, extra: box },
+          required: ["needed"],
+        })
+      )
+    ).toEqual({ needed: { size: "M" } });
+  });
+
+  it("leaves a defaulted pattern to the object its action falls back to", () => {
+    const limit = {
+      name: "limit",
+      optional: true,
+      schema: { type: "number" },
+      default: 10,
+    } as const;
+    const query = {
+      name: "query",
+      optional: false,
+      schema: { type: "string" },
+    } as const;
+    const start = (
+      optional: boolean,
+      fields: (typeof limit | typeof query)[]
+    ) =>
+      initialValues(
+        groupFields(
+          fieldsOf({
+            type: "object",
+            properties: {
+              limit: { type: "number", default: 10 },
+              query: { type: "string" },
+            },
+          }),
+          [{ destructured: "object", optional, fields }]
+        )
+      );
+
+    // `{ limit = 10 }: { limit?: number } = { limit: 20 }`
+    expect(start(true, [limit])).toEqual({});
+    // `{ limit = 10, query }: Options`
+    expect(start(false, [limit, query])).toEqual({ limit: 10 });
   });
 });
 

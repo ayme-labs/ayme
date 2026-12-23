@@ -1,4 +1,3 @@
-export { AymeMark } from "./AymeMark";
 export { DestructiveMark } from "./DestructiveMark";
 export { Empty } from "./common";
 export {
@@ -11,4 +10,4 @@ export {
 } from "./controls";
 export { ModelLink } from "./ModelLink";
 export { QualifiedName } from "./QualifiedName";
-export { Tip } from "./Tip";
+export { RunNote } from "./RunNote";

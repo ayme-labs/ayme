@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { request, type RequestOptions } from "node:http";
 import { connect } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { createTRPCUntypedClient, createWSClient, wsLink } from "@trpc/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 
-import type { RecorderUpdate } from "../../contract";
+import type { RecorderUpdate, ThemePreference } from "../../contract";
 import {
   serveWindow,
   type WindowServer,
@@ -27,7 +27,9 @@ const update = (revision: number) =>
 function standIn() {
   const listeners = new Set<(update: RecorderUpdate) => void>();
   let newest = update(1);
+  const themes: ThemePreference[] = [];
   const target: WindowTarget = {
+    showTheme: (theme) => void themes.push(theme),
     send: () => Promise.resolve("applied"),
     subscribe(listener) {
       listeners.add(listener);
@@ -37,6 +39,7 @@ function standIn() {
   };
   return {
     target,
+    themes,
     listeners,
     publish(revision: number) {
       newest = update(revision);
@@ -122,7 +125,7 @@ function subscribe(port: number) {
     onData: (data) => seen.updates.push((data as RecorderUpdate).revision),
   });
   ends.push(() => socket.close());
-  return { seen, unsubscribe: () => subscription.unsubscribe() };
+  return { seen, client, unsubscribe: () => subscription.unsubscribe() };
 }
 
 describe("who the window's server answers", () => {
@@ -241,7 +244,25 @@ describe("what the window's server answers", () => {
       type: "text/plain",
       body: "Bad request.",
     });
-    for (const path of ["/missing.js", "/..%2Fsecret"])
+    expect(await get(port, { path: "/missing.js" })).toEqual({
+      status: 404,
+      type: "text/plain",
+      body: "Not found.",
+    });
+  });
+
+  it("serves nothing outside its folder: not a file beside it, nor one in a folder whose name starts with its own", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "ayme-recorder-window-"));
+    const folder = join(parent, "window");
+    await mkdir(folder);
+    await writeFile(join(parent, "secret"), "beside");
+    await mkdir(join(parent, "window-sibling"));
+    await writeFile(join(parent, "window-sibling", "secret"), "sibling");
+    const server = await serveWindow(folder);
+    ends.push(() => server.close());
+    const port = Number(new URL(server.url).port);
+
+    for (const path of ["/..%2Fsecret", "/..%2Fwindow-sibling%2Fsecret"])
       expect(await get(port, { path }), path).toEqual({
         status: 404,
         type: "text/plain",
@@ -267,6 +288,21 @@ describe("what the window's server answers", () => {
       type: "application/octet-stream",
       body: "bytes",
     });
+  });
+});
+
+describe("the theme a window is on", () => {
+  it("is handed on when it is one of the three, and refused when it is not", async () => {
+    const server = await serve();
+    const recorder = standIn();
+    server.attach(recorder.target);
+    const { client } = subscribe(server.port);
+
+    await client.mutation("showTheme", "dark");
+    await expect(client.mutation("showTheme", "purple")).rejects.toThrow();
+    await client.mutation("showTheme", "system");
+
+    expect(recorder.themes).toEqual(["dark", "system"]);
   });
 });
 

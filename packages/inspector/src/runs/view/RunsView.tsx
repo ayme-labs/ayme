@@ -35,6 +35,7 @@ import {
   QualifiedName,
   rowFocusRing,
   rowPress,
+  RunNote,
 } from "../../shared/view";
 import { formatDuration } from "../domain/duration";
 import { readableResult } from "../domain/readableResult";
@@ -520,16 +521,17 @@ function RunEntryCard({
             <p
               role="note"
               aria-label="Error"
-              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-destructive wrap-anywhere"
+              className="mx-2.5 mt-0 mb-2 font-mono text-xs whitespace-pre-wrap text-destructive wrap-anywhere"
             >
               {run.error}
             </p>
           )}
+          <RunNote note={run.note} className="mx-2.5 mt-0 mb-2" />
           {run.cause && (
             <p
               role="note"
               aria-label="Cause"
-              className="mx-2.5 mt-0 mb-2 font-mono text-xs text-muted-foreground wrap-anywhere"
+              className="mx-2.5 mt-0 mb-2 font-mono text-xs whitespace-pre-wrap text-muted-foreground wrap-anywhere"
             >
               Its action failed with: {run.cause}
             </p>
@@ -677,12 +679,10 @@ function RunResult({
           {copied ? "Copied" : ""}
         </span>
         <Button
-          variant="ghost"
+          variant="quiet"
           size="xs"
           data-control="copy"
           aria-describedby={asideId}
-          // eslint-disable-next-line shadcn/no-restyle -- the only ghost Button that is muted until hovered; a variant waits for a second one.
-          className="text-muted-foreground"
           onClick={() => onCopy(text)}
         >
           {copied ? (

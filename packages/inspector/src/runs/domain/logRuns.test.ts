@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
-import type { Run as LogRun } from "@ayme-dev/ayme";
 
 import { anInteraction, aRun } from "../../../testing/runs/runs";
-import { shownRuns } from "./logRuns";
+import { type LogRun, shownRuns } from "./logRuns";
 
 it("shows the Interactions as the log recorded them, members included, also for a kept row the log still lists", () => {
   const named = anInteraction({ member: "Editor.saveButton" });
@@ -46,6 +45,41 @@ it("shows the Interactions as the log recorded them, members included, also for 
   ]);
 });
 
+it("keeps a kept row's item as it was, whatever its Page Object id names now", () => {
+  const item = (name: string) => ({
+    path: "ListPage.items[0]",
+    name: "items[0]",
+    pathBelowPage: "items[0]",
+    id: "po1",
+    ref: "e2",
+    label: name,
+    available: true,
+  });
+  const log: LogRun[] = [
+    {
+      id: "1",
+      tool: "ListItem.rename",
+      by: "ayme-command",
+      status: "succeeded",
+      startedAt: 1000,
+      interactions: [],
+    },
+  ];
+  const [shown] = shownRuns({
+    log,
+    notes: new Map([["1@1000", { item: item("Bread") }]]),
+    earlier: [
+      aRun({
+        id: "1@1000",
+        toolName: "ListItem.rename",
+        item: item("Milk"),
+      }),
+    ],
+    clearedAt: 0,
+  });
+  expect(shown?.item?.label).toBe("Milk");
+});
+
 it("shows what a Run's Caller received besides an error: a succeeded Run's result, a failed one's Page Object Tree change", () => {
   const run = (fields: Partial<LogRun>): LogRun =>
     ({
@@ -75,6 +109,29 @@ it("shows what a Run's Caller received besides an error: a succeeded Run's resul
   expect(shown({ status: "failed", error: "The basket is full." })).toBe(
     undefined
   );
+});
+
+it("keeps what the Session says under a failed Run's error", () => {
+  const note = "Use a full URL.";
+  const [shown] = shownRuns({
+    log: [
+      {
+        id: "1",
+        tool: "ListPage.openShop",
+        by: "inspector",
+        status: "failed",
+        error: "Cannot navigate to invalid URL",
+        note,
+        startedAt: 1000,
+        interactions: [],
+      } as LogRun,
+    ],
+    earlier: [],
+    notes: new Map(),
+    clearedAt: 0,
+  });
+
+  expect(shown).toMatchObject({ note });
 });
 
 it("keeps the error a failed Run's action failed with, when its Caller was told another", () => {

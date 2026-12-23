@@ -2,11 +2,23 @@ import { useCallback, useId, type ComponentType } from "react";
 import { XIcon } from "lucide-react";
 
 import type { JsonValue } from "@ayme-dev/ayme/inspector";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@ayme-dev/design-system/components/select";
 import { cn } from "@ayme-dev/design-system/lib/utils";
 
 import type { ToolArguments } from "../../runs/domain";
 import { focusRing, pressable, pressableIcon } from "../../shared/view";
-import { initialValues, type Field, type FieldGroup } from "../domain/fields";
+import {
+  initialValues,
+  startValue,
+  type Field,
+  type FieldGroup,
+} from "../domain/fields";
 import type { ValueType } from "../domain/valueRows";
 
 export const inputClass =
@@ -35,6 +47,7 @@ export type FieldControls = {
   json: ComponentType<{
     id?: string;
     "aria-label": string;
+    "aria-describedby"?: string;
     className: string;
     value: JsonValue | undefined;
     onChange: (value: JsonValue | undefined) => void;
@@ -95,7 +108,41 @@ export function ArgumentsFormView({
   );
 }
 
-function FieldLabel({ field, htmlFor }: { field: Field; htmlFor?: string }) {
+/** Whether a field holds the default its schema states. */
+const holdsDefault = (field: Field, value: JsonValue | undefined) =>
+  value !== undefined && value === field.default;
+
+/** What a field's label adds to its type: "optional", "default", both or nothing. */
+const noteOf = (field: Field, value: JsonValue | undefined) =>
+  [field.optional && "optional", holdsDefault(field, value) && "default"]
+    .filter(Boolean)
+    .join(" · ");
+
+/**
+ * What an empty optional field says of the default its schema states: it is
+ * left out, so the tool uses that.
+ */
+const leftOutNote = (field: Field) =>
+  field.optional && field.default !== undefined && field.default !== ""
+    ? `Default: ${field.default}`
+    : undefined;
+
+/** The list as its label names it: without its options once a row's dropdown shows them. */
+const labelled = (field: Field & { kind: "list" }, rows: number): Field =>
+  rows && field.item.kind === "choice" ? { ...field, typeLabel: "" } : field;
+
+function FieldLabel({
+  field,
+  htmlFor,
+  noteId,
+  note = noteOf(field, undefined),
+}: {
+  field: Field;
+  htmlFor?: string;
+  /** The id of its note, by which its control is described. */
+  noteId?: string;
+  note?: string;
+}) {
   const Tag = htmlFor ? "label" : "span";
   return (
     <Tag
@@ -104,13 +151,21 @@ function FieldLabel({ field, htmlFor }: { field: Field; htmlFor?: string }) {
     >
       <span className="min-w-0 wrap-anywhere">{field.name}</span>
       {field.typeLabel && (
-        <span className="min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere">
+        <span
+          className={cn(
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "min-w-0 font-mono text-xs font-medium text-muted-foreground wrap-anywhere",
+            // A list of many choices: its first row's dropdown shows them all.
+            // Stryker disable next-line all: Tailwind classes are styling, which no test reads.
+            field.kind === "list" && "line-clamp-2"
+          )}
+        >
           {field.typeLabel}
         </span>
       )}
-      {field.optional && (
-        <span className="text-xs font-medium text-muted-foreground">
-          optional
+      {note && (
+        <span id={noteId} className="text-xs font-medium text-muted-foreground">
+          {note}
         </span>
       )}
     </Tag>
@@ -133,6 +188,7 @@ function FieldRow({
   controls: FieldControls;
 }) {
   const id = useId();
+  const noteId = `${id}-note`;
   // The control's name: its path, e.g. "details.due".
   const name = path.join(".");
   const set = (next: JsonValue | undefined) => onChange(path, next);
@@ -143,27 +199,13 @@ function FieldRow({
 
   if (field.kind === "boolean")
     return (
-      <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
-        <input
-          type="checkbox"
-          aria-label={name}
-          checked={value === true}
-          onChange={(event) =>
-            set(
-              event.target.checked || !field.optional
-                ? event.target.checked
-                : undefined
-            )
-          }
-        />
-        {/* The name and its type wrap beside the box. */}
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="min-w-0 wrap-anywhere">{field.name}</span>
-          <span className="font-mono text-xs font-medium text-muted-foreground">
-            boolean
-          </span>
-        </span>
-      </label>
+      <BooleanRow
+        field={field}
+        name={name}
+        noteId={noteId}
+        value={value}
+        onChange={set}
+      />
     );
 
   if (field.kind === "map") {
@@ -236,7 +278,7 @@ function FieldRow({
       set(next.length || !field.optional ? next : undefined);
     return (
       <div className="flex flex-col gap-1">
-        <FieldLabel field={field} />
+        <FieldLabel field={labelled(field, rows.length)} />
         {rows.map((row, index) => (
           <div key={index} className="flex items-center gap-1.5">
             <ScalarControl
@@ -276,12 +318,7 @@ function FieldRow({
             focusRing,
             pressable
           )}
-          onClick={() =>
-            setRows([
-              ...rows,
-              field.item.kind === "choice" ? (field.item.options[0] ?? "") : "",
-            ])
-          }
+          onClick={() => setRows([...rows, startValue(field.item) ?? ""])}
         >
           + Add
         </button>
@@ -289,12 +326,14 @@ function FieldRow({
     );
   }
 
+  const note = noteOf(field, value);
   return (
     <div className="flex flex-col gap-1">
-      <FieldLabel field={field} htmlFor={id} />
+      <FieldLabel field={field} htmlFor={id} noteId={noteId} note={note} />
       <ScalarControl
         field={field}
         id={id}
+        describedBy={note ? noteId : undefined}
         name={name}
         value={value}
         onChange={set}
@@ -304,10 +343,61 @@ function FieldRow({
   );
 }
 
+/** A checkbox with its name and type beside it. */
+function BooleanRow({
+  field,
+  name,
+  noteId,
+  value,
+  onChange,
+}: {
+  field: Field;
+  name: string;
+  noteId: string;
+  value: JsonValue | undefined;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  // A box looks the same unticked and left out, so its note tells them apart.
+  const note =
+    value === undefined
+      ? leftOutNote(field)
+      : holdsDefault(field, value) && "default";
+  // Left out, the tool would take an unticked box as its default.
+  const unticked =
+    field.optional && field.default === undefined ? undefined : false;
+  return (
+    <label className="flex min-w-0 items-baseline gap-2 text-xs font-semibold">
+      <input
+        type="checkbox"
+        aria-label={name}
+        aria-describedby={note ? noteId : undefined}
+        checked={value === true}
+        onChange={(event) => onChange(event.target.checked || unticked)}
+      />
+      {/* The name and its type wrap beside the box. */}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="min-w-0 wrap-anywhere">{field.name}</span>
+        <span className="font-mono text-xs font-medium text-muted-foreground">
+          boolean
+        </span>
+        {note && (
+          <span
+            id={noteId}
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {note}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
 /** The control of a single value: text, a number, a choice or JSON. */
 function ScalarControl({
   field,
   id,
+  describedBy,
   name,
   value,
   onChange,
@@ -315,18 +405,26 @@ function ScalarControl({
 }: {
   field: Field;
   id?: string;
+  describedBy?: string;
   name: string;
   value: JsonValue | undefined;
   onChange: (value: JsonValue | undefined) => void;
   controls: FieldControls;
 }) {
-  const shared = { id, "aria-label": name, className: inputClass };
+  const shared = {
+    id,
+    "aria-label": name,
+    "aria-describedby": describedBy,
+    className: inputClass,
+  };
+  const placeholder = leftOutNote(field);
   switch (field.kind) {
     case "text":
       return (
         <input
           {...shared}
           type={field.inputType}
+          placeholder={placeholder}
           value={typeof value === "string" ? value : ""}
           onChange={(event) =>
             onChange(
@@ -343,6 +441,7 @@ function ScalarControl({
           {...shared}
           type="number"
           step={field.integer ? 1 : "any"}
+          placeholder={placeholder}
           value={typeof value === "number" ? String(value) : ""}
           onChange={(event) =>
             onChange(
@@ -351,30 +450,80 @@ function ScalarControl({
           }
         />
       );
-    case "choice": {
-      const index = field.options.findIndex((option) => option === value);
+    case "choice":
       return (
-        <select
-          {...shared}
-          value={index === -1 ? "" : String(index)}
-          onChange={(event) =>
-            onChange(
-              event.target.value === ""
-                ? undefined
-                : field.options[Number(event.target.value)]
-            )
-          }
-        >
-          {(field.optional || index === -1) && <option value="">—</option>}
-          {field.options.map((option, at) => (
-            <option key={at} value={String(at)}>
-              {String(option)}
-            </option>
-          ))}
-        </select>
+        <ChoiceControl
+          field={field}
+          id={id}
+          describedBy={describedBy}
+          name={name}
+          value={value}
+          onChange={onChange}
+        />
       );
-    }
     default:
       return <JsonControl {...shared} value={value} onChange={onChange} />;
   }
+}
+
+/** The value of the entry that leaves a dropdown out of the arguments; the others' are their places. */
+const NOT_SET = "not-set";
+
+/**
+ * A dropdown of a choice's options. Each is known by its place, so two that
+ * print the same stay apart and a number, a boolean or null is sent as such.
+ */
+function ChoiceControl({
+  field,
+  id,
+  describedBy,
+  name,
+  value,
+  onChange,
+}: {
+  field: Field & { kind: "choice" };
+  id?: string;
+  describedBy?: string;
+  name: string;
+  value: JsonValue | undefined;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  const index = field.options.findIndex((option) => option === value);
+  const noOption =
+    // The JSON editor can hold a value that is no option, and Run sends it.
+    value === undefined ? "Not set" : `Not an option: ${JSON.stringify(value)}`;
+  return (
+    <Select
+      size="sm"
+      value={index === -1 ? NOT_SET : String(index)}
+      onValueChange={(chosen) =>
+        onChange(chosen === NOT_SET ? undefined : field.options[Number(chosen)])
+      }
+    >
+      <SelectTrigger
+        id={id}
+        aria-label={name}
+        aria-describedby={describedBy}
+        className="w-full min-w-0"
+      >
+        <SelectValue>
+          {index === -1 ? noOption : String(field.options[index])}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent aria-label={name}>
+        {(field.optional || index === -1) && (
+          <SelectItem value={NOT_SET}>
+            {index === -1 ? noOption : "Not set"}
+          </SelectItem>
+        )}
+        {field.options.map((option, at) => (
+          <SelectItem key={at} value={String(at)}>
+            {String(option)}
+            {/* The way back; while it is chosen, the label says so. */}
+            {option === field.default && at !== index && " (default)"}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }

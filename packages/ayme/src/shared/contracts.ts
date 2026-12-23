@@ -129,10 +129,19 @@ export type PomManifest = {
 
 export type PomDefinitionAction = {
   name: string;
+  /** Its Page Object Tool. */
+  toolName: string;
+  /** The description its author wrote. Absent when it is blank. */
   description?: string;
+  /** Its Agent Description. Absent when the action says nothing to agents. */
+  agentDescription?: string;
   inputSchema: JsonSchema;
   /** Its parameters as the action declares them, which its signature shows. */
   parameters: readonly ToolParameter[];
+  /**
+   * Every Page Object it may return, its own class too, which its signature
+   * shows as `this`. A tool's leaves its own class out.
+   */
   returnPoms: readonly string[];
   /**
    * Present when its `@ayme.action` sets `destructive: true`. The definition
