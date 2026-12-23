@@ -1,6 +1,7 @@
 import type {
   RecorderCommand,
   RecorderState,
+  ThemePreference,
 } from "@ayme-dev/recorder/contract";
 import { AymeMark } from "@ayme-dev/design-system/components/ayme-mark";
 import { Button } from "@ayme-dev/design-system/components/button";
@@ -11,7 +12,6 @@ import { cn } from "@ayme-dev/design-system/lib/utils";
 import { Check, Eye, ListX, Minus, X } from "lucide-react";
 
 import { controlsOf, type Controls } from "../domain/controls";
-import type { ThemePreference } from "../domain/theme";
 import { PRIMARY_ICONS } from "./primaryIcon";
 
 type OnCommand = (command: RecorderCommand) => void;

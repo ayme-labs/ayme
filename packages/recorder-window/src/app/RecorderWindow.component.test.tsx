@@ -7,13 +7,14 @@ import type {
   RecorderCommand,
   RecorderState,
   RecorderUpdate,
+  ThemePreference,
   TimelineEntry,
 } from "@ayme-dev/recorder/contract";
 import { createPage } from "@ayme-dev/playwright-lite";
 import { afterEach, expect, it, vi } from "vitest";
 import { cdp, page as browserPage, userEvent } from "vitest/browser";
 
-import type { RecorderChannel } from "../channel";
+import type { WindowChannel } from "../channel";
 import { RecorderWindow, type Entry } from "../../testing";
 import { channelUrl, mountWindow } from "./mountWindow";
 import { entryId } from "../../testing/ids";
@@ -41,7 +42,9 @@ function scriptedChannel(
   const sent: RecorderCommand[] = [];
   let revision = 0;
   let latest: RecorderUpdate | undefined;
-  const channel: RecorderChannel = {
+  const themes: ThemePreference[] = [];
+  const channel: WindowChannel = {
+    showTheme: (theme) => void themes.push(theme),
     send: (command) => {
       sent.push(command);
       return answer();
@@ -57,6 +60,8 @@ function scriptedChannel(
   return {
     channel,
     sent,
+    /** The themes the window told, in order. */
+    themes,
     /** Tells the window a state, under the next revision or the one given. */
     tell(state: Partial<RecorderState>, at = ++revision) {
       const update = {
@@ -74,7 +79,7 @@ function scriptedChannel(
   };
 }
 
-function mount(channel: RecorderChannel) {
+function mount(channel: WindowChannel) {
   const root = document.createElement("div");
   document.body.append(root);
   const unmount = mountWindow(root, channel);
@@ -1648,6 +1653,24 @@ it("takes the theme chosen with its switch, and keeps it when it opens again", a
   mount(scriptedChannel().channel);
   await expect.poll(() => recorderWindow.controls.theme()).toBe("Light");
   expect(isDark()).toBe(false);
+});
+
+it("tells the toolbar on the page its theme as it opens, and each one chosen", async () => {
+  scheme(true);
+  const { channel, tell, themes } = scriptedChannel();
+  mount(channel);
+  tell({ phase: "notRecording", commands: ["record"] });
+  await expect.poll(() => recorderWindow.controls.theme()).toBe("System");
+  // The choice, not the scheme it stands for: the page has its own.
+  expect(themes).toEqual(["system"]);
+
+  await recorderWindow.controls.chooseTheme("Dark");
+  expect(themes).toEqual(["system", "light", "dark"]);
+
+  for (const unmount of unmounts.splice(0)) unmount();
+  const reloaded = scriptedChannel();
+  mount(reloaded.channel);
+  await expect.poll(() => reloaded.themes).toEqual(["dark"]);
 });
 
 it("names the page that is open in its title, recording or not", async () => {
