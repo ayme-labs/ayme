@@ -1,4 +1,7 @@
-import { StructuralTree } from "@ayme-dev/core/structural-observation";
+import {
+  StructuralTree,
+  SyntheticAriaRefFactory,
+} from "@ayme-dev/core/structural-observation";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -598,17 +601,23 @@ describe("a press no click followed", () => {
 describe("a press no click followed, when what the page changed cannot be told", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  /**
-   * A read core's parser refuses, as Playwright 1.64 returned it: the
-   * placeholder holds a line separator (U+2028), which the parser's pattern
-   * for a property line does not match (timelineDegraded.test.ts).
-   */
+  /** A read core refuses: ARIA 1.3's `sectionheader` is not in its role table. */
   const unreadable = lines(
     `- main [ref=e2]:`,
-    `  - textbox "Note" [ref=e3]:`,
-    `    - /placeholder: First line\u2028second line`,
+    `  - sectionheader [ref=e3]: Notes`,
     `  - button "Save" [ref=e4]`
   );
+
+  // The cases below pass whether or not core keeps a read, so they need
+  // core to refuse this one.
+  it("uses a read core refuses", () => {
+    expect(() =>
+      StructuralTree.fromAriaSnapshotYaml(
+        unreadable,
+        new SyntheticAriaRefFactory()
+      )
+    ).toThrow(/Unknown aria role/);
+  });
 
   it.each([
     { name: "the read before it", before: unreadable, after: picked },

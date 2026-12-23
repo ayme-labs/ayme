@@ -155,6 +155,44 @@ test.describe("Assert visibility", () => {
       /<changed> \[ref=(f\d+)?e\d+\] paragraph: "Count: 1"/
     );
   });
+
+  test("ends picking after an element inside a frame is picked, and the next click there reaches the frame and is recorded as a click, after a step of the button becoming active", async ({
+    startRecording,
+    page: windowPage,
+  }) => {
+    const recording = await startRecording("/inputs.html", { window: true });
+    const { page, person, recorder } = recording;
+    const toolbar = await RecorderToolbar.on(page, selectors);
+    const window = new RecorderWindow(windowPage);
+    await window.open(recording.windowUrl!);
+    await window.controls.recordButton.click();
+    await expect(window.controls.stopButton).toBeEnabled();
+    const inputs = new InputsPage(page);
+
+    await person.click(toolbar.assertVisibility);
+    await expect.poll(() => window.controls.picking()).toBe(true);
+    await person.click(inputs.innerButton);
+    await expect.poll(() => window.controls.picking()).toBe(false);
+    expect(await toolbar.picking()).toBe(false);
+    await person.pause();
+    await expect(inputs.innerState).toHaveText("Inner not pressed");
+    await person.click(inputs.innerButton);
+    await expect(inputs.innerState).toHaveText("Inner pressed");
+    const [visit] = await window.timeline.visits();
+    await expect(visit!.entryCards).toHaveCount(3);
+    const [asserted, focused, clicked] = await visit!.entries();
+    await expect(asserted!.title).toHaveText("Assert");
+    await expect(focused!.root).toContainText("UI Changed");
+    await expect(clicked!.title).toHaveText("Click");
+
+    expect(await recorder.send({ type: "finish" })).toBe("applied");
+    const outcome = await recorder.done;
+    if (outcome.kind !== "saved") throw new Error("Nothing was saved.");
+    const text = await readFile(join(outcome.folder, "package.yaml"), "utf8");
+    expect(text).toMatch(
+      /type: assertVisible\n\s+targetRef: f\d+e\d+\n\s+targetSelector: [^\n]*Inner button[\s\S]*type: click\n\s+targetRef: f\d+e\d+\n\s+targetSelector: [^\n]*Inner button/
+    );
+  });
 });
 
 test.describe("the hover highlight", () => {

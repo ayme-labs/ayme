@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { cp, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { processesNaming, runAyme, type AymeRun } from "@ayme-dev/cli/testing";
@@ -42,6 +42,20 @@ export function isAlive(pid: number): boolean {
  * a Playwright test, for `shop.html`. */
 const COMMAND_AYME = fileURLToPath(new URL("../command/ayme", import.meta.url));
 
+/** Installs in `project` the Playwright of the folder that
+ * AYME_PLAYWRIGHT_PROJECT names, when it names one, so a Session of the
+ * project runs on that one and not on the fixture's. */
+async function linkPlaywrightUnderTest(project: string): Promise<void> {
+  const other = process.env.AYME_PLAYWRIGHT_PROJECT;
+  if (!other) return;
+  const installed = resolve(other, "node_modules", "playwright");
+  // A Session passes over a broken link and finds the fixture's Playwright.
+  if (!existsSync(installed))
+    throw new Error(`No Playwright is installed in ${other}.`);
+  await mkdir(join(project, "node_modules"));
+  await symlink(installed, join(project, "node_modules", "playwright"));
+}
+
 const signal = (pids: number[], name: NodeJS.Signals) => {
   for (const pid of pids)
     try {
@@ -72,8 +86,9 @@ async function endProcessesIn(folder: string): Promise<void> {
 
 export const test = base.extend<{
   /** A project folder of the test's own, inside the fixture, so the
-   * project's Playwright and @ayme-dev/ayme are the fixture's. Its ayme
-   * folder is the command's. */
+   * project's Playwright and @ayme-dev/ayme are the fixture's; or, when
+   * AYME_PLAYWRIGHT_PROJECT names a folder with another Playwright
+   * installed, that Playwright. Its ayme folder is the command's. */
   project: string;
   /** Runs the built `ayme` command in the project. */
   ayme: (...args: string[]) => Promise<AymeRun>;
@@ -102,6 +117,7 @@ export const test = base.extend<{
     const project = testInfo.outputPath("project");
     await mkdir(project, { recursive: true });
     await cp(COMMAND_AYME, join(project, "ayme"), { recursive: true });
+    await linkPlaywrightUnderTest(project);
     await use(project);
     await rm(project, { recursive: true, force: true });
   },

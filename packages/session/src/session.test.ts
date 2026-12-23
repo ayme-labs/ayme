@@ -525,6 +525,34 @@ it("a Run still waiting for its turn when the Session ends never reaches the pag
   expect(browser.runs.map(({ tool }) => tool)).toEqual(["Basket.hold"]);
 });
 
+it("a Run and a listing whose Caller went away while they waited for the Tab's turn never start, and the Session lets go of them", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  browser.answerRuns(() => held.then(() => ({ settled: true })));
+  const first = session.ask({ call: { tool: "Basket.hold", input: {} } });
+  expect(await pending(first)).toBe(true);
+  let gone = false;
+  const late = session.ask(
+    { call: { tool: "Basket.add", input: {} } },
+    () => gone
+  );
+  const listing = session.ask({ tools: {} }, () => gone);
+  const letGo = Promise.allSettled([late, listing]);
+  expect(await pending(letGo)).toBe(true);
+
+  gone = true;
+  release();
+
+  expect(await first).toMatchObject({ ok: true });
+  expect((await letGo).map(({ status }) => status)).toEqual([
+    "rejected",
+    "rejected",
+  ]);
+  expect(browser.runs.map(({ tool }) => tool)).toEqual(["Basket.hold"]);
+  expect(browser.listingsRead).toBe(0);
+});
+
 it("a Session joins the browser it is asked to and answers its start with that browser's address", async () => {
   const { session, browser } = await startScriptedSession(joining);
 
@@ -534,6 +562,25 @@ it("a Session joins the browser it is asked to and answers its start with that b
     data: { address: "http://127.0.0.1:9333" },
   });
   expect(browser.asked).toEqual([joining]);
+});
+
+it("a Run on a joined browser that does not get the config's baseURL, failed as the browser refused a URL, is answered with why after the error", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...joining,
+    unapplied: ["baseURL"],
+  });
+  const refused =
+    "page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL";
+  browser.answerRuns(async () => {
+    throw new RunError(refused, undefined, undefined, undefined, true);
+  });
+
+  expect(
+    await session.ask({ call: { tool: "Account.openShop", input: {} } })
+  ).toEqual({
+    ok: false,
+    text: `${refused}\nayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL, or start the Session with ayme open.`,
+  });
 });
 
 it.each([["stop" as const], ["detach" as const]])(
