@@ -90,6 +90,45 @@ it("gives no id to a Page Object that has no root, however the ids answer", asyn
   expect(renderPageObjectTree(objects)).toBe("Plain");
 });
 
+it("reads each declared element's ref as often however many refs it follows", async () => {
+  class List {
+    get rows() {
+      return page.locator("li");
+    }
+  }
+  const manifest: PomManifest = {
+    className: "List",
+    members: [member("rows", "getter", "locator", true)],
+    tools: [],
+    components: [],
+  };
+  const observed = await observePageObject(driver, new List(), manifest);
+  const readsOfARef = async (follow: readonly string[]) => {
+    let reads = 0;
+    const refs = new Proxy(["e1"], {
+      get(target, key, receiver) {
+        if (key === "0") reads += 1;
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    await readPageObjectTree(
+      {
+        refs: async () => refs,
+        currentRefs: async (given) => [...given],
+      },
+      [{ id: manifest.className, manifest, ...observed }],
+      ids,
+      capture,
+      follow
+    );
+    return reads;
+  };
+
+  expect(await readsOfARef(["e2", "e3", "e4", "e5"])).toBe(
+    await readsOfARef([])
+  );
+});
+
 describe("ayme's own diagnostics in the tree read", () => {
   const manifest: PomManifest = {
     className: "Shell",

@@ -38,7 +38,8 @@ const navigator = new NavigatorPart(
 const lens = navigator.page;
 const models = navigator.model;
 const detail = new DetailPanePart(
-  page.getByRole("region", { name: "Selected" })
+  page.getByRole("region", { name: "Selected" }),
+  page.locator("[data-ayme-inspector-portal]")
 ).model;
 const unmounts: (() => void)[] = [];
 

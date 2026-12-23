@@ -14,7 +14,15 @@ export type ModelDetailSection =
  * page-wide tools.
  */
 export class ModelDetailView extends PanelPart {
-  constructor(root: Locator) {
+  /**
+   * @param root the detail pane.
+   * @param portalRoot an element holding the Inspector's portal, where a run
+   *   card's dropdowns open.
+   */
+  constructor(
+    root: Locator,
+    private readonly portalRoot: Locator
+  ) {
     super(root);
   }
 
@@ -61,7 +69,7 @@ export class ModelDetailView extends PanelPart {
   @ayme.collection
   async actionCards(): Promise<RunCard[]> {
     return (await this.root.getByRole("form").all()).map(
-      (card) => new RunCard(card)
+      (card) => new RunCard(card, this.portalRoot)
     );
   }
 

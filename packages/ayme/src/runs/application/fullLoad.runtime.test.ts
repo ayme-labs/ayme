@@ -293,9 +293,7 @@ describe("a Session's answer to a real click that starts a navigation", () => {
         result: "routed",
         changes: [
           "RouterLinks",
-          "  heading:",
-          '    - heading "Start" [level=1] (removed)',
-          '    + - heading "Routed page" [level=1]',
+          '  heading: heading "Start" [level=1] → heading "Routed page" [level=1]',
         ].join("\n"),
         url: `${testOrigin}/route`,
       });
