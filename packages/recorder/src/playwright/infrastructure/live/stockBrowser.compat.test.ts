@@ -1576,6 +1576,33 @@ it.runIf(attaching).each([
   }
 );
 
+// The page cannot open the gate of a frame of another origin itself.
+it.runIf(attaching)(
+  "drops a click held in a frame of another origin behind a dialog when it lets go, so that the frame takes clicks again once the dialog is answered",
+  { meta: { compatProjects: ["attach"] } },
+  async () => {
+    const inner = await serve(NOTING);
+    const browser = await onStockPlaywright(
+      `${NOTING}<iframe src="${inner}"></iframe>`,
+      { fullBuild: true }
+    );
+    const dialogs = dialogsOf(browser.page);
+    await holding(browser);
+    await browser.click(browser.page.frameLocator("iframe").locator("#third"));
+    await browser.toldOf("inputHeld");
+    await browser.page.evaluate(() => setTimeout(() => confirm("Leave?")));
+    const dialog = await dialogs.next();
+    await browser.ask({
+      kind: "takeSnapshot",
+      snapshot: "snapshot_1",
+      page: "page_1",
+    });
+    await browser.toldOf("requestFailed");
+
+    await letGoBehind(browser, dialog, () => browser.page.frames());
+  }
+);
+
 it.runIf(attaching)(
   "reports a click another automation client gives in the browser, held back and passed on like a person's",
   { meta: { compatProjects: ["attach"] } },
