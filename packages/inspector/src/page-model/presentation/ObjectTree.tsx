@@ -179,7 +179,7 @@ function TreeRow({
   type: string;
   /** Undefined for the page itself. */
   live?: boolean;
-  /** Why it is not on the page, when Page Object Code threw. */
+  /** Why it is not on the page, when a read of it failed. */
   threw?: string;
   /** Whether its children show; undefined when it has none. */
   open?: boolean;

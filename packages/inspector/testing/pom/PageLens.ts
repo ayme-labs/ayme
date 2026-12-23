@@ -65,7 +65,7 @@ export class PageLens extends LensPart {
 
   /**
    * What an object not on the page says when pointed at: "Not present", and
-   * why when Page Object Code threw.
+   * why when a read of it failed.
    */
   async notOnPageText(item: Locator) {
     return item.getAttribute("aria-description");

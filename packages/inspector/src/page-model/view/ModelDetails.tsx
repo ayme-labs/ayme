@@ -330,7 +330,7 @@ export function ModelDetail({
 /**
  * A detail's head: its title, which links its class name to the model, such
  * as `ListPage.items[0]: ListItem`, then its kind. Only something not on the
- * page is marked, once, as not present, and says why when its code threw.
+ * page is marked, once, as not present, and says why when a read of it failed.
  */
 function DetailHead({
   title,
@@ -349,7 +349,7 @@ function DetailHead({
   collection?: boolean;
   onOpenModel?: (className: string) => void;
   missing?: boolean;
-  /** Why it is not on the page, when Page Object Code threw. */
+  /** Why it is not on the page, when a read of it failed. */
   threw?: string;
 }) {
   return (
@@ -398,7 +398,7 @@ function DetailHead({
 }
 
 /** Why a read failed, with the icon of a failed Run, whose colour the caller
- * gives it: it is an error in the project's own code. */
+ * gives it: most often it is an error in the project's own code. */
 function FailedRead({ error }: { error: string }) {
   return (
     <>
@@ -522,7 +522,7 @@ function LinkRow({
   state?: string;
   /** Undefined where presence doesn't apply. */
   live?: boolean;
-  /** Why it is not on the page, when Page Object Code threw. */
+  /** Why it is not on the page, when a read of it failed. */
   threw?: string;
   icon?: LucideIcon;
   onClick: () => void;

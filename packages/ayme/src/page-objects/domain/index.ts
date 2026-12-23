@@ -29,7 +29,6 @@ export { elementText } from "./elementText";
 export {
   failuresIn,
   pageObjectCodeBlock,
-  pageObjectCodeError,
   pageObjectCodeSentence,
 } from "./pageObjectCodeFailure";
 export type {
