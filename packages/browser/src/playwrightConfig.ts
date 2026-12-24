@@ -17,6 +17,13 @@ export type PlaywrightSettings = {
   locateOnlyVisible?: boolean;
 };
 
+/** The settings read from a config. `disagreed` names those the projects
+ * disagree on, which are left out unless the read is for a browser ayme
+ * joins; absent when there are none. */
+export type ReadPlaywrightSettings = PlaywrightSettings & {
+  disagreed?: readonly (keyof PlaywrightSettings)[];
+};
+
 /** What Playwright's loader made of a config: the projects it resolved, and
  * the file's own export. */
 export type LoadedPlaywrightConfig = {
@@ -121,8 +128,8 @@ export function findPlaywrightConfig(folder: string): string | undefined {
 export type PlaywrightSettingsRead = {
   /** That project's settings, rather than those every project agrees on. */
   readonly projectName?: string;
-  /** For a browser ayme joins: the projects need not agree on a setting it
-   * does not get, which is read when any project sets it. */
+  /** For a browser ayme joins: a setting it does not get is read when any
+   * project sets it, also when the projects disagree on it. */
   readonly joining?: boolean;
 };
 
@@ -131,13 +138,13 @@ export type PlaywrightSettingsRead = {
  * Playwright Test installed for `root`. A project's `use` wins over the
  * config's top-level `use`. With `projectName`, that project's settings;
  * without it, the settings every project agrees on, or an error naming
- * those they do not.
+ * those they must agree on and do not.
  */
 export async function playwrightConfigSettings(
   configPath: string,
   root: string,
   read: PlaywrightSettingsRead = {}
-): Promise<PlaywrightSettings> {
+): Promise<ReadPlaywrightSettings> {
   return selectPlaywrightSettings(
     await loadPlaywrightConfig(configPath, root),
     read,
@@ -260,7 +267,7 @@ function selectPlaywrightSettings(
   loadedConfig: LoadedPlaywrightConfig,
   { projectName, joining = false }: PlaywrightSettingsRead,
   configPath: string
-): PlaywrightSettings {
+): ReadPlaywrightSettings {
   const rawConfig = loadedConfig.rawConfig;
   if (!isRecord(rawConfig))
     throw invalidLoadedConfig(configPath, "the raw config is not an object");
@@ -315,18 +322,31 @@ function selectPlaywrightSettings(
   if (projects.length === 1) return projects[0]!.settings;
 
   const common = projects[0]!.settings;
-  const differingFields = SUPPORTED_SETTING_KEYS.filter(
-    (key) =>
-      !(joining && SETTINGS_UNAPPLIED_ON_JOIN.includes(key)) &&
-      projects.some((project) => project.settings[key] !== common[key])
+  const disagreed = SUPPORTED_SETTING_KEYS.filter((key) =>
+    projects.some(({ settings }) => differs(settings[key], common[key]))
   );
-  if (differingFields.length > 0)
+  // ayme 0.5.0 did not read the settings a joined browser does not get, so
+  // projects that disagree on one must still start.
+  const refused = disagreed.filter(
+    (key) => !SETTINGS_UNAPPLIED_ON_JOIN.includes(key)
+  );
+  if (refused.length > 0)
     throw new Error(
-      `Playwright projects have different supported settings (${differingFields.join(", ")}).`
+      `Playwright projects have different supported settings (${refused.join(", ")}).`
     );
-  // A setting the projects may disagree on is there when any sets it.
-  return Object.assign({}, ...projects.map(({ settings }) => settings));
+  const settings: PlaywrightSettings = Object.assign(
+    {},
+    ...projects.map((project) => project.settings)
+  );
+  if (disagreed.length === 0) return settings;
+  if (!joining) for (const key of disagreed) delete settings[key];
+  return { ...settings, disagreed };
 }
+
+/** Whether two projects' values of a setting differ. An empty string, which
+ * only `baseURL` can be, is none: Playwright resolves nothing against it. */
+const differs = (one: unknown, other: unknown) =>
+  (one === "" ? undefined : one) !== (other === "" ? undefined : other);
 
 /** `settings` without a `locateOnlyVisible` of false, Playwright's default,
  * so a project that states it agrees with one that leaves it out. */

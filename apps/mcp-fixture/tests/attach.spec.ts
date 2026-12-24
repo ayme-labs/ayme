@@ -110,7 +110,7 @@ test("ayme attach says it does not apply the baseURL and locateOnlyVisible of th
     join(project, "playwright.config.ts"),
     `export default { projects: [{ name: "a", use: { baseURL: "${baseURL}", locateOnlyVisible: true } }, { name: "b" }] };\n`
   );
-  const { address } = await automationAt(`${baseURL}/shop.html`);
+  const { address, page } = await automationAt(`${baseURL}/shop.html`);
 
   expect(await ayme("attach", `--cdp=${address}`)).toEqual({
     code: 0,
@@ -120,6 +120,14 @@ test("ayme attach says it does not apply the baseURL and locateOnlyVisible of th
   expect(await ayme("call", "ShopPage.readHeading")).toMatchObject({
     code: 0,
     stdout: expect.stringContaining('result: "Shop"'),
+  });
+  await page.goto(`${baseURL}/account.html`);
+  // Not sent to ayme open, which would not apply this baseURL either.
+  expect(await ayme("call", "AccountPage.openShop")).toMatchObject({
+    code: 1,
+    stderr: expect.stringMatching(
+      /\nayme does not apply your Playwright config's baseURL to a browser it attaches to\. Use a full URL\.\n$/
+    ),
   });
 });
 

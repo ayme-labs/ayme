@@ -22,6 +22,9 @@ export type SessionPlaywrightSettings = {
   readonly testIdAttribute?: string;
   readonly baseURL?: string;
   readonly locateOnlyVisible?: boolean;
+  /** The options the config's Playwright projects disagree on, left out for
+   * a browser ayme opens. */
+  readonly disagreed?: readonly string[];
   readonly actionTimeout: number;
   readonly navigationTimeout: number;
 };
@@ -45,7 +48,7 @@ export const projectSettings = (
       try: () => playwrightConfigSettings(config, projectDir, { joining }),
       catch: (cause) =>
         new SessionStartError(
-          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's ${basename(config)}: it must load, and its Playwright projects must agree on each one the Session applies.`
+          `${cause instanceof Error ? cause.message : String(cause)}\nA Session reads testIdAttribute, actionTimeout, navigationTimeout, baseURL and locateOnlyVisible from the project's ${basename(config)}: it must load, and its Playwright projects must agree on testIdAttribute, actionTimeout and navigationTimeout.`
         ),
     }).pipe(
       // The reader leaves out each option the config does not set.

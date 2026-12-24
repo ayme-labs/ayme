@@ -180,12 +180,22 @@ export const pageObjectsAnswer = (
   },
 });
 
+/** That a browser ayme opened does not get the `unapplied` options, as the
+ * projects of the Playwright config disagree on them. */
+const notAppliedOnOpen = (unapplied: readonly string[]) =>
+  [
+    `Your Playwright projects do not agree on ${unapplied.join(" and ")}, so ayme ${unapplied.length === 1 ? "does not apply it" : "applies neither"}.`,
+    ...(unapplied.includes("baseURL") ? ["Use full URLs."] : []),
+  ].join(" ");
+
 /** The answer to the command that started the Session named `name` on a
- * browser ayme opened, with `indexFilesSkipped`, the line
+ * browser ayme opened, which does not get the `unapplied` options of the
+ * project's Playwright config, with `indexFilesSkipped`, the line
  * {@link indexFilesSkippedLine} when its Page Objects have one. */
 export const openedAnswer = (
   address: string,
   name: string,
+  unapplied: readonly string[],
   indexFilesSkipped?: string
 ): SessionAnswer => ({
   ok: true,
@@ -193,6 +203,7 @@ export const openedAnswer = (
     `A Session started on a new browser at ${address}.`,
     ...(indexFilesSkipped === undefined ? [] : [indexFilesSkipped]),
     `Connect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
+    ...(unapplied.length === 0 ? [] : [notAppliedOnOpen(unapplied)]),
   ].join("\n"),
   data: { address, indexFilesSkipped },
 });
@@ -203,15 +214,23 @@ const notAppliedOnJoin = (unapplied: readonly string[]) =>
   `ayme does not apply your Playwright config's ${unapplied.join(" and ")} to a browser it attaches to.`;
 
 /** Why a Run failed when its browser refused a URL that is not a whole
- * one, on a browser that does not get the `unapplied` options: none unless
- * the config's baseURL is one of them. A Run's Caller reads it after the
+ * one, on a browser, `opened` by ayme or joined, that does not get the
+ * `unapplied` options: none unless the config's baseURL is one of them. It
+ * leaves out ayme open when the Playwright projects `disagreed` on baseURL,
+ * as ayme open does not apply it then. A Run's Caller reads it after the
  * error, and the Inspector under it. */
 export const refusedUrlNote = (
-  unapplied: readonly string[]
-): string | undefined =>
-  unapplied.includes("baseURL")
-    ? `${notAppliedOnJoin(["baseURL"])} Use a full URL, or start the Session with ayme open.`
-    : undefined;
+  unapplied: readonly string[],
+  opened: boolean,
+  disagreed: readonly string[] = []
+): string | undefined => {
+  if (!unapplied.includes("baseURL")) return undefined;
+  if (opened) return notAppliedOnOpen(["baseURL"]);
+  const orOpen = disagreed.includes("baseURL")
+    ? ""
+    : ", or start the Session with ayme open";
+  return `${notAppliedOnJoin(["baseURL"])} Use a full URL${orOpen}.`;
+};
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the

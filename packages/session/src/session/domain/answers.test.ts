@@ -67,7 +67,9 @@ it("puts the build line after the Tab line of a failed answer too, and keeps the
 it.each([undefined, "Index files skipped."])(
   "the start on a new browser says where it is, how to end it, and the line on index files %s",
   (skipped) => {
-    expect(openedAnswer("http://127.0.0.1:9222", "default", skipped)).toEqual({
+    expect(
+      openedAnswer("http://127.0.0.1:9222", "default", [], skipped)
+    ).toEqual({
       ok: true,
       text: `A Session started on a new browser at http://127.0.0.1:9222.\n${skipped === undefined ? "" : `${skipped}\n`}Connect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.`,
       data: { address: "http://127.0.0.1:9222", indexFilesSkipped: skipped },
@@ -93,6 +95,37 @@ it("the start on a joined browser names the options of the Playwright config it 
     ]).text
   ).toContain(
     "\nayme does not apply your Playwright config's baseURL and locateOnlyVisible to a browser it attaches to.\n"
+  );
+});
+
+it("the start on a browser ayme opened names the options the Playwright projects do not agree on, and nothing when there are none", () => {
+  const started =
+    "A Session started on a new browser at http://127.0.0.1:9222.\nConnect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.";
+  const textWith = (...unapplied: string[]) =>
+    openedAnswer("http://127.0.0.1:9222", "default", unapplied).text;
+
+  expect(textWith()).toBe(started);
+  expect(textWith("baseURL")).toBe(
+    `${started}\nYour Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs.`
+  );
+  expect(textWith("locateOnlyVisible")).toBe(
+    `${started}\nYour Playwright projects do not agree on locateOnlyVisible, so ayme does not apply it.`
+  );
+  expect(textWith("baseURL", "locateOnlyVisible")).toBe(
+    `${started}\nYour Playwright projects do not agree on baseURL and locateOnlyVisible, so ayme applies neither. Use full URLs.`
+  );
+});
+
+it("the start on a browser ayme opened has the line on index files before how to connect, and the options it does not apply last", () => {
+  expect(
+    openedAnswer(
+      "http://127.0.0.1:9222",
+      "default",
+      ["baseURL"],
+      "Index files skipped."
+    ).text
+  ).toBe(
+    "A Session started on a new browser at http://127.0.0.1:9222.\nIndex files skipped.\nConnect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.\nYour Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs."
   );
 });
 
@@ -124,8 +157,18 @@ it("a failed Run the Session has no note on is answered with its error alone", (
 });
 
 it("says why the browser refused a URL only when it does not get the config's baseURL", () => {
-  expect(refusedUrlNote(["baseURL", "locateOnlyVisible"])).toBe(
+  const both = ["baseURL", "locateOnlyVisible"];
+  expect(refusedUrlNote(both, false)).toBe(BASE_URL_UNAPPLIED);
+  expect(refusedUrlNote(both, false, ["locateOnlyVisible"])).toBe(
     BASE_URL_UNAPPLIED
   );
-  expect(refusedUrlNote(["locateOnlyVisible"])).toBeUndefined();
+  // ayme open would not apply it either.
+  expect(refusedUrlNote(both, false, ["baseURL"])).toBe(
+    "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL."
+  );
+  expect(refusedUrlNote(both, true)).toBe(
+    "Your Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs."
+  );
+  expect(refusedUrlNote(["locateOnlyVisible"], false)).toBeUndefined();
+  expect(refusedUrlNote(["locateOnlyVisible"], true)).toBeUndefined();
 });
