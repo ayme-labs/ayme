@@ -5,6 +5,7 @@ import { Cause, Effect, Exit, Option, Queue, Scope, Stream } from "effect";
 
 import {
   brokenRebuild,
+  indexFilesSkippedLine,
   rebuildFailedLine,
   swapRefusedLine,
   unwatchedLine,
@@ -18,7 +19,7 @@ import type { HostedTab } from "./sessionBrowser";
 export type SwappingTab = Omit<HostedTab, "swap" | "observe" | "document"> & {
   /** The build line its listings show after their Tab line, while the
    * last finished build failed, or else the Tab could not register the last
-   * good build it tried, or else the source cannot be watched (rule 7). */
+   * good build it tried, or else as the Session's (rule 7). */
   readonly buildLine: () => string | undefined;
 };
 
@@ -27,8 +28,13 @@ export type InTurn = <A, E>(work: Effect.Effect<A, E>) => Effect.Effect<A, E>;
 
 /** The Session's Page Objects as its builds leave them. */
 export interface Rebuilds {
+  /** What there is to say of the first build, which the start's answer
+   * says. */
+  readonly startNote: string | undefined;
   /** The build line of a Tab not hosted yet: while the last finished build
-   * failed, or else the source cannot be watched (rule 7). */
+   * failed, or else the source cannot be watched, or else that build works
+   * only past the project's index files, for a reason the start's answer did
+   * not give (rule 7). */
   readonly buildLine: () => string | undefined;
   /** The newest good build, which a Tab hosted now starts with. */
   readonly newest: () => BuiltPageObjects;
@@ -70,6 +76,14 @@ export const rebuilding = (
   Effect.gen(function* () {
     let newest = first;
     let failing: SessionStartError | undefined;
+    const skippedLine = () => {
+      const asWritten = builds.indexFilesSkipped();
+      return asWritten && indexFilesSkippedLine(asWritten);
+    };
+    const startNote = skippedLine();
+    // A listing repeats its build line every time, so a project that always
+    // builds this way would read in each what its start said.
+    let told = startNote;
     const tabs = new Set<FollowingTab>();
 
     // One waiting edit stands for every edit since the last build began.
@@ -92,6 +106,7 @@ export const rebuilding = (
         return;
       }
       failing = undefined;
+      if (skippedLine() === undefined) told = undefined;
       if (overtaken) return;
       newest = built.value;
       for (const tab of tabs) {
@@ -104,10 +119,13 @@ export const rebuilding = (
     const buildLine = () => {
       const unwatched = builds.unwatched();
       if (failing) return rebuildFailedLine(failing);
-      return unwatched === undefined ? undefined : unwatchedLine(unwatched);
+      if (unwatched !== undefined) return unwatchedLine(unwatched);
+      const skipped = skippedLine();
+      return skipped === told ? undefined : skipped;
     };
 
     return {
+      startNote,
       buildLine,
       newest: () => newest,
       swapping: (hosted, startedWith, { inTurn, closed }) =>

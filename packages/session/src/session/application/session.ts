@@ -337,12 +337,17 @@ export const openSession = (
     return {
       // A browser that went away before the start was answered is no
       // Session (rule 2).
-      started: afterStart(({ held }) =>
+      started: afterStart(({ held, rebuilds }) =>
         Effect.gen(function* () {
           if (!(yield* Deferred.isDone(ending)))
             return opened
-              ? openedAnswer(held.address, name)
-              : joinedAnswer(held.address, name, held.unapplied);
+              ? openedAnswer(held.address, name, rebuilds.startNote)
+              : joinedAnswer(
+                  held.address,
+                  name,
+                  held.unapplied,
+                  rebuilds.startNote
+                );
           return failed(endedAtStart(yield* Deferred.await(ended)));
         })
       ),

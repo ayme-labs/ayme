@@ -7,7 +7,7 @@ import { expect, test } from "./aymeCommand";
 // it. Each part has another name there than its class has, and the index also
 // lists the pages that extend the base page, which then load before it, so
 // only the real compiler, bundle and Node together show that the page's parts
-// are found past the index.
+// are found past the index, and that the start says so.
 
 const model = (className: string, exported: string) => `
 import { ayme } from "@ayme-dev/ayme";
@@ -84,12 +84,14 @@ test("ayme open runs a page whose base page takes its parts from an index file t
   for (const [name, text] of Object.entries(FILES))
     await writeFile(join(project, "ayme", name), text);
 
-  expect(await ayme("open", `${baseURL}/shop.html`)).toMatchObject({
-    code: 0,
-    stderr: "",
-  });
+  const opened = await ayme("open", `${baseURL}/shop.html`);
+  expect(opened).toMatchObject({ code: 0, stderr: "" });
+  expect(opened.stdout).toContain(
+    "\nThe Page Objects work, but only because ayme skipped the index files they import from. As written, they fail: "
+  );
 
   const { stdout } = await ayme("page-objects");
+  expect(stdout).not.toContain("skipped the index files");
   expect(stdout).toContain("heading: Heading po1");
   expect(stdout).toContain("basket: BasketRegion po2");
 });

@@ -34,10 +34,19 @@ const afterTabLine = (text: string, line: string) => {
 /** The first line of what `reason` says, which a stack may follow. */
 const firstLine = (reason: string) => reason.split("\n")[0]!;
 
-/** The build line while the last finished build failed: its first error,
- * whole, on one line, or else the first line of the reason (rule 7). */
-export const rebuildFailedLine = ({ first, message }: SessionStartError) =>
-  `Page Object rebuild failed. Keeping the current Page Objects. ${first === undefined ? firstLine(message) : first.replace(/\s*\n\s*/g, " ")}`;
+/** Why a build failed, on one line: its first error, whole, or else the
+ * first line of the reason. */
+const onOneLine = ({ first, message }: SessionStartError) =>
+  first === undefined ? firstLine(message) : first.replace(/\s*\n\s*/g, " ");
+
+/** The build line while the last finished build failed (rule 7). */
+export const rebuildFailedLine = (error: SessionStartError) =>
+  `Page Object rebuild failed. Keeping the current Page Objects. ${onOneLine(error)}`;
+
+/** The line on Page Objects that work only past their index files, for
+ * `asWritten`, why they failed as written. */
+export const indexFilesSkippedLine = (asWritten: SessionStartError) =>
+  `The Page Objects work, but only because ayme skipped the index files they import from. As written, they fail: ${onOneLine(asWritten)}`;
 
 /** The build line while a Tab could not take the last good build it was
  * handed, for `reason`. */
@@ -164,10 +173,19 @@ export const pageObjectsAnswer = (
 });
 
 /** The answer to the command that started the Session named `name` on a
- * browser ayme opened. */
-export const openedAnswer = (address: string, name: string): SessionAnswer => ({
+ * browser ayme opened, with `buildNote`, what there is to say of the build
+ * of its Page Objects. */
+export const openedAnswer = (
+  address: string,
+  name: string,
+  buildNote?: string
+): SessionAnswer => ({
   ok: true,
-  text: `A Session started on a new browser at ${address}.\nConnect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
+  text: [
+    `A Session started on a new browser at ${address}.`,
+    ...(buildNote === undefined ? [] : [buildNote]),
+    `Connect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
+  ].join("\n"),
   data: { address },
 });
 
@@ -189,15 +207,17 @@ export const refusedUrlNote = (
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
- * project's Playwright config. */
+ * project's Playwright config, with `buildNote` as {@link openedAnswer}. */
 export const joinedAnswer = (
   address: string,
   name: string,
-  unapplied: readonly string[]
+  unapplied: readonly string[],
+  buildNote?: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     `A Session started on the browser at ${address}.`,
+    ...(buildNote === undefined ? [] : [buildNote]),
     ...(unapplied.length === 0 ? [] : [notAppliedOnJoin(unapplied)]),
     `${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
   ].join("\n"),

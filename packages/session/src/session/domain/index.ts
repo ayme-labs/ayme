@@ -10,6 +10,7 @@ export {
   endedAtStart,
   failed,
   idOnAnotherTab,
+  indexFilesSkippedLine,
   joinedAnswer,
   NO_TAB_OPEN,
   noTabShows,

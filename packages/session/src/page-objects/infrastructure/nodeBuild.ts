@@ -424,12 +424,14 @@ const load = (built: BuiltModule, entry: string, projectDir: string) =>
  * load outside Playwright Test, or be a subclass of the class that imports the
  * index, which then loads before its base. Never past them at once: an index
  * can also be what loads classes that import each other in an order that works.
- * When both fail, the reason is that of the files as written.
+ * When both fail, the reason is that of the files as written. Told by
+ * `skipped` when it works only past the index files, with that reason.
  */
 const buildAndLoad = (
   entry: string,
   compilerEntry: CompilerEntry,
   reads: (file: string) => void,
+  skipped: (asWritten: SessionStartError) => void,
   projectDir: string
 ) => {
   // One compiler for both tries, since it keeps what it read of the project.
@@ -445,18 +447,28 @@ const buildAndLoad = (
     );
   return attempt(false).pipe(
     Effect.catch((asWritten) =>
-      attempt(true).pipe(Effect.mapError(() => asWritten))
+      attempt(true).pipe(
+        Effect.mapBoth({
+          onFailure: () => asWritten,
+          onSuccess: (module) => {
+            skipped(asWritten);
+            return module;
+          },
+        })
+      )
     )
   );
 };
 
 /** Builds the project's Page Objects for Node and loads them, with the
  * project's own `@ayme-dev/ayme`; `reads` hears of each file of the
- * project the build reads. */
+ * project the build reads, and `skipped` why the files failed as written, when
+ * they work only past the index files. */
 const buildForNode = (
   { entry, compiler, nodeHost }: ProjectAyme,
   projectDir: string,
-  reads: (file: string) => void
+  reads: (file: string) => void,
+  skipped: (asWritten: SessionStartError) => void
 ): Effect.Effect<NodePageObjects, SessionStartError> =>
   importFile<CompilerEntry>(
     compiler,
@@ -464,7 +476,7 @@ const buildForNode = (
     typeScriptAdvice
   ).pipe(
     Effect.flatMap((compilerEntry) =>
-      buildAndLoad(entry, compilerEntry, reads, projectDir)
+      buildAndLoad(entry, compilerEntry, reads, skipped, projectDir)
     ),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
     Effect.map((classes) => ({ classes, nodeHost, projectDir }))
@@ -482,23 +494,34 @@ export const projectPageObjects = (
     PageObjectsBuild,
     Effect.gen(function* () {
       const watch = sourceWatch();
+      let indexFilesSkipped: SessionStartError | undefined;
       yield* Effect.addFinalizer(() => Effect.sync(watch.close));
       return {
         build: Effect.suspend(() => {
+          let skipped: SessionStartError | undefined;
           watch.began();
           // Watched also when it is missing, so its return is an edit.
           watch.reads(join(projectDir, ENTRY));
           return projectAyme(projectDir, aymeVersion).pipe(
             Effect.flatMap((project) =>
-              buildForNode(project, projectDir, watch.reads)
+              buildForNode(
+                project,
+                projectDir,
+                watch.reads,
+                (asWritten) => (skipped = asWritten)
+              )
             ),
             Effect.onExit((exit) =>
-              Effect.sync(() => watch.finished(Exit.isFailure(exit)))
+              Effect.sync(() => {
+                watch.finished(Exit.isFailure(exit));
+                indexFilesSkipped = skipped;
+              })
             )
           );
         }),
         edits: watch.edits,
         unwatched: watch.lost,
+        indexFilesSkipped: () => indexFilesSkipped,
       };
     })
   );

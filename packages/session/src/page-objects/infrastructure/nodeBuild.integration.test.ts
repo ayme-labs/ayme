@@ -644,6 +644,33 @@ ${behind}`,
     }
   );
 
+  it("skipped to make the Page Objects work is told with the reason they fail as written, until they work as written", async () => {
+    const { dir } = await project({
+      ...shop("Header", "./index"),
+      "ayme/pom/index.ts":
+        'export * from "./Header";\nexport * from "./secrets";\n',
+      "ayme/pom/secrets.ts": 'throw new Error("No password is set.");\n',
+    });
+    const secrets = join(dir, "ayme/pom/secrets.ts");
+
+    await Effect.runPromise(
+      PageObjectsBuild.use(({ build, indexFilesSkipped }) =>
+        Effect.gen(function* () {
+          yield* build;
+          expect(indexFilesSkipped()?.message).toBe(
+            didNotLoad(dir, "No password is set.")
+          );
+
+          yield* Effect.promise(() =>
+            writeFile(secrets, "export const password = 1;\n")
+          );
+          yield* build;
+          expect(indexFilesSkipped()).toBeUndefined();
+        })
+      ).pipe(Effect.provide(projectPageObjects(dir, "0.3.0")), Effect.scoped)
+    );
+  });
+
   it("whose order lets a base page import its own subclass is loaded in that order", async () => {
     const { dir } = await project({
       ...shop("CartPage", "./index"),
