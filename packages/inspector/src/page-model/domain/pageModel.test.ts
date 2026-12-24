@@ -498,6 +498,35 @@ describe("the page model", () => {
     );
   });
 
+  it("gives no error to an absent child named like a method every object has, when another child's code threw", () => {
+    const { objects } = buildPageModel(
+      [
+        {
+          ...registration(),
+          manifest: {
+            ...manifest,
+            members: [
+              ...manifest.members,
+              {
+                memberName: "toString",
+                kind: "component",
+                access: "field",
+                componentClassName: "ArchiveDialog",
+                collection: false,
+              },
+            ],
+          },
+          threw: { archiveDialog: "Error in its present predicate: boom." },
+        },
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.toString")).not.toHaveProperty("threw");
+  });
+
   it("shows why a collection's getter threw in place of its item count", () => {
     const sentence = "Error in its getter: boom.";
     const { objects } = buildPageModel(

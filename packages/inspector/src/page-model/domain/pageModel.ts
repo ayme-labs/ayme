@@ -520,9 +520,11 @@ function threwOf(threw: string | undefined): { threw?: string } {
  * carries: for a child its getter's failure, or ayme's own message.
  */
 function threwAt(context: Context, path: string): { threw?: string } {
+  const { threw = {} } = context.registration;
   const root = context.observations.get(rootObservationPath(path));
   return threwOf(
-    context.registration.threw?.[path] ??
+    // Own keys only: a child may be named like an inherited one, as `toString`.
+    (Object.hasOwn(threw, path) ? threw[path] : undefined) ??
       // A child named `root` has the same path, and its failure is its own.
       (root?.kind === "component-root" ? root.error : undefined)
   );
