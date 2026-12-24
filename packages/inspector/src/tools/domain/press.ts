@@ -6,6 +6,18 @@ import type { CollectionItem, ToolArguments } from "../../runs/domain";
  */
 export type Progress = "waiting" | "running";
 
+/**
+ * How far a card's last run is, until it ends: the press it still follows
+ * says so, which has a `rowId` once the Tab started it, and else its runs do.
+ */
+export function progressOf(
+  pressed: { rowId?: string } | undefined,
+  lastRunRuns: boolean
+): Progress | undefined {
+  if (pressed) return pressed.rowId ? "running" : "waiting";
+  return lastRunRuns ? "running" : undefined;
+}
+
 /** What a run card's Run does when pressed. */
 export type Press =
   /** Nothing: the tool's Page Object is not on the page. */
