@@ -1377,13 +1377,15 @@ describe("a rooted action, once the items on the page change", () => {
     expect(await card.goneItem.count()).toBe(0);
     // A screen reader can miss what a region says as the region appears.
     const region = card.root.getByRole("status", { name: "Picked instance" });
-    expect(await region.count()).toBe(1);
+    const width = async () => (await region.boundingBox())!.width;
+    expect(await width()).toBeLessThanOrEqual(1);
 
     change({ items: [milk, jamSecond] });
 
     await expect
       .poll(() => card.goneItem.textContent())
       .toBe("Eggs is no longer on the page. Pick another instance.");
+    expect(await width()).toBeGreaterThan(100);
     expect(await card.pickedItem.count()).toBe(0);
     expect(await card.runButton.isDisabled()).toBe(true);
     expect(await card.runButton.getAttribute("title")).toBe(
