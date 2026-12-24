@@ -15,6 +15,8 @@ export type { PlaywrightAyme, PlaywrightAymeOptions };
  * `start()`, which resolves with the function that stops it. It registers
  * the `ayme-ref` engine on Playwright's `selectors`, once per process, so a
  * ref a page state prints resolves in the host's own Playwright calls.
+ *
+ * @experimental It may change or be removed in a later release.
  */
 export function createAyme(options: PlaywrightAymeOptions): PlaywrightAyme {
   return createNodeHost(options, selectors);
