@@ -60,7 +60,14 @@ const manifest: PomManifest = {
   components: [
     {
       className: "Row",
-      members: [{ memberName: "root", kind: "locator", access: "field" }],
+      members: [
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
+      ],
       tools: [
         {
           methodName: "open",

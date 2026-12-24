@@ -84,6 +84,29 @@ const placeOf = ({ location }: PartialMessage) => {
   return `${known.join(":")}: `;
 };
 
+/** An action of the built Page Objects that returns one of a class the
+ * entry neither lists nor reaches, as the project's @ayme-dev/ayme finds
+ * it. */
+export type UnreachedReturn = {
+  readonly action: string;
+  readonly className: string;
+};
+
+/** Refuses the Page Objects of `entry` when an action returns one that is
+ * neither listed nor reached: the action would open a surface whose tools
+ * never appear. */
+export const returnsReached = (
+  returns: readonly UnreachedReturn[],
+  entry: string
+): Effect.Effect<void, SessionStartError> => {
+  if (returns.length === 0) return Effect.void;
+  const messages = returns.map(
+    ({ action, className }) =>
+      `Page Object Action ${action} returns ${className}, which is not listed in ayme/page-objects.ts, and no class listed there reaches it.`
+  );
+  return Effect.fail(buildFailed(entry, messages, [{ text: messages[0] }]));
+};
+
 /** The Page Object classes the built `entry` lists as its default
  * export. Two different classes of one name are refused here, since the
  * registry tells classes apart by name and would leave one of them out. */

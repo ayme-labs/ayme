@@ -45,7 +45,14 @@ it("lists and runs the page's Page Objects when one of them is rooted in a frame
   aymeModel({ root: (self: Widget) => self.root })(Widget);
   compiled(Widget, {
     className: "Widget",
-    members: [{ memberName: "root", kind: "locator", access: "getter" }],
+    members: [
+      {
+        memberName: "root",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
+    ],
     tools: [],
     components: [],
   });

@@ -41,7 +41,12 @@ describe("registered Page Object roots", () => {
       className: "ExamplePage",
       tools: [],
       members: [
-        { memberName: "ignored", kind: "locator", access: "field" },
+        {
+          memberName: "ignored",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
         ...["zero", "one", "many"].map((memberName) => ({
           memberName,
           kind: "component" as const,
@@ -53,7 +58,14 @@ describe("registered Page Object roots", () => {
       components: [
         {
           className: "Root",
-          members: [{ memberName: "root", kind: "locator", access: "field" }],
+          members: [
+            {
+              memberName: "root",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
+          ],
           tools: [],
         },
       ],

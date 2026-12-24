@@ -119,6 +119,15 @@ describe("actionFacts", () => {
       { description: "Clear the done items.", returnPoms: ["SettingsPage"] },
       "Clear the done items. Then shows SettingsPage.",
     ],
+    [{ returnPoms: ["Row"], returnPomLists: ["Row"] }, "Shows Row[]."],
+    [
+      {
+        description: "Search the rows.",
+        returnPoms: ["Row", "EmptyState"],
+        returnPomLists: ["Row"],
+      },
+      "Search the rows. Then shows Row[] or EmptyState.",
+    ],
   ] as const)(
     "gives an action with %j the Agent Description %j",
     (given, text) => {

@@ -156,6 +156,48 @@ test("when the Page Objects do not build, ayme open prints the build error, and 
   });
 });
 
+test("when an action returns a Page Object that no listed class reaches, ayme open names the action and the class, and no Session is open", async ({
+  ayme,
+  project,
+}) => {
+  await writeFile(
+    join(project, "ayme", "pom", "ShopPage.ts"),
+    `import { ayme } from "@ayme-dev/ayme";
+import type { Page } from "@playwright/test";
+
+@ayme
+export class CheckoutPage {
+  constructor(readonly page: Page) {}
+}
+
+@ayme
+export class ShopPage {
+  constructor(readonly page: Page) {}
+
+  @ayme.action
+  async checkOut(): Promise<CheckoutPage> {
+    return new CheckoutPage(this.page);
+  }
+}
+`
+  );
+  await writeFile(
+    join(project, "ayme", "page-objects.ts"),
+    'import { ShopPage } from "./pom/ShopPage";\n\nexport default [ShopPage];\n'
+  );
+
+  const opened = await ayme("open");
+
+  expect(opened).toMatchObject({ code: 1, stdout: "" });
+  expect(opened.stderr).toContain(
+    "Page Object Action ShopPage.checkOut returns CheckoutPage, which is not listed in ayme/page-objects.ts, and no class listed there reaches it."
+  );
+  expect(await ayme("page-objects")).toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining("No Session is open"),
+  });
+});
+
 /** Makes the project's Page Objects entry one whose top-level await never
  * settles, so its build never finishes loading. */
 const neverLoading = (project: string) =>

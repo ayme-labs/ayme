@@ -1,7 +1,12 @@
 import { Effect } from "effect";
 import { expect, it } from "vitest";
 
-import { buildFailed, compileErrors, pageObjectClasses } from "./builtEntry";
+import {
+  buildFailed,
+  compileErrors,
+  pageObjectClasses,
+  returnsReached,
+} from "./builtEntry";
 
 const entry = "/app/ayme/page-objects.ts";
 
@@ -41,6 +46,29 @@ it("refuses an entry that lists two different classes of one name, and takes one
       pageObjectClasses({ default: [Basket, Basket] }, entry)
     )
   ).toEqual([Basket, Basket]);
+});
+
+it("refuses Page Objects whose actions return classes the entry does not reach, with a line for each", async () => {
+  const error = await Effect.runPromise(
+    Effect.flip(
+      returnsReached(
+        [
+          { action: "ShopPage.pay", className: "Checkout" },
+          { action: "Basket.open", className: "BasketDrawer" },
+        ],
+        entry
+      )
+    )
+  );
+  expect(error.message).toBe(
+    "The Page Objects of /app/ayme/page-objects.ts did not build:\nPage Object Action ShopPage.pay returns Checkout, which is not listed in ayme/page-objects.ts, and no class listed there reaches it.\nPage Object Action Basket.open returns BasketDrawer, which is not listed in ayme/page-objects.ts, and no class listed there reaches it."
+  );
+  expect(error.first).toBe(
+    "Page Object Action ShopPage.pay returns Checkout, which is not listed in ayme/page-objects.ts, and no class listed there reaches it."
+  );
+  await expect(
+    Effect.runPromise(returnsReached([], entry))
+  ).resolves.toBeUndefined();
 });
 
 it("says which entry did not build, above the build's own messages", () => {

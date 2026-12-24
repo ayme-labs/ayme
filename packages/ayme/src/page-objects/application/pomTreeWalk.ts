@@ -214,6 +214,7 @@ async function observeInstance(
       walk.targetSources.push({
         path: rootTargetPath(at),
         locator: root.locator,
+        collection: false,
       });
     if (!root.locator) {
       observed.threw = root.failure;
@@ -357,7 +358,7 @@ async function walkMembers(
       const value = noteMemberRead(
         instance,
         member.memberName,
-        member.collection === true,
+        member.collection,
         read.value
       );
       if (member.kind === "locator") {
@@ -372,7 +373,7 @@ async function walkMembers(
           path: joinPath(walk.label, memberPath),
           locator: value,
           root: observed.rootLocator,
-          ...(member.collection === true && { collection: true }),
+          collection: member.collection,
         });
         const refs = await walk.driver.refs(value);
         if (isRootRef(refs, [rootRef])) {
@@ -386,7 +387,7 @@ async function walkMembers(
           access: member.access,
           count,
           // A Locator declared as one element that matches several.
-          ...(member.collection === false &&
+          ...(!member.collection &&
             count >= 2 && {
               diagnostic: true,
               warning: `${instanceLabel(observed.className, walk.label, observed.path)}: its ${member.memberName} matches ${count} elements.`,

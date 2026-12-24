@@ -15,7 +15,9 @@ import {
   buildFailed,
   compileErrors,
   pageObjectClasses,
+  returnsReached,
   type PomDiagnostic,
+  type UnreachedReturn,
 } from "./builtEntry";
 import { ENTRY, projectAyme, type ProjectAyme } from "./projectAyme";
 import { sourceWatch } from "./sourceWatch";
@@ -46,6 +48,11 @@ type CompilerEntry = {
   PomCompileError: new (...args: never[]) => Error & {
     readonly diagnostics: readonly PomDiagnostic[];
   };
+};
+
+/** What the build uses of the project's `@ayme-dev/ayme/internal`. */
+type InternalEntry = {
+  unreachedReturns(classes: readonly unknown[]): readonly UnreachedReturn[];
 };
 
 /** Imports `file`; what it throws as it loads fails the start, saying
@@ -420,6 +427,16 @@ const buildForNode = (
     Effect.flatMap((compilerEntry) => bundle(entry, compilerEntry, reads)),
     Effect.flatMap((code) => load(code, entry)),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
+    Effect.tap((classes) =>
+      importFile<InternalEntry>(
+        nodeHost,
+        `The project's @ayme-dev/ayme, ${nodeHost},`
+      ).pipe(
+        Effect.flatMap(({ unreachedReturns }) =>
+          returnsReached(unreachedReturns(classes), entry)
+        )
+      )
+    ),
     Effect.map((classes) => ({ classes, nodeHost, projectDir }))
   );
 

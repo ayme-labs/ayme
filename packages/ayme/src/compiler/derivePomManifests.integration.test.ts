@@ -156,6 +156,83 @@ describe("derivePomManifests", () => {
     }
   );
 
+  it.each([
+    [
+      "stringNamedActionPom",
+      '"archive-item"(',
+      'Page Object Action StringNamedActionPom."archive-item" is not named by an identifier; only a method with an identifier name can be a Page Object Action.',
+    ],
+    [
+      "computedNamedActionPom",
+      '["archive-item"](',
+      'Page Object Action ComputedNamedActionPom.["archive-item"] is not named by an identifier; only a method with an identifier name can be a Page Object Action.',
+    ],
+  ])("fails the build for %s, at the member's name", (fixture, name, text) => {
+    const file = path.resolve(
+      `src/compiler/fixtures/nonIdentifierActions/${fixture}.ts`
+    );
+    expect(diagnosticsOf(() => derivePomManifests(file))).toEqual([
+      { text, file, ...positionOf(file, name) },
+    ]);
+  });
+
+  it("leaves out a private, protected or static action not named by an identifier, and the build succeeds", () => {
+    const manifest = manifestFor(
+      "nonIdentifierActions/nonPublicMisnamedActionsPom"
+    );
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
+  it.each([
+    [
+      "overloadedActionPom",
+      "OverloadedActionPom.select",
+      "select(_target: number",
+    ],
+    [
+      "singleOverloadActionPom",
+      "SingleOverloadActionPom.addTask",
+      "addTask(_input",
+    ],
+    [
+      "inheritedOverloadedActionPom",
+      "SelectableBase.select",
+      "select(_target: number",
+    ],
+  ])(
+    "fails the build for %s, an overloaded action, at the marked method",
+    (fixture, action, marked) => {
+      const file = path.resolve(
+        `src/compiler/fixtures/overloadedActions/${fixture}.ts`
+      );
+      expect(diagnosticsOf(() => derivePomManifests(file))).toEqual([
+        {
+          text: `Page Object Action ${action} is overloaded; only a method without overloads can be a Page Object Action.`,
+          file,
+          ...positionOf(file, marked),
+        },
+      ]);
+    }
+  );
+
+  it("fails the build for an overloaded method marked both an action and a child, as for one without overloads", () => {
+    expect(() =>
+      manifestsOf("overloadedActions/overloadedChildActionPom")
+    ).toThrow(
+      "Page Object Child OverloadedChildActionPom.rows is also marked @ayme.action; a member is either a Page Object Action or a Page Object Child."
+    );
+  });
+
+  it("builds a model whose overloaded methods are unmarked or not public instance methods", () => {
+    const manifest = manifestFor("overloadedActions/unmarkedOverloadPom");
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
+  it("builds an action whose method an interface merged into the class declares again, which is no overload", () => {
+    const manifest = manifestFor("overloadedActions/mergedInterfaceActionPom");
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
   describe("the destructive option", () => {
     it("marks the actions whose @ayme.action sets destructive: true, and an inherited one in the subclass", () => {
       const manifests = manifestsOf("destructiveActionsPom");
@@ -1043,6 +1120,34 @@ describe("derivePomManifests", () => {
       { methodName: "save", returnPoms: ["SettingsPage"] },
       { methodName: "refresh", returnPoms: ["SettingsPage"] },
       { methodName: "openOther", returnPoms: ["OtherPage"] },
+    ]);
+  });
+
+  it("names the Page Objects an action returns in an array or a tuple, and which come in an array", () => {
+    const manifest = manifestForClass(
+      "returningContainersPom",
+      "ReturningContainersPom"
+    );
+
+    expect(
+      manifest?.tools.map(({ methodName, returnPoms, returnPomLists }) => [
+        methodName,
+        returnPoms,
+        returnPomLists,
+      ])
+    ).toEqual([
+      ["list", ["RowPom"], ["RowPom"]],
+      ["readonlyList", ["RowPom"], ["RowPom"]],
+      ["genericList", ["RowPom"], ["RowPom"]],
+      ["nestedList", ["RowPom"], ["RowPom"]],
+      ["pair", ["RowPom", "DialogPom"], undefined],
+      ["restPair", ["RowPom", "DialogPom"], undefined],
+      ["maybeList", ["RowPom"], ["RowPom"]],
+      ["listOfMaybe", ["RowPom"], ["RowPom"]],
+      ["listOrDialog", ["RowPom", "DialogPom"], ["RowPom"]],
+      ["oneOrList", ["RowPom"], ["RowPom"]],
+      ["names", undefined, undefined],
+      ["empty", undefined, undefined],
     ]);
   });
 

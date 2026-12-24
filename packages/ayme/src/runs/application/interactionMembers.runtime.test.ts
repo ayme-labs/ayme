@@ -131,7 +131,12 @@ compiled(ListPage, {
   className: "ListPage",
   members: [
     locator("root"),
-    { memberName: "clearButton", kind: "locator", access: "field" },
+    {
+      memberName: "clearButton",
+      kind: "locator",
+      access: "field",
+      collection: false,
+    },
     {
       memberName: "items",
       kind: "component",
@@ -148,7 +153,12 @@ compiled(ListPage, {
     {
       className: "Item",
       members: [
-        { memberName: "root", kind: "locator", access: "field" },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "field",
+          collection: false,
+        },
         locator("archiveButton"),
       ],
       tools: [tool("archive", "Item.archive")],

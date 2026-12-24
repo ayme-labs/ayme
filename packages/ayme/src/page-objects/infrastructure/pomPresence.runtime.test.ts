@@ -21,7 +21,12 @@ import {
 
 useChromium();
 
-const root = { memberName: "root", kind: "locator", access: "field" } as const;
+const root = {
+  memberName: "root",
+  kind: "locator",
+  access: "field",
+  collection: false,
+} as const;
 const pageManifest = (
   className: string,
   members: PomManifest["members"] = []
@@ -175,7 +180,12 @@ describe("Page Object Presence by predicate", () => {
     compiled(
       ListPage,
       pageManifest("ListPage", [
-        { memberName: "items", kind: "locator", access: "getter" },
+        {
+          memberName: "items",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
       ])
     );
     const host = await hostOn(
@@ -387,7 +397,12 @@ describe("Page Object Presence by predicate", () => {
         {
           className: "Panel",
           members: [
-            { memberName: "frame", kind: "locator", access: "field" },
+            {
+              memberName: "frame",
+              kind: "locator",
+              access: "field",
+              collection: false,
+            },
             {
               memberName: "pin",
               kind: "component",

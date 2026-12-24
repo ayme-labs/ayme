@@ -30,7 +30,14 @@ export async function savePageProbes() {
   ayme({ present })(SavePage);
   compiled(SavePage, {
     className: "SavePage",
-    members: [{ memberName: "button", kind: "locator", access: "getter" }],
+    members: [
+      {
+        memberName: "button",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
+    ],
     tools: [],
     components: [],
   });

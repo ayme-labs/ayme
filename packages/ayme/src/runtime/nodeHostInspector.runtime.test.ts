@@ -55,8 +55,18 @@ function counterModel() {
   built.registerCompiledPom(Counter, {
     className: "Counter",
     members: [
-      { memberName: "root", kind: "locator", access: "getter" },
-      { memberName: "output", kind: "locator", access: "getter" },
+      {
+        memberName: "root",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
+      {
+        memberName: "output",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
     ],
     tools: [
       {

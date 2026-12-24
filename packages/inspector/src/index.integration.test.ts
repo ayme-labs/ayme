@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 
 import { createPage, selectors } from "@ayme-dev/playwright-lite";
-import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme";
+import { EXCLUDE_ATTRIBUTE } from "@ayme-dev/ayme/inspector";
 import { createNodeHost, inspectorPortOf } from "@ayme-dev/ayme/internal";
 
 import { mountInspectorWithPort } from "./index";

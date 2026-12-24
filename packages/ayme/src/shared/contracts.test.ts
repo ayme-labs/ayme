@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isJsonValue } from "./contracts";
+import { isJsonValue, type PomLocatorMemberManifest } from "./contracts";
 
 describe("isJsonValue", () => {
   it("accepts plain objects and arrays", () => {
@@ -27,5 +27,18 @@ describe("isJsonValue", () => {
   it("accepts repeated shared references (DAG, not cycle)", () => {
     const shared = { n: 1 };
     expect(isJsonValue({ a: shared, b: shared })).toBe(true);
+  });
+});
+
+describe("a Locator child's manifest", () => {
+  it("must say whether the Locator is one element or a collection", () => {
+    const undeclared = {
+      memberName: "rows",
+      kind: "locator",
+      access: "field",
+    } as const;
+    // @ts-expect-error A reader could not tell which of the two it is.
+    const manifest: PomLocatorMemberManifest = undeclared;
+    expect(manifest.collection).toBeUndefined();
   });
 });

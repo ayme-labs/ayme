@@ -72,8 +72,18 @@ function pageObjectRootedAt(className: string, selector: string) {
   built.registerCompiledPom(Model, {
     className,
     members: [
-      { memberName: "root", kind: "locator", access: "getter" },
-      { memberName: "button", kind: "locator", access: "getter" },
+      {
+        memberName: "root",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
+      {
+        memberName: "button",
+        kind: "locator",
+        access: "getter",
+        collection: false,
+      },
     ],
     tools: [
       {
@@ -156,9 +166,24 @@ describe("ayme over a Playwright Page", () => {
     built.registerCompiledPom(SignUp, {
       className: "SignUp",
       members: [
-        { memberName: "root", kind: "locator", access: "getter" },
-        { memberName: "button", kind: "locator", access: "getter" },
-        { memberName: "email", kind: "locator", access: "getter" },
+        {
+          memberName: "root",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
+        {
+          memberName: "button",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
+        {
+          memberName: "email",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
       ],
       tools: [
         {
@@ -604,7 +629,14 @@ describe("a Session's Node Host, through the internal entry", () => {
     built.ayme(Gate);
     built.registerCompiledPom(Gate, {
       className: "Gate",
-      members: [{ memberName: "heading", kind: "locator", access: "getter" }],
+      members: [
+        {
+          memberName: "heading",
+          kind: "locator",
+          access: "getter",
+          collection: false,
+        },
+      ],
       tools: [
         {
           methodName: "pass",
@@ -1334,8 +1366,18 @@ describe("a Session's Node Host, through the internal entry", () => {
             {
               className: "Cart",
               members: [
-                { memberName: "root", kind: "locator", access: "getter" },
-                { memberName: "button", kind: "locator", access: "getter" },
+                {
+                  memberName: "root",
+                  kind: "locator",
+                  access: "getter",
+                  collection: false,
+                },
+                {
+                  memberName: "button",
+                  kind: "locator",
+                  access: "getter",
+                  collection: false,
+                },
               ],
               tools: [
                 {
@@ -1490,7 +1532,12 @@ describe("a Session's Node Host, through the internal entry", () => {
         {},
         {
           members: [
-            { memberName: "panel", kind: "locator", access: "getter" },
+            {
+              memberName: "panel",
+              kind: "locator",
+              access: "getter",
+              collection: false,
+            },
             {
               memberName: "panels",
               kind: "component",
@@ -1838,7 +1885,12 @@ describe("a Session's Node Host, through the internal entry", () => {
       built.registerCompiledPom(Broken, {
         className: "Broken",
         members: [
-          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "root",
+            kind: "locator",
+            access: "getter",
+            collection: false,
+          },
           {
             memberName: "link",
             kind: "locator",
@@ -1992,7 +2044,12 @@ describe("a Session's Node Host, through the internal entry", () => {
       built.registerCompiledPom(Drawer, {
         className: "Drawer",
         members: [
-          { memberName: "root", kind: "locator", access: "getter" },
+          {
+            memberName: "root",
+            kind: "locator",
+            access: "getter",
+            collection: false,
+          },
           {
             memberName: "close",
             kind: "locator",

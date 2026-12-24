@@ -171,7 +171,7 @@ async openNewProjectDialog(): Promise<NewProjectDialog> { … }
 | `"Opens the form for a new project."` | `Opens the form for a new project. Then shows NewProjectDialog.` |
 | none                                  | `Shows NewProjectDialog.`                                        |
 
-An action that may return one of several Page Objects names them all, joined by `or`. One that returns its own class, such as `ProjectRow.remove` returning `this`, names none. With no `description` and no other Page Object returned, the tool has no description. This text is the tool's `agentDescription` in [`ayme.tools.list()`](#toolinfo).
+An action that may return one of several Page Objects names them all, joined by `or`. One that returns an array of a Page Object names it with `[]`, as in `Shows ProjectRow[].` One that returns its own class, such as `ProjectRow.remove` returning `this`, names none. With no `description` and no other Page Object returned, the tool has no description. This text is the tool's `agentDescription` in [`ayme.tools.list()`](#toolinfo).
 
 ### Destructive actions
 

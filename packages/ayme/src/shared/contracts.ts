@@ -52,11 +52,9 @@ export type PomLocatorMemberManifest = {
   access: PomMemberAccess;
   /**
    * Whether the Locator is declared a Child Collection (`@ayme.collection`)
-   * rather than one element (`@ayme.child`). The build always writes it;
-   * left out, as a hand-written manifest may, the Locator is neither warned
-   * about when it matches several elements nor indexed by element.
+   * rather than one element (`@ayme.child`).
    */
-  collection?: boolean;
+  collection: boolean;
   /** The description its child declaration gives. */
   description?: string;
 };
@@ -116,6 +114,8 @@ export type ToolManifest = {
   destructive?: true;
   parameters: readonly ToolParameter[];
   returnPoms?: readonly string[];
+  /** Those of `returnPoms` the action returns in an array, alone too or not. */
+  returnPomLists?: readonly string[];
 };
 
 export type PomManifest = {
@@ -143,6 +143,8 @@ export type PomDefinitionAction = {
    * shows as `this`. A tool's leaves its own class out.
    */
   returnPoms: readonly string[];
+  /** Those of `returnPoms` the action returns in an array, when there are any. */
+  returnPomLists?: readonly string[];
   /**
    * Present when its `@ayme.action` sets `destructive: true`. The definition
    * text agents read leaves it out: agents get it from the tool's

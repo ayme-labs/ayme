@@ -295,7 +295,7 @@ function objectParts(
       members.push({
         name: member.memberName,
         kind: "locator",
-        ...(member.collection === true && {
+        ...(member.collection && {
           collection: true,
           elementCount: isPresent(observation) ? observation.count : 0,
         }),
@@ -433,7 +433,7 @@ function modelMember(
     return {
       name: member.memberName,
       kind: "locator",
-      ...(member.collection === true && { collection: true }),
+      ...(member.collection && { collection: true }),
       ...descriptionOf(member.description),
       path,
     };
