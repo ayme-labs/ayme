@@ -118,15 +118,18 @@ function nodePrints(read: () => unknown): string | undefined {
 const INSPECT = Symbol.for("nodejs.util.inspect.custom");
 /** How many levels below a value `inspect` opens, unless told otherwise. */
 const DEPTH = 2;
+/** The items of a list `inspect` prints, unless told otherwise. */
+const MAX_ITEMS = 100;
 
 /**
  * A copy of `value` for `inspect`, which prints it as it would `value` but for
  * what would bury the rest of it or show a cookie: an error is its message
  * alone, an APIResponse its status, and an instance that shows Playwright's
- * insides its class name. An instance prints on its own, so its fields show
- * however deep it stands, and only once `inspect` reaches it. Inside one,
- * `inInstance`, others are copied like plain objects, which ends at a value
- * that contains itself: `above` has the copies of what `value` is in.
+ * insides its class name. An instance prints on its own, so one that is a level
+ * deeper than `inspect` opens still shows its fields, and only once `inspect`
+ * reaches it. Inside one, `inInstance`, others are copied like plain objects,
+ * which ends at a value that contains itself: `above` has the copies of what
+ * `value` is in.
  */
 function readable(
   value: unknown,
@@ -146,25 +149,43 @@ function readable(
   // `inspect` names what is this deep without opening it.
   if (levels < 0) return value;
   const copies = new Map(above).set(value, copy);
-  const read = (item: unknown) =>
-    readable(item, inInstance, levels - 1, copies);
+  return filled(copy, value, (item) =>
+    readable(item, inInstance, levels - 1, copies)
+  );
+}
+
+/** `copy`, which is empty, with what `read` makes of all that is in `value`. */
+function filled(
+  copy: object,
+  value: object,
+  read: (item: unknown) => unknown
+): unknown {
   if (value instanceof Map)
     for (const [key, item] of value)
       (copy as typeof value).set(read(key), read(item));
   if (value instanceof Set)
     for (const item of value) (copy as typeof value).add(read(item));
-  // Copied as they are defined, so that a getter is printed, not run.
-  const fields = Object.getOwnPropertyDescriptors(value) as Record<
-    PropertyKey,
-    PropertyDescriptor
-  >;
-  for (const key of Reflect.ownKeys(fields)) {
-    const field = fields[key]!;
+  for (const key of shownKeys(value)) {
+    // Copied as it is defined, so that a getter is printed, not run.
+    const field = Object.getOwnPropertyDescriptor(value, key)!;
     if ("value" in field) field.value = read(field.value);
+    Object.defineProperty(copy, key, field);
   }
-  Object.defineProperties(copy, fields);
   // Last, since a class can have a `set` or an `add` of its own.
   return Object.setPrototypeOf(copy, Object.getPrototypeOf(value) as object);
+}
+
+/** The fields of `value`, without the items of a long list that `inspect` only
+ * counts: many rows can share one, and each would copy it whole. */
+function shownKeys(value: object): PropertyKey[] {
+  const keys = Reflect.ownKeys(value);
+  // A list's items come first, and then its length and its other fields.
+  const items = Array.isArray(value) ? keys.indexOf("length") : 0;
+  // To line the items up, `inspect` also looks at one more for the count of
+  // the rest and for each other field.
+  const kept = MAX_ITEMS + keys.length - items;
+  if (items > kept) keys.splice(kept, items - kept);
+  return keys;
 }
 
 /** What the answer shows of `value`, an instance of a class or a function. */

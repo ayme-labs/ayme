@@ -299,6 +299,34 @@ describe("a result JSON has no form for", () => {
     );
   });
 
+  describe("a list longer than the 100 items Node prints", () => {
+    const list = Array.from({ length: 250 }, (_, i) => BigInt(i));
+    const scattered: unknown[] = [];
+    for (let i = 0; i < 250; i++) scattered[i * 3] = BigInt(i);
+
+    it.each([
+      ["and says how many more there are", list],
+      // Node aligns numbers to the right, unless the item after them is none.
+      ["and lines them up", list.with(100, "a" as never)],
+      ["with its empty places", scattered],
+      ["with a field of its own", Object.assign([...list], { total: 5n })],
+    ])("prints as Node prints it, %s", (_, value) => {
+      expect(shown(value)).toStrictEqual({ resultText: inspect(value) });
+    });
+
+    it("is not read whole for every row that shares it", () => {
+      const read = vi.fn(Reflect.getOwnPropertyDescriptor);
+      const options = new Proxy(Array.from({ length: 3_000 }, String), {
+        getOwnPropertyDescriptor: read,
+      });
+      const at = new Date(0);
+
+      shown(Array.from({ length: 50 }, () => ({ at, options })));
+
+      expect(read.mock.calls.length).toBeLessThan(50 * 200);
+    });
+  });
+
   it("prints what a value with very many instances shows without reading the rest", () => {
     const read = vi.fn(() => "a row");
     class Row {
