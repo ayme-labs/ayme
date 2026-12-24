@@ -203,7 +203,7 @@ describe("the advice on a class that extends undefined", () => {
 
   it("names the circle of the file it threw in", () => {
     expect(advice(thrown(inFile("Cart.ts")))).toContain(
-      ": Cart.ts → Base.ts → Cart.ts. "
+      ": Base.ts → Cart.ts → Base.ts. "
     );
   });
 

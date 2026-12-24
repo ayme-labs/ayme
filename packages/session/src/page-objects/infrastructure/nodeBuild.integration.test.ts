@@ -151,6 +151,17 @@ const build = (projectDir: string) =>
     )
   ) as Promise<NodePageObjects>;
 
+/** Why the project's files failed as written, when they load only past its
+ * index files. */
+const skippedIn = (projectDir: string) =>
+  Effect.runPromise(
+    Effect.scoped(
+      PageObjectsBuild.use(({ build, indexFilesSkipped }) =>
+        Effect.map(build, indexFilesSkipped)
+      ).pipe(Effect.provide(projectPageObjects(projectDir, "0.3.0")))
+    )
+  );
+
 const refused = (projectDir: string) =>
   Effect.runPromise(
     Effect.scoped(
@@ -735,7 +746,7 @@ ${behind}`,
     const UNDEFINED =
       "Class extends value undefined is not a constructor or null";
     const circle = (...files: string[]) =>
-      `${UNDEFINED}. ayme/pom/${files[0]} is in a circle of imports: ${files.map((file) => `ayme/pom/${file}`).join(" → ")}. If the class it extends comes from another file of the circle, that file had not loaded yet. Then break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
+      `${UNDEFINED}. ayme/pom/CartPage.ts is in a circle of imports: ${files.map((file) => `ayme/pom/${file}`).join(" → ")}. If the class it extends comes from another file of the circle, that file had not loaded yet. Then break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
     /** `files`, with an entry that lists the class of each of `listed`. */
     const listing = (listed: string[], files: Record<string, string>) => ({
       "ayme/page-objects.ts": `${listed.map((name) => `import { ${name} } from "./pom/${name}";\n`).join("")}export default [${listed.join(", ")}];\n`,
@@ -758,13 +769,19 @@ ${behind}`,
     const CART = {
       "ayme/pom/CartPage.ts": page("CartPage", "AppPage", IMPORTS_BASE),
     };
-    const DIRECT = circle("CartPage.ts", "AppPage.ts", "CartPage.ts");
+    const DIRECT = circle("AppPage.ts", "CartPage.ts", "AppPage.ts");
 
     it.each([
       [
         "through the index",
         shop("CartPage", "./index"),
-        circle("CartPage.ts", "AppPage.ts", "index.ts", "CartPage.ts"),
+        circle(
+          "ShopPage.ts",
+          "AppPage.ts",
+          "index.ts",
+          "CartPage.ts",
+          "AppPage.ts"
+        ),
       ],
       [
         "through an index that had loaded",
@@ -784,7 +801,7 @@ ${behind}`,
           "ayme/pom/index.ts":
             'export * from "./Header";\nexport * from "./AppPage";\n',
         }),
-        circle("CartPage.ts", "index.ts", "AppPage.ts", "CartPage.ts"),
+        circle("AppPage.ts", "CartPage.ts", "index.ts", "AppPage.ts"),
       ],
       [
         "past a shorter one through a file that had loaded",
@@ -838,6 +855,34 @@ ${behind}`,
       expect(await refusal(dir)).toBe(didNotLoad(dir, why));
     });
 
+    it("that a part from the index closes too, names the file of its base", async () => {
+      const files = {
+        ...shop("Header", "./index"),
+        "ayme/pom/CartPage.ts": page(
+          "CartPage",
+          "AppPage",
+          `import { Header } from "./index";\n${IMPORTS_BASE}`,
+          "header = Header;"
+        ),
+        "ayme/pom/index.ts":
+          'export * from "./Header";\nexport * from "./ShopPage";\nexport * from "./CartPage";\n',
+      };
+      const { dir } = await project(files);
+
+      expect((await skippedIn(dir))?.message).toBe(
+        didNotLoad(
+          dir,
+          circle(
+            "ShopPage.ts",
+            "AppPage.ts",
+            "index.ts",
+            "CartPage.ts",
+            "index.ts"
+          )
+        )
+      );
+    });
+
     it("that its base has no part in, does not say the page loaded too early", async () => {
       const { dir } = await project(
         listing(["CheckoutPage"], {
@@ -853,7 +898,10 @@ ${behind}`,
       );
 
       expect(await refusal(dir)).toBe(
-        didNotLoad(dir, circle("CartPage.ts", "CheckoutPage.ts", "CartPage.ts"))
+        didNotLoad(
+          dir,
+          circle("CheckoutPage.ts", "CartPage.ts", "CheckoutPage.ts")
+        )
       );
     });
 

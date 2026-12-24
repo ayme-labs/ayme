@@ -85,9 +85,11 @@ const placeOf = ({ location }: PartialMessage) => {
   return `${known.join(":")}: `;
 };
 
-/** The circle of imports `file` is in while it loads: from it to the nearest
- * file that waits for it, and on to it as that file reached it. None when no
- * waiting file is behind its imports, or no import statement leads to it.
+/** The circle of imports `file` is in while it loads: from the first file that
+ * waits for it and is behind its imports, on to `file` as that file reached it,
+ * and back to one of them. So it names every waiting file that `file` can take
+ * a class from. None when no waiting file is behind its imports, or no import
+ * statement leads to it.
  *
  * Files load as their import statements lead to them from the entry, each
  * once those it imports have loaded, so the files on the way to `file` are
@@ -116,18 +118,16 @@ const importCircle = (
   const waiting = wayTo(entry!.entryPoint!)?.slice(0, -1);
   if (!waiting) return undefined;
 
-  // Widens as it is walked: each path from `file`, the shortest first.
-  const paths = [[file]];
-  const seen = new Set<string>();
-  for (const path of paths)
-    for (const next of importsOf(path.at(-1)!)) {
-      if (waiting.includes(next))
-        return [...path, ...waiting.slice(waiting.indexOf(next)), file];
-      if (seen.has(next)) continue;
-      seen.add(next);
-      paths.push([...path, next]);
-    }
-  return undefined;
+  // Widens as it is walked: the shortest path from `file` to each file.
+  const paths = new Map<string, readonly string[]>([[file, [file]]]);
+  for (const [name, path] of paths)
+    for (const next of importsOf(name))
+      if (!paths.has(next)) paths.set(next, [...path, next]);
+  const first = waiting.findIndex((name) => paths.has(name));
+  if (first === -1) return undefined;
+  const back = paths.get(waiting[first]!)!.slice(1);
+  const closes = back.findIndex((name) => waiting.includes(name));
+  return [...waiting.slice(first), file, ...back.slice(0, closes + 1)];
 };
 
 /** What to add to `cause`, which the built module threw as it loaded, when it
