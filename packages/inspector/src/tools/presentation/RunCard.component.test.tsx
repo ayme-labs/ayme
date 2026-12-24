@@ -240,6 +240,20 @@ describe("Run", () => {
     expect(onRun).toHaveBeenCalledOnce();
   });
 
+  it("lets a held Tab pass it", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.argumentsToggle.focus();
+    const focused = (locator: typeof card.runButton) =>
+      locator.evaluate((element) => element.matches(":focus"));
+
+    await userEvent.keyboard("{Tab}");
+    expect(await focused(card.runButton)).toBe(true);
+    await card.argumentsToggle.focus();
+    await userEvent.keyboard("{Tab>2/}");
+
+    expect(await focused(card.runButton)).toBe(false);
+  });
+
   it("keeps the focus while it is off for a run", async () => {
     const { card } = renderCard({ tool: clearList, underWay: [{}] });
 
@@ -1631,13 +1645,15 @@ describe("a rooted action, once the items on the page change", () => {
     expect(await card.goneItem.count()).toBe(0);
     // A screen reader can miss what a region says as the region appears.
     const region = card.root.getByRole("status", { name: "Picked instance" });
-    expect(await region.count()).toBe(1);
+    const width = async () => (await region.boundingBox())!.width;
+    expect(await width()).toBeLessThanOrEqual(1);
 
     change({ items: [milk, jamSecond] });
 
     await expect
       .poll(() => card.goneItem.textContent())
       .toBe("Eggs is no longer on the page. Pick another instance.");
+    expect(await width()).toBeGreaterThan(100);
     expect(await card.pickedItem.count()).toBe(0);
     expect(await card.runButton.isDisabled()).toBe(true);
     expect(await card.runButton.getAttribute("title")).toBe(

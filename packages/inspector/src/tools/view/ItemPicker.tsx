@@ -61,15 +61,7 @@ export function ItemPicker({
           No items are on the page.
         </p>
       )}
-      {/* Always there, since a screen reader can miss what a live region says
-      as it appears. */}
-      <div
-        role="status"
-        aria-label="Picked instance"
-        className={cn(!goneItem && "sr-only")}
-      >
-        <GoneItem item={goneItem} items={items} />
-      </div>
+      <GoneItem item={goneItem} items={items} />
     </div>
   );
 }
@@ -131,16 +123,29 @@ function GoneItem({
   item: CollectionItem | undefined;
   items: readonly CollectionItem[];
 }) {
-  if (!item) return null;
+  return (
+    // Always there, since a screen reader can miss what a live region says as
+    // it appears. Empty, it takes no gap in the picker.
+    <div
+      role="status"
+      aria-label="Picked instance"
+      className={cn(!item && "sr-only")}
+    >
+      {item && (
+        <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
+          {goneText(item, items)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function goneText(item: CollectionItem, items: readonly CollectionItem[]) {
   const name = item.label || item.name;
   const lookalike = items.some((listed) =>
     item.label ? listed.label === item.label : listed.name === item.name
   );
-  return (
-    <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
-      {lookalike
-        ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
-        : `${name} is no longer on the page. Pick another instance.`}
-    </p>
-  );
+  return lookalike
+    ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
+    : `${name} is no longer on the page. Pick another instance.`;
 }
