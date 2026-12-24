@@ -133,6 +133,13 @@ it("a failed Run the Session has no note on is answered with its error alone", (
 it("says why the browser refused a URL only when it does not get the config's baseURL", () => {
   const both = ["baseURL", "locateOnlyVisible"];
   expect(refusedUrlNote(both, false)).toBe(BASE_URL_UNAPPLIED);
+  expect(refusedUrlNote(both, false, ["locateOnlyVisible"])).toBe(
+    BASE_URL_UNAPPLIED
+  );
+  // ayme open would not apply it either.
+  expect(refusedUrlNote(both, false, ["baseURL"])).toBe(
+    "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL."
+  );
   expect(refusedUrlNote(both, true)).toBe(
     "Your Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs."
   );

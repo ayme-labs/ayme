@@ -65,11 +65,7 @@ const goneFrom = (playwrightBrowser: Browser) =>
 const opened = (
   found: ProjectPlaywright,
   { url, headed }: { readonly url?: string; readonly headed: boolean },
-  {
-    baseURL,
-    locateOnlyVisible,
-    disagreed: unapplied = [],
-  }: SessionPlaywrightSettings
+  { baseURL, locateOnlyVisible, disagreed = [] }: SessionPlaywrightSettings
 ) =>
   Effect.gen(function* () {
     const profile = yield* profileFolder;
@@ -98,12 +94,12 @@ const opened = (
     if (url !== undefined)
       yield* Effect.tryPromise({
         try: () => page.goto(url, { waitUntil: "commit" }),
-        catch: urlNotLoaded(url, unapplied),
+        catch: urlNotLoaded(url, disagreed),
       });
     return {
       playwrightBrowser,
       address: yield* devToolsAddress(profile, goneFrom(playwrightBrowser)),
-      unapplied,
+      unapplied: disagreed,
     };
   });
 
@@ -166,6 +162,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         return {
           address,
           unapplied,
+          disagreed: settings.disagreed ?? [],
           refusedUrlIn: navigatedToInvalidUrl,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build

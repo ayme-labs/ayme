@@ -195,16 +195,21 @@ const notAppliedOnJoin = (unapplied: readonly string[]) =>
 
 /** Why a Run failed when its browser refused a URL that is not a whole
  * one, on a browser, `opened` by ayme or joined, that does not get the
- * `unapplied` options: none unless the config's baseURL is one of them. A
- * Run's Caller reads it after the error, and the Inspector under it. */
+ * `unapplied` options: none unless the config's baseURL is one of them. It
+ * leaves out ayme open when the Playwright projects `disagreed` on baseURL,
+ * as ayme open does not apply it then. A Run's Caller reads it after the
+ * error, and the Inspector under it. */
 export const refusedUrlNote = (
   unapplied: readonly string[],
-  opened: boolean
+  opened: boolean,
+  disagreed: readonly string[] = []
 ): string | undefined => {
   if (!unapplied.includes("baseURL")) return undefined;
-  return opened
-    ? notAppliedOnOpen(["baseURL"])
-    : `${notAppliedOnJoin(["baseURL"])} Use a full URL, or start the Session with ayme open.`;
+  if (opened) return notAppliedOnOpen(["baseURL"]);
+  const orOpen = disagreed.includes("baseURL")
+    ? ""
+    : ", or start the Session with ayme open";
+  return `${notAppliedOnJoin(["baseURL"])} Use a full URL${orOpen}.`;
 };
 
 /** The answer to the command that started the Session named `name` on a

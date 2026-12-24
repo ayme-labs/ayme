@@ -79,6 +79,7 @@ it("for a browser ayme joins, takes a base URL and locateOnlyVisible the Playwri
     testIdAttribute: "data-testid",
     baseURL: "http://localhost:3000",
     locateOnlyVisible: true,
+    disagreed: ["baseURL", "locateOnlyVisible"],
     actionTimeout: 5_000,
     navigationTimeout: 60_000,
   });

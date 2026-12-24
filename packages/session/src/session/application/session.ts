@@ -655,7 +655,7 @@ const runNoteOf = (
   held: HeldBrowser,
   opened: boolean
 ): RunNoteOf | undefined => {
-  const note = refusedUrlNote(held.unapplied, opened);
+  const note = refusedUrlNote(held.unapplied, opened, held.disagreed);
   return note === undefined
     ? undefined
     : (error) => (held.refusedUrlIn(error) ? note : undefined);

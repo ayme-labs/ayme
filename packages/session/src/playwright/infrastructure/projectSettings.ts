@@ -22,8 +22,8 @@ export type SessionPlaywrightSettings = {
   readonly testIdAttribute?: string;
   readonly baseURL?: string;
   readonly locateOnlyVisible?: boolean;
-  /** The options left out for a browser ayme opens, as the config's
-   * Playwright projects disagree on them. */
+  /** The options the config's Playwright projects disagree on, left out for
+   * a browser ayme opens. */
   readonly disagreed?: readonly string[];
   readonly actionTimeout: number;
   readonly navigationTimeout: number;

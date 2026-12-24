@@ -412,10 +412,11 @@ A Session started with `ayme open` resolves a relative URL against the
 Playwright Test config's `baseURL` when the config's Playwright projects agree
 on it, but one started with `ayme attach` cannot, and no Session runs an
 action with the config's fixtures or login. So `page.goto("/projects")` works
-in a test and fails in a Session on an attached browser. In an ayme Page Object, an action that navigates goes to a full URL,
-such as `new URL("/projects", this.page.url())`, so that it works in both, and
-a login the action needs is set up with your browser automation before the
-call.
+in a test, and fails in a Session on an attached browser or when those projects
+disagree. In an ayme Page Object, an action that navigates goes to a full URL,
+such as `new URL("/projects", this.page.url())`, so that it works in a test and
+in every Session, and a login the action needs is set up with your browser
+automation before the call.
 
 ## Return where the user continues
 

@@ -17,8 +17,9 @@ export type PlaywrightSettings = {
   locateOnlyVisible?: boolean;
 };
 
-/** The settings read from a config. `disagreed` names those left out as the
- * projects disagree on them; absent when there are none. */
+/** The settings read from a config. `disagreed` names those the projects
+ * disagree on, which are left out unless the read is for a browser ayme
+ * joins; absent when there are none. */
 export type ReadPlaywrightSettings = PlaywrightSettings & {
   disagreed?: readonly (keyof PlaywrightSettings)[];
 };
@@ -322,7 +323,7 @@ function selectPlaywrightSettings(
 
   const common = projects[0]!.settings;
   const disagreed = SUPPORTED_SETTING_KEYS.filter((key) =>
-    projects.some((project) => project.settings[key] !== common[key])
+    projects.some(({ settings }) => differs(settings[key], common[key]))
   );
   // ayme 0.5.0 did not read the settings a joined browser does not get, so
   // projects that disagree on one must still start.
@@ -337,10 +338,15 @@ function selectPlaywrightSettings(
     {},
     ...projects.map((project) => project.settings)
   );
-  if (joining || disagreed.length === 0) return settings;
-  for (const key of disagreed) delete settings[key];
+  if (disagreed.length === 0) return settings;
+  if (!joining) for (const key of disagreed) delete settings[key];
   return { ...settings, disagreed };
 }
+
+/** Whether two projects' values of a setting differ. An empty string, which
+ * only `baseURL` can be, is none: Playwright resolves nothing against it. */
+const differs = (one: unknown, other: unknown) =>
+  (one === "" ? undefined : one) !== (other === "" ? undefined : other);
 
 /** `settings` without a `locateOnlyVisible` of false, Playwright's default,
  * so a project that states it agrees with one that leaves it out. */

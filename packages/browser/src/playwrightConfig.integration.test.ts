@@ -195,7 +195,20 @@ it("for a browser ayme joins, needs the projects to agree only on the settings i
     actionTimeout: 1_000,
     baseURL: "http://localhost:3000",
     locateOnlyVisible: true,
+    disagreed: ["baseURL", "locateOnlyVisible"],
   });
+});
+
+it("takes an empty baseURL in one project and none in another as agreeing, as neither has one", async () => {
+  const config = join(folder, "playwright.config.ts");
+  await writeFile(config, "");
+  await installLoader({}, [
+    { project: { name: "chromium", use: { baseURL: "" } } },
+    { project: { name: "firefox" } },
+  ]);
+
+  const settings = await playwrightConfigSettings(config, folder);
+  expect(settings).not.toHaveProperty("disagreed");
 });
 
 it.each([
