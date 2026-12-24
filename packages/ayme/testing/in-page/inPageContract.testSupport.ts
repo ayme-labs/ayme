@@ -1588,5 +1588,24 @@ export function inPageContract(lane: InPageLane) {
       );
       expect(await inPageOf.mint(page.locator("#none"))).toEqual([]);
     });
+
+    it("pin() gives each element a ref that names it however a capture renames it, and nothing once it left", async () => {
+      const page = await lane.newPage();
+      await setBody(page, '<button id="b" aria-label="Old">x</button>');
+      const inPageOf = lane.createHost(page).inPage(page);
+      const [pinned] = await inPageOf.pin(page.locator("#b"));
+      await inPageOf.capture();
+      await page.evaluate(
+        'document.querySelector("#b").setAttribute("aria-label", "New")'
+      );
+      await inPageOf.capture();
+
+      expect(await inPageOf.pin(page.locator("#b"))).toEqual([pinned]);
+      expect(await page.locator(`ayme-ref=${pinned}`).getAttribute("id")).toBe(
+        "b"
+      );
+      await page.evaluate('document.querySelector("#b").remove()');
+      expect(await page.locator(`ayme-ref=${pinned}`).count()).toBe(0);
+    });
   });
 }

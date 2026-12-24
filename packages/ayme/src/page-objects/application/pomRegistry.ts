@@ -431,7 +431,7 @@ export function createPomRegistry(
     // failures are.
     const clashes = sameNamedClashes();
     const read = await readTree(
-      driver,
+      driver.reading(),
       [...registeredPoms],
       pageObjectIds,
       capture,
@@ -468,7 +468,7 @@ export function createPomRegistry(
   async function listRegisteredPomTargets(): Promise<RegisteredPomTarget[]> {
     await driver.probed();
     return resolveTargets(
-      driver,
+      driver.reading(),
       [...registeredPoms].flatMap((registration) => registration.targetSources)
     );
   }
