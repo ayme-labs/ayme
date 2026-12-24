@@ -172,70 +172,52 @@ it("counts a column in the UTF-8 bytes before it, as esbuild does", () => {
   ).toMatchObject({ column: 5 });
 });
 
-describe("the advice on a class that loaded before the class it extends", () => {
-  /** A built module of files that load in the order given, each with what it
-   * imports, and a package. index.ts has no code. As esbuild writes it, the
-   * imports of packages come before all code, and those of the first file
-   * that has code share one name with it. */
-  const built = (
-    files: Record<string, readonly string[]>,
-    kind: "import-statement" | "dynamic-import" = "import-statement"
-  ) => {
-    const names = Object.keys(files);
-    const [first, ...rest] = names.filter((name) => name !== "index.ts");
-    return {
-      code: [
-        ...names
-          .filter((name) => name !== first)
-          .map((name) => `// ${name}\nimport "a-package";\n`),
-        `// ${first}\nimport "a-package";\ncode();\n`,
-        ...rest.map((name) => `// ${name}\ncode();\n`),
-      ].join("\n"),
-      metafile: {
-        inputs: Object.fromEntries(
-          Object.entries(files).map(([name, imports]) => [
-            name,
-            { bytes: 1, imports: imports.map((path) => ({ path, kind })) },
-          ])
-        ),
+describe("the advice on a class that extends undefined", () => {
+  // The circles it names are tested on real builds, in
+  // nodeBuild.integration.test.ts.
+  const imports = (...paths: string[]) => ({
+    bytes: 1,
+    imports: paths.map((path) => ({ path, kind: "import-statement" as const })),
+  });
+  const metafile = {
+    inputs: {
+      "Shop.ts": imports("Base.ts"),
+      "Base.ts": imports("Cart.ts"),
+      "Cart.ts": imports("Base.ts"),
+    },
+    outputs: {
+      "page-objects.mjs": {
+        ...{ bytes: 1, inputs: {}, imports: [], exports: [] },
+        entryPoint: "Shop.ts",
       },
-    };
+    },
   };
-  const thrown = (file: string, message = "Class extends value undefined") => {
+  const thrown = (frame: string, message = "Class extends value undefined") => {
     const error = new TypeError(message);
-    error.stack = `TypeError: ${message}\n    at <anonymous> (${join("/app", file)}:5:8)\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)`;
+    error.stack = `TypeError: ${message}\n${frame}\n    at run (node:internal:5:1)`;
     return error;
   };
-  const CIRCLE = {
-    "index.ts": ["Base.ts", "Cart.ts"],
-    "Cart.ts": ["Base.ts"],
-    "Base.ts": ["index.ts"],
-  };
+  const inFile = (name: string) =>
+    `    at <anonymous> (${join("/app", name)}:5:8)`;
+  const advice = (cause: unknown) => circleAdvice(cause, metafile, "/app");
 
-  it("names the circle through the base, not a shorter one through a file that had loaded", () => {
-    const files = { "Part.ts": ["Cart.ts"], ...CIRCLE };
-    files["Cart.ts"] = ["Part.ts", "Base.ts"];
-
-    expect(circleAdvice(thrown("Cart.ts"), built(files), "/app")).toContain(
-      ": Cart.ts → Base.ts → index.ts → Cart.ts. "
+  it("names the circle of the file it threw in", () => {
+    expect(advice(thrown(inFile("Cart.ts")))).toContain(
+      ": Cart.ts → Base.ts → Cart.ts. "
     );
   });
 
+  const stackless = new TypeError("Class extends value undefined");
+  delete stackless.stack;
   it.each([
-    ["the error is another", thrown("Cart.ts", "boom"), built(CIRCLE)],
-    ["the value thrown is no error", "boom", built(CIRCLE)],
-    ["the stack names no file of the build", thrown("Shop.ts"), built(CIRCLE)],
+    ["the error is another", thrown(inFile("Cart.ts"), "boom")],
+    ["the value thrown is no error", "boom"],
+    ["the error has no stack", stackless],
     [
-      "no imports go in a circle",
-      thrown("Cart.ts"),
-      built({ "Cart.ts": ["Base.ts"], "Base.ts": [] }),
+      "it threw outside the build, though a file of it is further up",
+      thrown(`    at node_modules/ui/index.js:1:1\n${inFile("Cart.ts")}`),
     ],
-    [
-      "the circle has an import() in it",
-      thrown("Cart.ts"),
-      built(CIRCLE, "dynamic-import"),
-    ],
-  ])("is none when %s", (_, cause, module) => {
-    expect(circleAdvice(cause, module, "/app")).toBe("");
+  ])("is none when %s", (_, cause) => {
+    expect(advice(cause)).toBe("");
   });
 });

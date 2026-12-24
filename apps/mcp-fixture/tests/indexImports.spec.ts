@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { expect, test } from "./aymeCommand";
 
 // A base page that takes its parts from an index file, as many projects have
-// it. Each part has another name there than its class has, and the index also
-// lists the pages that extend the base page, which then load before it, so
-// only the real compiler, bundle and Node together show that the page's parts
-// are found past the index, and that the start says so.
+// it. Each part has another name there than its class has, and the first index
+// also lists the pages that extend the base page, which then load before it.
+// Only the real compiler, bundle and Node together show that the parts are
+// found, as written or past the index.
 
 const model = (className: string, exported: string) => `
 import { ayme } from "@ayme-dev/ayme";
@@ -76,22 +76,37 @@ export default [ShopPage];
 `,
 };
 
-test("ayme open runs a page whose base page takes its parts from an index file that lists the page too", async ({
-  ayme,
-  project,
-  baseURL,
-}) => {
-  for (const [name, text] of Object.entries(FILES))
-    await writeFile(join(project, "ayme", name), text);
+const PARTS_ONLY = `export { default as Heading } from "./Heading";
+export { Region } from "./BasketRegion";
+export * from "./fixtures";
+`;
+const SKIPPED = "skipped the index files";
 
-  const opened = await ayme("open", `${baseURL}/shop.html`);
-  expect(opened).toMatchObject({ code: 0, stderr: "" });
-  expect(opened.stdout).toContain(
-    "\nThe Page Objects work, but only because ayme skipped the index files they import from. As written, they fail: "
-  );
+for (const [name, files, skipped] of [
+  ["lists the page too, and says it skipped the index", FILES, true],
+  [
+    "also lists a fixture, without a word",
+    { ...FILES, "pom/index.ts": PARTS_ONLY },
+    false,
+  ],
+] as const)
+  test(`ayme open runs a page whose base page takes its parts from an index file that ${name}`, async ({
+    ayme,
+    project,
+    baseURL,
+  }) => {
+    for (const [file, text] of Object.entries(files))
+      await writeFile(join(project, "ayme", file), text);
 
-  const { stdout } = await ayme("page-objects");
-  expect(stdout).not.toContain("skipped the index files");
-  expect(stdout).toContain("heading: Heading po1");
-  expect(stdout).toContain("basket: BasketRegion po2");
-});
+    const opened = await ayme("open", `${baseURL}/shop.html`);
+    expect(opened).toMatchObject({ code: 0, stderr: "" });
+    expect(opened.stdout.includes(SKIPPED)).toBe(skipped);
+
+    const { stdout } = await ayme("page-objects");
+    expect(stdout).not.toContain(SKIPPED);
+    expect(stdout).toContain("heading: Heading po1");
+    expect(stdout).toContain("basket: BasketRegion po2");
+    expect(
+      await ayme("call", "Heading.read", "--params", '{"id":"po1"}')
+    ).toMatchObject({ code: 0, stdout: expect.stringContaining("Shop") });
+  });

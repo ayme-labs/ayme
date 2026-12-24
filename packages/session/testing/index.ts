@@ -91,7 +91,7 @@ export interface ScriptedBrowser extends ScriptedTab {
   /** The source can no longer be watched, for `reason`; it can again once
    * it is undefined. */
   loseWatch(reason: string | undefined): void;
-  /** The builds finished from here on work only past the project's index
+  /** The builds finished from here on load only past the project's index
    * files, and failed as written for `asWritten`; they work as written once
    * it is undefined. */
   skipIndexFiles(asWritten: SessionStartError | undefined): void;

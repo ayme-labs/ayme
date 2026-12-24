@@ -341,12 +341,12 @@ export const openSession = (
         Effect.gen(function* () {
           if (!(yield* Deferred.isDone(ending)))
             return opened
-              ? openedAnswer(held.address, name, rebuilds.startNote)
+              ? openedAnswer(held.address, name, rebuilds.startSkipped)
               : joinedAnswer(
                   held.address,
                   name,
                   held.unapplied,
-                  rebuilds.startNote
+                  rebuilds.startSkipped
                 );
           return failed(endedAtStart(yield* Deferred.await(ended)));
         })

@@ -16,7 +16,6 @@ import {
   circleAdvice,
   compileErrors,
   pageObjectClasses,
-  type BuiltModule,
   type PomDiagnostic,
 } from "./builtEntry";
 import { ENTRY, projectAyme, type ProjectAyme } from "./projectAyme";
@@ -388,9 +387,13 @@ const notWritten = (entry: string, folder: string, cause: unknown) =>
     `ayme could not write the built Page Objects of ${entry} to a file in ${folder}: ${cause instanceof Error ? cause.message : String(cause)}`
   );
 
-/** Imports `built` as an ES module, from a file of its own that is removed
+/** Imports `code` as an ES module, from a file of its own that is removed
  * once it loaded. */
-const load = (built: BuiltModule, entry: string, projectDir: string) =>
+const load = (
+  { code, metafile }: { code: string; metafile: esbuild.Metafile },
+  entry: string,
+  projectDir: string
+) =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => mkdtemp(join(tmpdir(), "ayme-page-objects-")),
@@ -400,7 +403,7 @@ const load = (built: BuiltModule, entry: string, projectDir: string) =>
       Effect.tryPromise({
         try: async () => {
           const file = join(folder, "page-objects.mjs");
-          await writeFile(file, built.code);
+          await writeFile(file, code);
           return file;
         },
         catch: (cause) => notWritten(entry, folder, cause),
@@ -409,7 +412,7 @@ const load = (built: BuiltModule, entry: string, projectDir: string) =>
           importFile<{ default?: unknown }>(
             file,
             `The Page Objects of ${entry}`,
-            (cause) => circleAdvice(cause, built, projectDir)
+            (cause) => circleAdvice(cause, metafile, projectDir)
           )
         )
       ),
@@ -424,8 +427,8 @@ const load = (built: BuiltModule, entry: string, projectDir: string) =>
  * load outside Playwright Test, or be a subclass of the class that imports the
  * index, which then loads before its base. Never past them at once: an index
  * can also be what loads classes that import each other in an order that works.
- * When both fail, the reason is that of the files as written. Told by
- * `skipped` when it works only past the index files, with that reason.
+ * When both fail, the reason is that of the files as written. When only the
+ * second try works, `skipped` hears that reason.
  */
 const buildAndLoad = (
   entry: string,
@@ -463,7 +466,7 @@ const buildAndLoad = (
 /** Builds the project's Page Objects for Node and loads them, with the
  * project's own `@ayme-dev/ayme`; `reads` hears of each file of the
  * project the build reads, and `skipped` why the files failed as written, when
- * they work only past the index files. */
+ * they load only past the index files. */
 const buildForNode = (
   { entry, compiler, nodeHost }: ProjectAyme,
   projectDir: string,

@@ -43,10 +43,10 @@ const onOneLine = ({ first, message }: SessionStartError) =>
 export const rebuildFailedLine = (error: SessionStartError) =>
   `Page Object rebuild failed. Keeping the current Page Objects. ${onOneLine(error)}`;
 
-/** The line on Page Objects that work only past their index files, for
+/** The line on Page Objects that load only past their index files, for
  * `asWritten`, why they failed as written. */
 export const indexFilesSkippedLine = (asWritten: SessionStartError) =>
-  `The Page Objects work, but only because ayme skipped the index files they import from. As written, they fail: ${onOneLine(asWritten)}`;
+  `The Page Objects loaded, but only because ayme skipped the index files they import from. As written, they fail: ${onOneLine(asWritten)}`;
 
 /** The build line while a Tab could not take the last good build it was
  * handed, for `reason`. */
@@ -58,21 +58,29 @@ export const swapRefusedLine = (reason: string) =>
 export const unwatchedLine = (reason: string) =>
   `The Page Objects' source cannot be watched, so an edit may not be rebuilt. ${firstLine(reason)}`;
 
-/** `answer`, a listing's or the reason it read no page, with `line`, the
- * build line, after its Tab line, in its text and its data alike. An
+/** What a listing says of the build, by the name its data gives it:
+ * `buildFailing` for what keeps the Tab from the source as it is, and
+ * `indexFilesSkipped` for {@link indexFilesSkippedLine}, since that build
+ * works. */
+export type BuildLine =
+  { readonly buildFailing: string } | { readonly indexFilesSkipped: string };
+
+/** `answer`, a listing's or the reason it read no page, with `buildLine`
+ * after its Tab line, in its text and its data alike. An
  * answer without a Tab line, such as "no tab is open", gets none, since the
  * line describes the Page Objects a Tab shows. */
 export function withBuildLine(
   answer: SessionAnswer,
-  line: string | undefined
+  buildLine: BuildLine | undefined
 ): SessionAnswer {
-  if (line === undefined || !isTabLine(answer.text)) return answer;
+  if (buildLine === undefined || !isTabLine(answer.text)) return answer;
+  const [line] = Object.values(buildLine) as [string];
   const text = afterTabLine(answer.text, line);
   return answer.ok
     ? {
         ...answer,
         text,
-        data: { ...(answer.data as object), buildFailing: line },
+        data: { ...(answer.data as object), ...buildLine },
       }
     : { ...answer, text };
 }
@@ -173,20 +181,20 @@ export const pageObjectsAnswer = (
 });
 
 /** The answer to the command that started the Session named `name` on a
- * browser ayme opened, with `buildNote`, what there is to say of the build
- * of its Page Objects. */
+ * browser ayme opened, with `indexFilesSkipped`, the line
+ * {@link indexFilesSkippedLine} when its Page Objects have one. */
 export const openedAnswer = (
   address: string,
   name: string,
-  buildNote?: string
+  indexFilesSkipped?: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     `A Session started on a new browser at ${address}.`,
-    ...(buildNote === undefined ? [] : [buildNote]),
+    ...(indexFilesSkipped === undefined ? [] : [indexFilesSkipped]),
     `Connect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
   ].join("\n"),
-  data: { address },
+  data: { address, indexFilesSkipped },
 });
 
 /** That a browser ayme joined does not get the `unapplied` options of the
@@ -207,21 +215,21 @@ export const refusedUrlNote = (
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
- * project's Playwright config, with `buildNote` as {@link openedAnswer}. */
+ * project's Playwright config, with `indexFilesSkipped` as {@link openedAnswer}. */
 export const joinedAnswer = (
   address: string,
   name: string,
   unapplied: readonly string[],
-  buildNote?: string
+  indexFilesSkipped?: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     `A Session started on the browser at ${address}.`,
-    ...(buildNote === undefined ? [] : [buildNote]),
+    ...(indexFilesSkipped === undefined ? [] : [indexFilesSkipped]),
     ...(unapplied.length === 0 ? [] : [notAppliedOnJoin(unapplied)]),
     `${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
   ].join("\n"),
-  data: { address },
+  data: { address, indexFilesSkipped },
 });
 
 /** Why `ayme detach` is refused on the Session named `name`, whose browser

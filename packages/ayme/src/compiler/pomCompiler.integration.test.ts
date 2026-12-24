@@ -159,6 +159,9 @@ describe("createPomCompiler", () => {
   });
 
   describe("an import through an index file", () => {
+    const page = fixture("indexFiles/written");
+    afterEach(() => fs.rmSync(page, { force: true }));
+
     /** The imports of project files in the JavaScript of a page that starts
      * with `imports` and uses each of `used`. */
     const importsOf = (
@@ -166,16 +169,12 @@ describe("createPomCompiler", () => {
       used: readonly string[],
       skipIndexFiles?: boolean
     ) => {
-      const fileName = fixture("indexFiles/page");
-      const text = source(fileName).replace(
-        'import { Header } from "./index";',
-        imports
-      );
-      const { code } = createPomCompiler({ tsconfigPath }).compile(
-        fileName,
-        `${text}\nexport const used = [${used.join(", ")}];\n`,
-        { emit: "js", skipIndexFiles }
-      )!;
+      const text = `import { ayme } from "@ayme-dev/ayme";\n${imports}\n\n@ayme\nexport class IndexPage {}\nexport const used = [${used.join(", ")}];\n`;
+      fs.writeFileSync(page, text);
+      const { code } = createPomCompiler({ tsconfigPath }).compile(page, text, {
+        emit: "js",
+        skipIndexFiles,
+      })!;
       return code.split("\n").filter((line) => /^import .*"\.\//.test(line));
     };
 
@@ -195,7 +194,7 @@ describe("createPomCompiler", () => {
       ).toEqual([
         'import { Button as Button } from "./SubmitButton.ts";',
         'import { default as Header } from "./Header.ts";',
-        'import { Row as Item, firstRow as firstRow } from "./rows.ts";',
+        'import { Row as Item, firstRow as firstRow } from "./table/rows.ts";',
       ]);
     });
 
@@ -224,6 +223,11 @@ describe("createPomCompiler", () => {
         "a name of it does not exist",
         'import { Header, Gone } from "./index";',
         ["Header", "Gone"],
+      ],
+      [
+        "it takes a default export too",
+        'import index, { Header } from "./index";',
+        ["index", "Header"],
       ],
       ["it takes the whole index", 'import * as all from "./index";', ["all"]],
       ["it is for side effects", 'import "./index";', []],
@@ -315,13 +319,14 @@ describe("createPomCompiler", () => {
   });
 
   it("leaves a module that declares no Page Object Model alone", () => {
-    expect(
-      createPomCompiler().compile(
-        "/project/src/page.ts",
-        "export const page = 1;\n",
-        { emit: "js" }
-      )
-    ).toBeNull();
+    const compiler = createPomCompiler();
+    const compile = () =>
+      compiler.compile("/project/src/page.ts", "export const page = 1;\n", {
+        emit: "js",
+        onDependencies: () => {},
+      });
+
+    expect([compile(), compile()]).toEqual([null, null]);
   });
 
   it("transpiles any module to JavaScript", () => {
@@ -456,6 +461,42 @@ describe("createPomCompiler", () => {
 
       compiler.invalidate();
       expect(compile()).toContain('"toolName":"Page.publish"');
+    });
+
+    it("tells the files a module reads each time, and looks for them only after invalidate", () => {
+      const page = writeProject("save");
+      const compiler = createPomCompiler({ tsconfigPath });
+      const read = () => {
+        let told: readonly string[] = [];
+        const compiled = compiler.compile(page, source(page), {
+          emit: "js",
+          onDependencies: (files) => (told = files),
+        });
+        expect(told).toEqual(compiled!.dependencies);
+        return told.filter((file) => file.startsWith(path.dirname(page)));
+      };
+      const base = path.join(path.dirname(page), "base.ts");
+      const extra = path.join(path.dirname(page), "extra.ts");
+      expect(read()).toEqual([base, page]);
+
+      fs.writeFileSync(extra, "export {};\n");
+      fs.appendFileSync(base, 'import "./extra";\n');
+      expect(read()).toEqual([base, page]);
+
+      compiler.invalidate();
+      expect(read()).toEqual([base, extra, page]);
+    });
+
+    it("compiles an edited module as it now is", () => {
+      const page = writeProject("save");
+      const compiler = createPomCompiler({ tsconfigPath });
+      const compile = (text: string) =>
+        compiler.compile(page, text, { emit: "ts" })?.code;
+      compile(source(page));
+
+      expect(compile(`${source(page)}export const edited = 1;\n`)).toContain(
+        "edited"
+      );
     });
   });
 });

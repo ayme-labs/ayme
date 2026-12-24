@@ -16,65 +16,63 @@ export function ownFileImports(
   fileName: string,
   program: TypeScript.Program
 ): TypeScript.TransformerFactory<TypeScript.SourceFile> {
+  const { factory, SymbolFlags } = ts;
   const checker = program.getTypeChecker();
-  const exportsOf = (file: TypeScript.SourceFile | undefined) => {
-    const module = file && checker.getSymbolAtLocation(file);
-    return module ? checker.getExportsOfModule(module) : [];
-  };
+  const imported = checker.getSymbolsInScope(
+    program.getSourceFile(fileName)!,
+    SymbolFlags.Alias
+  );
   const declared = (symbol: TypeScript.Symbol) =>
-    symbol.flags & ts.SymbolFlags.Alias
+    symbol.flags & SymbolFlags.Alias
       ? checker.getAliasedSymbol(symbol)
       : symbol;
 
+  /** The project's file that declares the import `name`, and the export it
+   * has there. */
+  const ownExport = (name: string) => {
+    // The module also imports what registers it, which its file does not.
+    const symbol = imported.find((symbol) => symbol.name === name);
+    const target = symbol && declared(symbol);
+    const file = target?.valueDeclaration?.getSourceFile();
+    if (
+      !file ||
+      file.isDeclarationFile ||
+      program.isSourceFileFromExternalLibrary(file)
+    )
+      return undefined;
+    const exported = checker
+      .getExportsOfModule(checker.getSymbolAtLocation(file)!)
+      .find((symbol) => declared(symbol) === target);
+    return exported && { file: file.fileName, name: exported.name };
+  };
+
   const importsOf = (statement: TypeScript.Statement) => {
-    const names =
-      ts.isImportDeclaration(statement) &&
-      ts.isStringLiteral(statement.moduleSpecifier) &&
-      !statement.importClause?.name &&
-      statement.importClause?.namedBindings;
+    const clause = ts.isImportDeclaration(statement) && statement.importClause;
+    const names = clause && !clause.name && clause.namedBindings;
     if (!names || !ts.isNamedImports(names)) return [statement];
 
-    const { resolvedModule } = ts.resolveModuleName(
-      statement.moduleSpecifier.text,
-      fileName,
-      program.getCompilerOptions(),
-      ts.sys
-    );
-    const imported = exportsOf(
-      resolvedModule && program.getSourceFile(resolvedModule.resolvedFileName)
-    );
     const byFile = new Map<string, TypeScript.ImportSpecifier[]>();
-    for (const element of names.elements) {
-      const name = (element.propertyName ?? element.name).text;
-      const symbol = imported.find((symbol) => symbol.name === name);
-      const target = symbol && declared(symbol);
-      const file = target?.valueDeclaration?.getSourceFile();
-      const exported = exportsOf(file).find(
-        (symbol) => declared(symbol) === target
-      );
-      if (
-        !file ||
-        !exported ||
-        file.isDeclarationFile ||
-        program.isSourceFileFromExternalLibrary(file)
-      )
-        return [statement];
-      const own = ts.factory.createImportSpecifier(
-        false,
-        ts.factory.createIdentifier(exported.name),
-        element.name
-      );
-      byFile.set(file.fileName, [...(byFile.get(file.fileName) ?? []), own]);
+    for (const { name } of names.elements) {
+      const own = ownExport(name.text);
+      if (!own) return [statement];
+      byFile.set(own.file, [
+        ...(byFile.get(own.file) ?? []),
+        factory.createImportSpecifier(
+          false,
+          factory.createIdentifier(own.name),
+          name
+        ),
+      ]);
     }
     return [...byFile].map(([file, elements]) =>
-      ts.factory.createImportDeclaration(
+      factory.createImportDeclaration(
         undefined,
-        ts.factory.createImportClause(
+        factory.createImportClause(
           false,
           undefined,
-          ts.factory.createNamedImports(elements)
+          factory.createNamedImports(elements)
         ),
-        ts.factory.createStringLiteral(
+        factory.createStringLiteral(
           `./${path.relative(path.dirname(fileName), file).split(path.sep).join("/")}`
         )
       )
@@ -82,5 +80,5 @@ export function ownFileImports(
   };
 
   return () => (file) =>
-    ts.factory.updateSourceFile(file, file.statements.flatMap(importsOf));
+    factory.updateSourceFile(file, file.statements.flatMap(importsOf));
 }

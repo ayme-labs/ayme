@@ -631,14 +631,14 @@ it("a listing says so after its Tab line while the source cannot be watched", as
 const CIRCLE =
   "The Page Objects of /app/ayme/page-objects.ts did not load: Class extends value undefined is not a constructor or null.";
 const SKIPPED =
-  "The Page Objects work, but only because ayme skipped the index files they import from. As written, they fail:";
+  "The Page Objects loaded, but only because ayme skipped the index files they import from. As written, they fail:";
 const asWritten = (message: string) => new SessionStartError(message);
 
 it.each([
   ["a new browser", opening],
   ["a running browser", { join: { cdp: "http://127.0.0.1:9222" } }],
 ] as const)(
-  "Page Objects that work only past their index files are said so once, with the reason, in the answer that starts a Session on %s",
+  "Page Objects that load only past their index files are said so once, with the reason, in the answer that starts a Session on %s",
   async (_, request) => {
     const { session, browser } = await startScriptedSession({
       ...request,
@@ -651,6 +651,9 @@ it.each([
     const lines = (await session.started).text.split("\n");
     expect(lines[1]).toBe(`${SKIPPED} ${CIRCLE}`);
     expect(lines).toHaveLength(3);
+    expect(await session.started).toMatchObject({
+      data: { indexFilesSkipped: `${SKIPPED} ${CIRCLE}` },
+    });
 
     expect((await session.ask({ tools: {} })).text).not.toContain(SKIPPED);
     await rebuilt(browser, EDITED);
@@ -659,7 +662,7 @@ it.each([
   }
 );
 
-it("a listing says after its Tab line that the Page Objects now work only past their index files, for a reason the start did not give", async () => {
+it("a listing says after its Tab line that the Page Objects now load only past their index files, for a reason the start did not give", async () => {
   const { session, browser } = await startScriptedSession({
     ...opening,
     heldBuild: true,
@@ -685,6 +688,49 @@ it("a listing says after its Tab line that the Page Objects now work only past t
   expect(await lineAfter(undefined, 3)).toBe(quiet);
   // Fixed since, so the start's word no longer covers it.
   expect(await lineAfter(CIRCLE, 4)).toBe(`${SKIPPED} ${CIRCLE}`);
+});
+
+it("a listing's data names the line on skipped index files as such, not as a failing build", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+  await session.ask({ tools: {} });
+  browser.skipIndexFiles(asWritten("No password is set."));
+  await rebuilt(browser, EDITED);
+  await browser.until(() => browser.swappedIn.length === 1);
+
+  const { data } = (await session.ask({ tools: {} })) as { data: object };
+  expect(data).toMatchObject({
+    indexFilesSkipped: `${SKIPPED} No password is set.`,
+  });
+  expect(data).not.toHaveProperty("buildFailing");
+});
+
+it("a listing does not repeat what the start said once an edit moved the place it names", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...opening,
+    heldBuild: true,
+  });
+  browser.show(shop);
+  const missing = (place: string) =>
+    new SessionStartError(
+      "It did not build.",
+      `ayme/pom/${place}: Could not resolve "./gone"`
+    );
+  browser.skipIndexFiles(missing("report.ts:1:17"));
+  browser.finishBuild();
+  await session.started;
+  await session.ask({ tools: {} });
+  const textWith = async (place: string, swaps: number) => {
+    browser.skipIndexFiles(missing(place));
+    await rebuilt(browser, Object.freeze({ built: place }));
+    await browser.until(() => browser.swappedIn.length === swaps);
+    return (await session.ask({ tools: {} })).text;
+  };
+
+  expect(await textWith("report.ts:12:35", 1)).not.toContain(SKIPPED);
+  expect(await textWith("prices.ts:12:3", 2)).toContain(
+    `${SKIPPED} ayme/pom/prices.ts:12:3: Could not resolve "./gone"`
+  );
 });
 
 it("a listing answered that a dialog is open leaves the Tab's turn, so a Swap comes while the dialog is still open", async () => {

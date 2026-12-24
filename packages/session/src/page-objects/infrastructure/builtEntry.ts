@@ -85,26 +85,44 @@ const placeOf = ({ location }: PartialMessage) => {
   return `${known.join(":")}: `;
 };
 
-/** A built module: its code, and what esbuild tells of its files. */
-export type BuiltModule = {
-  readonly code: string;
-  readonly metafile: Pick<Metafile, "inputs">;
-};
-
-/** The shortest circle of imports from `file` back to it, past the files
- * that `loaded` before it. */
+/** The circle of imports `file` is in while it loads: from it to the nearest
+ * file that waits for it, and on to it as that file reached it. None when no
+ * waiting file is behind its imports, or no import statement leads to it.
+ *
+ * Files load as their import statements lead to them from the entry, each
+ * once those it imports have loaded, so the files on the way to `file` are
+ * those that wait for it. */
 const importCircle = (
   file: string,
-  inputs: Metafile["inputs"],
-  loaded: readonly string[]
+  { inputs, outputs }: Metafile
 ): readonly string[] | undefined => {
-  const seen = new Set(loaded);
+  // An `import()` loads its file later.
+  const importsOf = (name: string) =>
+    inputs[name]?.imports
+      .filter(({ kind }) => kind === "import-statement")
+      .map(({ path }) => path) ?? [];
+
+  const reached = new Set<string>();
+  const wayTo = (from: string): readonly string[] | undefined => {
+    if (from === file) return [file];
+    reached.add(from);
+    for (const next of importsOf(from)) {
+      const way = reached.has(next) ? undefined : wayTo(next);
+      if (way) return [from, ...way];
+    }
+    return undefined;
+  };
+  const entry = Object.values(outputs).find(({ entryPoint }) => entryPoint);
+  const waiting = wayTo(entry!.entryPoint!)?.slice(0, -1);
+  if (!waiting) return undefined;
+
+  // Widens as it is walked: each path from `file`, the shortest first.
   const paths = [[file]];
+  const seen = new Set<string>();
   for (const path of paths)
-    for (const { path: next, kind } of inputs[path.at(-1)!]?.imports ?? []) {
-      // An `import()` loads its file later.
-      if (kind === "dynamic-import") continue;
-      if (next === file) return [...path, file];
+    for (const next of importsOf(path.at(-1)!)) {
+      if (waiting.includes(next))
+        return [...path, ...waiting.slice(waiting.indexOf(next)), file];
       if (seen.has(next)) continue;
       seen.add(next);
       paths.push([...path, next]);
@@ -112,13 +130,15 @@ const importCircle = (
   return undefined;
 };
 
-/** What to add to `cause`, which the built module threw as it loaded, when a
- * class in a circle of imports loaded before the class it extends: the files
- * of the circle, from `projectDir`, and how to break it. Nothing where Node
- * does not map stacks to the source, as it does in a Session's process. */
+/** What to add to `cause`, which the built module threw as it loaded, when it
+ * is a class that extends `undefined` in a file in a circle of imports: the
+ * files of the circle, from `projectDir`, and how to break it. Whether the
+ * class it extends is in one of them is for the reader to see, since it may
+ * be undefined for another reason. Nothing where Node does not map stacks to
+ * the source, as it does in a Session's process. */
 export const circleAdvice = (
   cause: unknown,
-  { code, metafile: { inputs } }: BuiltModule,
+  metafile: Metafile,
   projectDir: string
 ): string => {
   if (
@@ -126,23 +146,13 @@ export const circleAdvice = (
     !cause.message.startsWith("Class extends value undefined")
   )
     return "";
-  const files = Object.keys(inputs);
-  const [, threw = ""] = cause.stack?.split(/^\s+at /m) ?? [];
-  const file = files.find((name) =>
-    threw.includes(`${join(projectDir, name)}:`)
+  const threw = / at .+/.exec(String(cause.stack))?.[0];
+  const file = Object.keys(metafile.inputs).find((name) =>
+    threw?.includes(`${join(projectDir, name)}:`)
   );
-  if (file === undefined) return "";
-  // esbuild writes each file's name above its code, in the order they load.
-  // It writes the name above the file's imports of packages too, which it puts
-  // before all code and ends with an empty line. An index file has no code, so
-  // it is never among those loaded before.
-  const order = [
-    ...code.matchAll(/^\/\/ (.+)\n(?:import .*\n)*(?!import |\n)/gm),
-  ].map(([, name]) => name!);
-  const loaded = order.slice(0, order.indexOf(file));
-  const circle = importCircle(file, inputs, loaded);
+  const circle = file && importCircle(file, metafile);
   if (!circle) return "";
-  return `. ${file} loaded before the class it extends, because these files import each other: ${circle.join(" → ")}. Break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
+  return `. ${file} is in a circle of imports: ${circle.join(" → ")}. If the class it extends comes from another file of the circle, that file had not loaded yet. Then break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
 };
 
 /** The Page Object classes the built `entry` lists as its default

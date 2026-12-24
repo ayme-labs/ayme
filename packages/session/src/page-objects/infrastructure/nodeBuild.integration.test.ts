@@ -13,7 +13,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Effect, Fiber, Stream } from "effect";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { PageObjectsBuild } from "../../session/application";
 import type { NodePageObjects } from "./nodeBuild";
@@ -626,7 +634,15 @@ ${behind}`,
   it("that also lists the subclasses of the base page importing it does not stop the build", async () => {
     const { dir } = await project(shop("Header", "./index"));
 
-    expect(await names(dir)).toEqual(["ShopPage", "CartPage"]);
+    const { classes } = (await build(dir)) as unknown as {
+      classes: (new () => { make(): object })[];
+    };
+    expect(
+      classes.map((Page) => [Page.name, new Page().make().constructor.name])
+    ).toEqual([
+      ["ShopPage", "Header"],
+      ["CartPage", "Header"],
+    ]);
   });
 
   it.each([
@@ -711,18 +727,183 @@ ${behind}`,
     expect(await refusal(dir)).toBe(didNotLoad(dir, "No password is set."));
   });
 
-  it("names the files that import each other, and how to break the circle, when a page loads before its base", async () => {
+  describe("in a circle of imports with a page that extends undefined", () => {
     // As in a Session's process.
-    process.setSourceMapsEnabled(true);
-    onTestFinished(() => process.setSourceMapsEnabled(false));
-    const { dir } = await project(shop("CartPage", "./index"));
+    beforeEach(() => process.setSourceMapsEnabled(true));
+    afterEach(() => process.setSourceMapsEnabled(false));
 
-    expect(await refusal(dir)).toBe(
-      didNotLoad(
-        dir,
-        'Class extends value undefined is not a constructor or null. ayme/pom/CartPage.ts loaded before the class it extends, because these files import each other: ayme/pom/CartPage.ts → ayme/pom/AppPage.ts → ayme/pom/index.ts → ayme/pom/CartPage.ts. Break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".'
-      )
-    );
+    const UNDEFINED =
+      "Class extends value undefined is not a constructor or null";
+    const circle = (...files: string[]) =>
+      `${UNDEFINED}. ayme/pom/${files[0]} is in a circle of imports: ${files.map((file) => `ayme/pom/${file}`).join(" → ")}. If the class it extends comes from another file of the circle, that file had not loaded yet. Then break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
+    /** `files`, with an entry that lists the class of each of `listed`. */
+    const listing = (listed: string[], files: Record<string, string>) => ({
+      "ayme/page-objects.ts": `${listed.map((name) => `import { ${name} } from "./pom/${name}";\n`).join("")}export default [${listed.join(", ")}];\n`,
+      ...files,
+    });
+    /** A page in `files` that extends `base`, and makes `other`. */
+    const making = (
+      name: string,
+      base: string,
+      other: string,
+      imports = ""
+    ) => ({
+      [`ayme/pom/${name}.ts`]: page(
+        name,
+        base,
+        `${imports}\nimport { ${other} } from "./${other}";`,
+        `make() {\n    return new ${other}();\n  }`
+      ),
+    });
+    const CART = {
+      "ayme/pom/CartPage.ts": page("CartPage", "AppPage", IMPORTS_BASE),
+    };
+    const DIRECT = circle("CartPage.ts", "AppPage.ts", "CartPage.ts");
+
+    it.each([
+      [
+        "through the index",
+        shop("CartPage", "./index"),
+        circle("CartPage.ts", "AppPage.ts", "index.ts", "CartPage.ts"),
+      ],
+      [
+        "through an index that had loaded",
+        listing(["AppPage"], {
+          "ayme/pom/AppPage.ts": page(
+            "AppPage",
+            "",
+            'import { Header } from "./index";\nimport { CartPage } from "./CartPage";',
+            "parts = [Header, CartPage];"
+          ),
+          "ayme/pom/Header.ts": page("Header", "", ""),
+          "ayme/pom/CartPage.ts": page(
+            "CartPage",
+            "AppPage",
+            'import { AppPage } from "./index";'
+          ),
+          "ayme/pom/index.ts":
+            'export * from "./Header";\nexport * from "./AppPage";\n',
+        }),
+        circle("CartPage.ts", "index.ts", "AppPage.ts", "CartPage.ts"),
+      ],
+      [
+        "past a shorter one through a file that had loaded",
+        listing(["CartPage"], {
+          ...making("AppPage", "", "CartPage"),
+          ...making("Header", "", "CartPage"),
+          "ayme/pom/CartPage.ts": page(
+            "CartPage",
+            "AppPage",
+            `import { Header } from "./Header";\n${IMPORTS_BASE}`,
+            "header = Header;"
+          ),
+          "ayme/page-objects.ts":
+            'import { AppPage } from "./pom/AppPage";\nexport default [AppPage];\n',
+        }),
+        DIRECT,
+      ],
+      [
+        "to a base that is no Page Object and imports a package over several lines",
+        listing(["ShopPage"], {
+          "ayme/pom/AppPage.ts":
+            'import {\n  join,\n  relative,\n} from "node:path";\nimport { CartPage } from "./CartPage";\nexport class AppPage {\n  make() {\n    return [new CartPage(), join, relative];\n  }\n}\n',
+          "ayme/pom/ShopPage.ts": page("ShopPage", "AppPage", IMPORTS_BASE),
+          ...CART,
+        }),
+        DIRECT,
+      ],
+      [
+        "with an import() of a page in the project",
+        listing(["HelpPage", "ShopPage"], {
+          "ayme/pom/AppPage.ts": page(
+            "AppPage",
+            "",
+            'import { CartPage } from "./CartPage";',
+            'make() {\n    return [new CartPage(), import("./HelpPage")];\n  }'
+          ),
+          "ayme/pom/HelpPage.ts": page(
+            "HelpPage",
+            "",
+            IMPORTS_BASE,
+            "a = AppPage;"
+          ),
+          "ayme/pom/ShopPage.ts": page("ShopPage", "AppPage", IMPORTS_BASE),
+          ...CART,
+        }),
+        DIRECT,
+      ],
+    ])("%s, names it and how to break it", async (_, files, why) => {
+      const { dir } = await project(files);
+
+      expect(await refusal(dir)).toBe(didNotLoad(dir, why));
+    });
+
+    it("that its base has no part in, does not say the page loaded too early", async () => {
+      const { dir } = await project(
+        listing(["CheckoutPage"], {
+          "ayme/pom/bases.ts": "export const bases = {};\n",
+          ...making(
+            "CartPage",
+            "bases.Missing",
+            "CheckoutPage",
+            'import { bases } from "./bases";'
+          ),
+          ...making("CheckoutPage", "", "CartPage"),
+        })
+      );
+
+      expect(await refusal(dir)).toBe(
+        didNotLoad(dir, circle("CartPage.ts", "CheckoutPage.ts", "CartPage.ts"))
+      );
+    });
+
+    it.each([
+      [
+        "no import statement leads to the page",
+        {
+          "ayme/page-objects.ts":
+            'const { AppPage } = await import("./pom/AppPage");\nexport default [AppPage];\n',
+          ...making("AppPage", "", "CartPage"),
+          ...CART,
+        },
+      ],
+      [
+        "the circle closes with an import()",
+        listing(["AppPage"], {
+          "ayme/pom/bases.ts": "export const bases = {};\n",
+          "ayme/pom/AppPage.ts": page(
+            "AppPage",
+            "",
+            'import { CartPage } from "./CartPage";',
+            "cart = CartPage;"
+          ),
+          "ayme/pom/CartPage.ts": page(
+            "CartPage",
+            "bases.Missing",
+            'import { bases } from "./bases";',
+            'make() {\n    return import("./AppPage");\n  }'
+          ),
+        }),
+      ],
+      [
+        "only files the page imports are in one",
+        listing(["CartPage"], {
+          ...making("Header", "", "Footer"),
+          ...making("Footer", "", "Header"),
+          "ayme/pom/bases.ts": "export const bases = {};\n",
+          ...making(
+            "CartPage",
+            "bases.Missing",
+            "Header",
+            'import { bases } from "./bases";'
+          ),
+        }),
+      ],
+    ])("names no circle when %s", async (_, files) => {
+      const { dir } = await project(files);
+
+      expect(await refusal(dir)).toBe(didNotLoad(dir, UNDEFINED));
+    });
   });
 });
 

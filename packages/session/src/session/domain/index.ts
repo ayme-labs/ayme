@@ -34,6 +34,7 @@ export {
   swapRefusedLine,
   unwatchedLine,
   withBuildLine,
+  type BuildLine,
   withTabsAlike,
 } from "./answers";
 export {
