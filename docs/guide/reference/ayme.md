@@ -1,6 +1,6 @@
 # @ayme-dev/ayme
 
-The decorators, `createAyme` and the runtime it returns over a Playwright `Page`, and the other exports of `@ayme-dev/ayme` and its entries.
+The decorators, the experimental `createAyme` and the runtime it returns over a Playwright `Page`, and the other exports of `@ayme-dev/ayme` and its entries.
 
 ## Entries
 
@@ -198,7 +198,7 @@ A `destructive` from a variable, a spread, options held in a variable or a compu
 
 > **Experimental.** `createAyme` may change or be removed in a later release. See [Experimental APIs](experimental-apis.md).
 
-`createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page` in Node, of type `PlaywrightAyme`. The Page Object classes it is given must be ones that ayme's compiler built, and only ayme's own commands build them. With Page Objects imported in a Playwright test, it throws `<Class> has no compiler-derived ayme metadata.`
+`createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page` in Node, of type `PlaywrightAyme`. The Page Object classes it is given must be ones that ayme's compiler built, and ayme has no supported way to build them outside its own commands. With Page Objects imported in a Playwright test, it throws `<Class> has no compiler-derived ayme metadata.`
 
 | Option        | Type                                                          | What it is                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

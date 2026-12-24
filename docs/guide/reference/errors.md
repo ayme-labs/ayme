@@ -46,7 +46,7 @@ Most messages say what is wrong and what to do. This page lists the ones whose c
 - **`<class>: its <member> matches <count> elements.`**: a warning. A Locator declared [`@ayme.child`](../guides/ayme-page-objects.md#aymechild), which stands for one element, matches several. The tools stay listed, but an action on that Locator fails in strict mode. Make the locator match one element, or declare it [`@ayme.collection`](../guides/ayme-page-objects.md#aymecollection).
 - **`The Page Object class "<name>" declares no root and …`**: the class has no `root` but more than one instance: two pages both declare it, or it sits below a collection. Its tools are withheld, and the other classes keep theirs. Give the class a `root`, as [root-less models](ayme.md#root-less-models) describes.
 - **`Cannot register the Page Object "<name>": …`**: two different classes with one name are reachable, such as an `AccountMenu` in `projects/AccountMenu.ts` and another in `settings/AccountMenu.ts`. The message names both files. Rename one of the classes.
-- **`<Class> has no compiler-derived ayme metadata.`**: the compiler did not compile the class. Check that it is marked `@ayme`, lives in a `.ts` file, and that `experimentalDecorators` is on. [`createAyme`](ayme.md#createayme) also throws it for a Page Object imported in a Playwright test, since only ayme's own commands compile Page Objects.
+- **`<Class> has no compiler-derived ayme metadata.`**: the compiler did not compile the class. Check that it is marked `@ayme`, lives in a `.ts` file, and that `experimentalDecorators` is on. [`createAyme`](ayme.md#createayme) also throws it for a Page Object imported in a Playwright test, since Playwright's test runner does not run ayme's compiler.
 
 ## A call fails
 
