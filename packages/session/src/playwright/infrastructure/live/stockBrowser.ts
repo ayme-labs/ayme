@@ -1,6 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   browser,
   navigatedToInvalidUrl,
@@ -14,18 +11,14 @@ import { SessionBrowser } from "../../../session/application";
 import { refusedUrlNote, SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import { devToolsAddress } from "../devToolsAddress";
+import { profileFolder } from "../profileFolder";
 import {
   projectSettings,
   type SessionPlaywrightSettings,
   unappliedOnJoin,
 } from "../projectSettings";
-import { sessionStartError } from "../startErrors";
+import { sessionStartError, startFailed } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
-
-const startFailed = (what: string) => (cause: unknown) =>
-  new SessionStartError(
-    `${what} ${cause instanceof Error ? cause.message : String(cause)}`
-  );
 
 /** Why the start's own page did not load, with the note a failed Run gets
  * when the browser refused a relative URL. */
@@ -41,18 +34,6 @@ const urlNotLoaded =
       note === undefined ? message : `${message.trimEnd()}\n${note}`
     );
   };
-
-/** A folder of its own for the browser's profile, removed with it. */
-const profileFolder = Effect.acquireRelease(
-  Effect.tryPromise({
-    try: () => mkdtemp(join(tmpdir(), "ayme-session-")),
-    catch: startFailed("The browser's profile folder could not be made."),
-  }),
-  (folder) =>
-    Effect.promise(() =>
-      rm(folder, { recursive: true, force: true }).catch(() => {})
-    )
-);
 
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {

@@ -2,6 +2,13 @@ import { SUPPORTED_PLAYWRIGHT, type BrowserError } from "@ayme-dev/browser";
 
 import { SessionStartError } from "../../session/domain";
 
+/** Why a Session could not start: `what` failed, with the cause's own
+ * words after it. */
+export const startFailed = (what: string) => (cause: unknown) =>
+  new SessionStartError(
+    `${what} ${cause instanceof Error ? cause.message : String(cause)}`
+  );
+
 /** Why a Session could not start, for a browser it could not get: what was
  * found, and what to do about it. */
 export function sessionStartError(error: BrowserError): SessionStartError {
