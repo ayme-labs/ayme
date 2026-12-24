@@ -34,10 +34,19 @@ const afterTabLine = (text: string, line: string) => {
 /** The first line of what `reason` says, which a stack may follow. */
 const firstLine = (reason: string) => reason.split("\n")[0]!;
 
-/** The build line while the last finished build failed: its first error,
- * whole, on one line, or else the first line of the reason (rule 7). */
-export const rebuildFailedLine = ({ first, message }: SessionStartError) =>
-  `Page Object rebuild failed. Keeping the current Page Objects. ${first === undefined ? firstLine(message) : first.replace(/\s*\n\s*/g, " ")}`;
+/** Why a build failed, on one line: its first error, whole, or else the
+ * first line of the reason. */
+const onOneLine = ({ first, message }: SessionStartError) =>
+  first === undefined ? firstLine(message) : first.replace(/\s*\n\s*/g, " ");
+
+/** The build line while the last finished build failed (rule 7). */
+export const rebuildFailedLine = (error: SessionStartError) =>
+  `Page Object rebuild failed. Keeping the current Page Objects. ${onOneLine(error)}`;
+
+/** The line on Page Objects that load only past their index files, for
+ * `asWritten`, why they failed as written. */
+export const indexFilesSkippedLine = (asWritten: SessionStartError) =>
+  `The Page Objects loaded, but only because ayme skipped the index files they import from. As written, they fail: ${onOneLine(asWritten)}`;
 
 /** The build line while a Tab could not take the last good build it was
  * handed, for `reason`. */
@@ -49,21 +58,29 @@ export const swapRefusedLine = (reason: string) =>
 export const unwatchedLine = (reason: string) =>
   `The Page Objects' source cannot be watched, so an edit may not be rebuilt. ${firstLine(reason)}`;
 
-/** `answer`, a listing's or the reason it read no page, with `line`, the
- * build line, after its Tab line, in its text and its data alike. An
+/** What a listing says of the build, by the name its data gives it:
+ * `buildFailing` for what keeps the Tab from the source as it is, and
+ * `indexFilesSkipped` for {@link indexFilesSkippedLine}, since that build
+ * works. */
+export type BuildLine =
+  { readonly buildFailing: string } | { readonly indexFilesSkipped: string };
+
+/** `answer`, a listing's or the reason it read no page, with `buildLine`
+ * after its Tab line, in its text and its data alike. An
  * answer without a Tab line, such as "no tab is open", gets none, since the
  * line describes the Page Objects a Tab shows. */
 export function withBuildLine(
   answer: SessionAnswer,
-  line: string | undefined
+  buildLine: BuildLine | undefined
 ): SessionAnswer {
-  if (line === undefined || !isTabLine(answer.text)) return answer;
+  if (buildLine === undefined || !isTabLine(answer.text)) return answer;
+  const [line] = Object.values(buildLine) as [string];
   const text = afterTabLine(answer.text, line);
   return answer.ok
     ? {
         ...answer,
         text,
-        data: { ...(answer.data as object), buildFailing: line },
+        data: { ...(answer.data as object), ...buildLine },
       }
     : { ...answer, text };
 }
@@ -173,19 +190,22 @@ const notAppliedOnOpen = (unapplied: readonly string[]) =>
 
 /** The answer to the command that started the Session named `name` on a
  * browser ayme opened, which does not get the `unapplied` options of the
- * project's Playwright config. */
+ * project's Playwright config, with `indexFilesSkipped`, the line
+ * {@link indexFilesSkippedLine} when its Page Objects have one. */
 export const openedAnswer = (
   address: string,
   name: string,
-  unapplied: readonly string[]
+  unapplied: readonly string[],
+  indexFilesSkipped?: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     `A Session started on a new browser at ${address}.`,
+    ...(indexFilesSkipped === undefined ? [] : [indexFilesSkipped]),
     `Connect your browser automation to that address. ${commandLine(name, "close")} ends the Session and closes the browser.`,
     ...(unapplied.length === 0 ? [] : [notAppliedOnOpen(unapplied)]),
   ].join("\n"),
-  data: { address },
+  data: { address, indexFilesSkipped },
 });
 
 /** That a browser ayme joined does not get the `unapplied` options of the
@@ -214,19 +234,21 @@ export const refusedUrlNote = (
 
 /** The answer to the command that started the Session named `name` on a
  * browser it joined, which does not get the `unapplied` options of the
- * project's Playwright config. */
+ * project's Playwright config, with `indexFilesSkipped` as {@link openedAnswer}. */
 export const joinedAnswer = (
   address: string,
   name: string,
-  unapplied: readonly string[]
+  unapplied: readonly string[],
+  indexFilesSkipped?: string
 ): SessionAnswer => ({
   ok: true,
   text: [
     `A Session started on the browser at ${address}.`,
+    ...(indexFilesSkipped === undefined ? [] : [indexFilesSkipped]),
     ...(unapplied.length === 0 ? [] : [notAppliedOnJoin(unapplied)]),
     `${commandLine(name, "detach")} ends the Session and leaves the browser running.`,
   ].join("\n"),
-  data: { address },
+  data: { address, indexFilesSkipped },
 });
 
 /** Why `ayme detach` is refused on the Session named `name`, whose browser

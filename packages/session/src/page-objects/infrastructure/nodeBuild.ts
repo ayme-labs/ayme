@@ -13,6 +13,7 @@ import { PageObjectsBuild } from "../../session/application";
 import { SessionStartError } from "../../session/domain";
 import {
   buildFailed,
+  circleAdvice,
   compileErrors,
   pageObjectClasses,
   type PomDiagnostic,
@@ -39,6 +40,7 @@ type CompilerEntry = {
       source: string,
       options: {
         emit: "js";
+        skipIndexFiles: boolean;
         onDependencies: (dependencies: readonly string[]) => void;
       }
     ): { code: string } | null;
@@ -139,11 +141,13 @@ const ownPlaces = (): esbuild.Plugin => ({
  * Compiles each Page Object Model outside `node_modules` with the
  * project's compiler; every other module builds as esbuild builds it.
  * `reads` hears of each file of the project the compiler reads, such as a
- * type an `import type` brings, which esbuild never loads.
+ * type an `import type` brings, which esbuild never loads. With
+ * `skipIndexFiles`, a model imports each name from the file that declares it.
  */
 const pageObjectModels = (
   { createPomCompiler, PomCompileError }: CompilerEntry,
-  reads: (file: string) => void
+  reads: (file: string) => void,
+  skipIndexFiles: boolean
 ): esbuild.Plugin => ({
   name: "ayme-page-object-models",
   setup(build) {
@@ -155,6 +159,7 @@ const pageObjectModels = (
       try {
         const pom = compiler.compile(path, await readFile(path, "utf8"), {
           emit: "js",
+          skipIndexFiles,
           onDependencies: (dependencies) => {
             for (const file of dependencies) if (!installed(file)) reads(file);
           },
@@ -304,12 +309,14 @@ const readFiles = (reads: (file: string) => void): esbuild.Plugin => ({
   },
 });
 
-/** The entry built into one ES module, or the build's messages; `reads`
- * hears of each file of the project it reads. */
+/** The entry built into one ES module, with what esbuild tells of its files,
+ * or the build's messages; `reads` hears of each file of the project it
+ * reads. */
 const bundle = (
   entry: string,
   compiler: CompilerEntry,
-  reads: (file: string) => void
+  reads: (file: string) => void,
+  skipIndexFiles: boolean
 ) => {
   // The project folder, which holds the ayme folder.
   const projectDir = join(dirname(entry), "..");
@@ -323,6 +330,7 @@ const bundle = (
         platform: "node",
         format: "esm",
         write: false,
+        metafile: true,
         outfile: "page-objects.mjs",
         // The module loads from a temporary folder that is gone once it
         // has, so its sources are named by URL from the project folder,
@@ -343,13 +351,16 @@ const bundle = (
           readFiles(reads),
           bundleRegistration(),
           projectPackages(projectDir),
-          pageObjectModels(compiler, reads),
+          pageObjectModels(compiler, reads, skipIndexFiles),
           ownPlaces(),
         ],
       }),
     catch: (failure) => failure as esbuild.BuildFailure,
   }).pipe(
-    Effect.map(({ outputFiles }) => outputFiles[0]!.text),
+    Effect.map(({ outputFiles, metafile }) => ({
+      code: outputFiles[0]!.text,
+      metafile,
+    })),
     Effect.catch((failure) => {
       const errors = failure.errors?.map((error) => ({
         ...asWritten(error),
@@ -378,7 +389,11 @@ const notWritten = (entry: string, folder: string, cause: unknown) =>
 
 /** Imports `code` as an ES module, from a file of its own that is removed
  * once it loaded. */
-const load = (code: string, entry: string) =>
+const load = (
+  { code, metafile }: { code: string; metafile: esbuild.Metafile },
+  entry: string,
+  projectDir: string
+) =>
   Effect.acquireUseRelease(
     Effect.tryPromise({
       try: () => mkdtemp(join(tmpdir(), "ayme-page-objects-")),
@@ -396,7 +411,8 @@ const load = (code: string, entry: string) =>
         Effect.flatMap((file) =>
           importFile<{ default?: unknown }>(
             file,
-            `The Page Objects of ${entry}`
+            `The Page Objects of ${entry}`,
+            (cause) => circleAdvice(cause, metafile, projectDir)
           )
         )
       ),
@@ -404,21 +420,67 @@ const load = (code: string, entry: string) =>
       Effect.promise(() => rm(folder, { recursive: true, force: true }))
   );
 
+/**
+ * The entry built and loaded as it is written, which is how Playwright loads
+ * its files. When that fails, it is tried once more with each model importing
+ * past the index files, which load every file they list: one of those may not
+ * load outside Playwright Test, or be a subclass of the class that imports the
+ * index, which then loads before its base. Never past them at once: an index
+ * can also be what loads classes that import each other in an order that works.
+ * When both fail, the reason is that of the files as written. When only the
+ * second try works, `skipped` hears that reason.
+ */
+const buildAndLoad = (
+  entry: string,
+  compilerEntry: CompilerEntry,
+  reads: (file: string) => void,
+  skipped: (asWritten: SessionStartError) => void,
+  projectDir: string
+) => {
+  // One compiler for both tries, since it keeps what it read of the project.
+  let compiler: ReturnType<CompilerEntry["createPomCompiler"]> | undefined;
+  const shared: CompilerEntry = {
+    PomCompileError: compilerEntry.PomCompileError,
+    createPomCompiler: (options) =>
+      (compiler ??= compilerEntry.createPomCompiler(options)),
+  };
+  const attempt = (skipIndexFiles: boolean) =>
+    bundle(entry, shared, reads, skipIndexFiles).pipe(
+      Effect.flatMap((built) => load(built, entry, projectDir))
+    );
+  return attempt(false).pipe(
+    Effect.catch((asWritten) =>
+      attempt(true).pipe(
+        Effect.mapBoth({
+          onFailure: () => asWritten,
+          onSuccess: (module) => {
+            skipped(asWritten);
+            return module;
+          },
+        })
+      )
+    )
+  );
+};
+
 /** Builds the project's Page Objects for Node and loads them, with the
  * project's own `@ayme-dev/ayme`; `reads` hears of each file of the
- * project the build reads. */
+ * project the build reads, and `skipped` why the files failed as written, when
+ * they load only past the index files. */
 const buildForNode = (
   { entry, compiler, nodeHost }: ProjectAyme,
   projectDir: string,
-  reads: (file: string) => void
+  reads: (file: string) => void,
+  skipped: (asWritten: SessionStartError) => void
 ): Effect.Effect<NodePageObjects, SessionStartError> =>
   importFile<CompilerEntry>(
     compiler,
     `The Page Object compiler of the project's @ayme-dev/ayme, ${compiler},`,
     typeScriptAdvice
   ).pipe(
-    Effect.flatMap((compilerEntry) => bundle(entry, compilerEntry, reads)),
-    Effect.flatMap((code) => load(code, entry)),
+    Effect.flatMap((compilerEntry) =>
+      buildAndLoad(entry, compilerEntry, reads, skipped, projectDir)
+    ),
     Effect.flatMap((module) => pageObjectClasses(module, entry)),
     Effect.map((classes) => ({ classes, nodeHost, projectDir }))
   );
@@ -435,23 +497,34 @@ export const projectPageObjects = (
     PageObjectsBuild,
     Effect.gen(function* () {
       const watch = sourceWatch();
+      let indexFilesSkipped: SessionStartError | undefined;
       yield* Effect.addFinalizer(() => Effect.sync(watch.close));
       return {
         build: Effect.suspend(() => {
+          let skipped: SessionStartError | undefined;
           watch.began();
           // Watched also when it is missing, so its return is an edit.
           watch.reads(join(projectDir, ENTRY));
           return projectAyme(projectDir, aymeVersion).pipe(
             Effect.flatMap((project) =>
-              buildForNode(project, projectDir, watch.reads)
+              buildForNode(
+                project,
+                projectDir,
+                watch.reads,
+                (asWritten) => (skipped = asWritten)
+              )
             ),
             Effect.onExit((exit) =>
-              Effect.sync(() => watch.finished(Exit.isFailure(exit)))
+              Effect.sync(() => {
+                watch.finished(Exit.isFailure(exit));
+                indexFilesSkipped = skipped;
+              })
             )
           );
         }),
         edits: watch.edits,
         unwatched: watch.lost,
+        indexFilesSkipped: () => indexFilesSkipped,
       };
     })
   );

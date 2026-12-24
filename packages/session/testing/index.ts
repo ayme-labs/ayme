@@ -91,6 +91,10 @@ export interface ScriptedBrowser extends ScriptedTab {
   /** The source can no longer be watched, for `reason`; it can again once
    * it is undefined. */
   loseWatch(reason: string | undefined): void;
+  /** The builds finished from here on load only past the project's index
+   * files, and failed as written for `asWritten`; they work as written once
+   * it is undefined. */
+  skipIndexFiles(asWritten: SessionStartError | undefined): void;
   /** The built Page Objects the Session got ready to run on its Tabs,
    * each time it did. */
   readonly hostedWith: readonly BuiltPageObjects[];
@@ -599,6 +603,7 @@ export function scriptedBrowser({
   // How many edits the Session took.
   let taken = 0;
   let unwatched: string | undefined;
+  let indexFilesSkipped: SessionStartError | undefined;
   const gone = Deferred.makeUnsafe<void>();
   if (!held) Deferred.doneUnsafe(opened, Exit.void);
   if (!heldBuild)
@@ -646,6 +651,7 @@ export function scriptedBrowser({
       )
     ),
     unwatched: () => unwatched,
+    indexFilesSkipped: () => indexFilesSkipped,
   });
   const browsers = Layer.succeed(SessionBrowser, {
     get: (asking) =>
@@ -706,6 +712,7 @@ export function scriptedBrowser({
       },
       until,
       loseWatch: (reason) => (unwatched = reason),
+      skipIndexFiles: (asWritten) => (indexFilesSkipped = asWritten),
       goAway: () => Deferred.doneUnsafe(gone, Exit.void),
       openTab: (url) => openTab(url).control,
       failTabList: (reason) => {

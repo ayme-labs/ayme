@@ -1,7 +1,13 @@
+import { join } from "node:path";
 import { Effect } from "effect";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { buildFailed, compileErrors, pageObjectClasses } from "./builtEntry";
+import {
+  buildFailed,
+  circleAdvice,
+  compileErrors,
+  pageObjectClasses,
+} from "./builtEntry";
 
 const entry = "/app/ayme/page-objects.ts";
 
@@ -164,4 +170,54 @@ it("counts a column in the UTF-8 bytes before it, as esbuild does", () => {
       "/app/a.ts"
     )[0]!.location
   ).toMatchObject({ column: 5 });
+});
+
+describe("the advice on a class that extends undefined", () => {
+  // The circles it names are tested on real builds, in
+  // nodeBuild.integration.test.ts.
+  const imports = (...paths: string[]) => ({
+    bytes: 1,
+    imports: paths.map((path) => ({ path, kind: "import-statement" as const })),
+  });
+  const metafile = {
+    inputs: {
+      "Shop.ts": imports("Base.ts"),
+      "Base.ts": imports("Cart.ts"),
+      "Cart.ts": imports("Base.ts"),
+    },
+    outputs: {
+      "page-objects.mjs": {
+        ...{ bytes: 1, inputs: {}, imports: [], exports: [] },
+        entryPoint: "Shop.ts",
+      },
+    },
+  };
+  const thrown = (frame: string, message = "Class extends value undefined") => {
+    const error = new TypeError(message);
+    error.stack = `TypeError: ${message}\n${frame}\n    at run (node:internal:5:1)`;
+    return error;
+  };
+  const inFile = (name: string) =>
+    `    at <anonymous> (${join("/app", name)}:5:8)`;
+  const advice = (cause: unknown) => circleAdvice(cause, metafile, "/app");
+
+  it("names the circle of the file it threw in", () => {
+    expect(advice(thrown(inFile("Cart.ts")))).toContain(
+      ": Base.ts → Cart.ts → Base.ts. "
+    );
+  });
+
+  const stackless = new TypeError("Class extends value undefined");
+  delete stackless.stack;
+  it.each([
+    ["the error is another", thrown(inFile("Cart.ts"), "boom")],
+    ["the value thrown is no error", "boom"],
+    ["the error has no stack", stackless],
+    [
+      "it threw outside the build, though a file of it is further up",
+      thrown(`    at node_modules/ui/index.js:1:1\n${inFile("Cart.ts")}`),
+    ],
+  ])("is none when %s", (_, cause) => {
+    expect(advice(cause)).toBe("");
+  });
 });

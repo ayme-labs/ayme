@@ -1,8 +1,9 @@
 // The plain rules of building a project's Page Objects for Node: what the
 // entry must export, and how a failed build is told. The build itself is in
 // nodeBuild.ts.
+import { join } from "node:path";
 import { Effect } from "effect";
-import type { PartialMessage } from "esbuild";
+import type { Metafile, PartialMessage } from "esbuild";
 
 import { SessionStartError } from "../../session/domain";
 
@@ -82,6 +83,76 @@ const placeOf = ({ location }: PartialMessage) => {
   if (line && column !== undefined && lineText !== undefined)
     known.push(Buffer.from(lineText).subarray(0, column).toString().length + 1);
   return `${known.join(":")}: `;
+};
+
+/** The circle of imports `file` is in while it loads: from the first file that
+ * waits for it and is behind its imports, on to `file` as that file reached it,
+ * and back to one of them. So it names every waiting file that `file` can take
+ * a class from. None when no waiting file is behind its imports, or no import
+ * statement leads to it.
+ *
+ * Files load as their import statements lead to them from the entry, each
+ * once those it imports have loaded, so the files on the way to `file` are
+ * those that wait for it. */
+const importCircle = (
+  file: string,
+  { inputs, outputs }: Metafile
+): readonly string[] | undefined => {
+  // An `import()` loads its file later.
+  const importsOf = (name: string) =>
+    inputs[name]?.imports
+      .filter(({ kind }) => kind === "import-statement")
+      .map(({ path }) => path) ?? [];
+
+  const reached = new Set<string>();
+  const wayTo = (from: string): readonly string[] | undefined => {
+    if (from === file) return [file];
+    reached.add(from);
+    for (const next of importsOf(from)) {
+      const way = reached.has(next) ? undefined : wayTo(next);
+      if (way) return [from, ...way];
+    }
+    return undefined;
+  };
+  const entry = Object.values(outputs).find(({ entryPoint }) => entryPoint);
+  const waiting = wayTo(entry!.entryPoint!)?.slice(0, -1);
+  if (!waiting) return undefined;
+
+  // Widens as it is walked: the shortest path from `file` to each file.
+  const paths = new Map<string, readonly string[]>([[file, [file]]]);
+  for (const [name, path] of paths)
+    for (const next of importsOf(name))
+      if (!paths.has(next)) paths.set(next, [...path, next]);
+  const first = waiting.findIndex((name) => paths.has(name));
+  if (first === -1) return undefined;
+  const back = paths.get(waiting[first]!)!.slice(1);
+  const closes = back.findIndex((name) => waiting.includes(name));
+  return [...waiting.slice(first), file, ...back.slice(0, closes + 1)];
+};
+
+/** What to add to `cause`, which the built module threw as it loaded, when it
+ * is a class that extends `undefined` in a file in a circle of imports: the
+ * files of the circle, from `projectDir`, and how to break it. Whether the
+ * class it extends is in one of them is for the reader to see, since it may
+ * be undefined for another reason. Nothing where Node does not map stacks to
+ * the source, as it does in a Session's process. */
+export const circleAdvice = (
+  cause: unknown,
+  metafile: Metafile,
+  projectDir: string
+): string => {
+  if (
+    !(cause instanceof Error) ||
+    !cause.message.startsWith("Class extends value undefined")
+  )
+    return "";
+  const threw = / at .+/.exec(String(cause.stack))?.[0];
+  const file = Object.keys(metafile.inputs).find((name) =>
+    threw?.includes(`${join(projectDir, name)}:`)
+  );
+  const circle = file && importCircle(file, metafile);
+  if (!circle) return "";
+  return `. ${file} is in a circle of imports: ${circle.join(" → ")}. If the class it extends comes from another file of the circle, that file had not loaded yet. Then break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".`;
 };
 
 /** The Page Object classes the built `entry` lists as its default

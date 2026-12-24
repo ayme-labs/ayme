@@ -10,6 +10,7 @@ export {
   endedAtStart,
   failed,
   idOnAnotherTab,
+  indexFilesSkippedLine,
   joinedAnswer,
   NO_TAB_OPEN,
   noTabShows,
@@ -33,6 +34,7 @@ export {
   swapRefusedLine,
   unwatchedLine,
   withBuildLine,
+  type BuildLine,
   withTabsAlike,
 } from "./answers";
 export {

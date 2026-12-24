@@ -30,5 +30,8 @@ export class PageObjectsBuild extends Context.Service<
     /** Why the source cannot be watched, while it cannot: an edit there
      * may go untold. */
     readonly unwatched: () => string | undefined;
+    /** Why the source failed as written, while the last finished build
+     * loads only past the project's index files. */
+    readonly indexFilesSkipped: () => SessionStartError | undefined;
   }
 >()("@ayme-dev/session/session/PageObjectsBuild") {}

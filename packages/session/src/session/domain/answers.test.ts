@@ -59,10 +59,23 @@ it("puts the build line after the Tab line of a failed answer too, and keeps the
   expect(
     withBuildLine(
       { ok: false, text: "Tab t1: Shop\nNo.", data },
-      "Build failed"
+      { buildFailing: "Build failed" }
     )
   ).toEqual({ ok: false, text: "Tab t1: Shop\nBuild failed\nNo.", data });
 });
+
+it.each([undefined, "Index files skipped."])(
+  "the start on a new browser says where it is, how to end it, and the line on index files %s",
+  (skipped) => {
+    expect(
+      openedAnswer("http://127.0.0.1:9222", "default", [], skipped)
+    ).toEqual({
+      ok: true,
+      text: `A Session started on a new browser at http://127.0.0.1:9222.\n${skipped === undefined ? "" : `${skipped}\n`}Connect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.`,
+      data: { address: "http://127.0.0.1:9222", indexFilesSkipped: skipped },
+    });
+  }
+);
 
 it("the start on a joined browser names the options of the Playwright config it does not get, and nothing when there are none", () => {
   expect(joinedAnswer("http://127.0.0.1:9222", "default", [])).toEqual({
@@ -100,6 +113,19 @@ it("the start on a browser ayme opened names the options the Playwright projects
   );
   expect(textWith("baseURL", "locateOnlyVisible")).toBe(
     `${started}\nYour Playwright projects do not agree on baseURL and locateOnlyVisible, so ayme applies neither. Use full URLs.`
+  );
+});
+
+it("the start on a browser ayme opened has the line on index files before how to connect, and the options it does not apply last", () => {
+  expect(
+    openedAnswer(
+      "http://127.0.0.1:9222",
+      "default",
+      ["baseURL"],
+      "Index files skipped."
+    ).text
+  ).toBe(
+    "A Session started on a new browser at http://127.0.0.1:9222.\nIndex files skipped.\nConnect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.\nYour Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs."
   );
 });
 
