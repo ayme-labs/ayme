@@ -4,10 +4,10 @@ The decorators, `createAyme` and the runtime it returns over a Playwright `Page`
 
 ## Entries
 
-| Entry                       | For                                                                                           |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `@ayme-dev/ayme`            | Your Page Object Models and `ayme/page-objects.ts`: the decorators, the errors and the types. |
-| `@ayme-dev/ayme/playwright` | Your Playwright tests: [`createAyme`](#createayme), a runtime over a Playwright `Page`.       |
+| Entry                       | For                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@ayme-dev/ayme`            | Your Page Object Models and `ayme/page-objects.ts`: the decorators, the errors and the types.          |
+| `@ayme-dev/ayme/playwright` | [`createAyme`](#createayme), an [experimental](experimental-apis.md) runtime over a Playwright `Page`. |
 
 Three more entries serve ayme itself: `@ayme-dev/ayme/internal`, `@ayme-dev/ayme/inspector` and `@ayme-dev/ayme/compiler`. Applications import none of them, and they may change in any release.
 
@@ -196,15 +196,9 @@ A `destructive` from a variable, a spread, options held in a variable or a compu
 
 ## createAyme
 
-`createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page`, of type `PlaywrightAyme`, so your own code can list and run the tools. In a Playwright test:
+> **Experimental.** `createAyme` may change or be removed in a later release. See [Experimental APIs](experimental-apis.md).
 
-```ts
-import { createAyme } from "@ayme-dev/ayme/playwright";
-import { ProjectsPage } from "#pom/ProjectsPage";
-
-const ayme = createAyme({ page, pageObjects: [ProjectsPage] });
-await ayme.start();
-```
+`createAyme(options)`, from `@ayme-dev/ayme/playwright`, creates a runtime over a Playwright `Page` in Node, of type `PlaywrightAyme`. The Page Object classes it is given must be ones that ayme's compiler built, and only ayme's own commands build them. With Page Objects imported in a Playwright test, it throws `<Class> has no compiler-derived ayme metadata.`
 
 | Option        | Type                                                          | What it is                                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
