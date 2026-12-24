@@ -11,8 +11,6 @@ import {
   pomProjectConfig,
   type PomProjectOptions,
 } from "./pomProgram";
-import { applyReplacements, pomImportReplacements } from "./rewritePomImports";
-
 import { REGISTRATION_MODULE } from "./registerPomModule";
 /**
  * Page Object compile Programs by tsconfig path. The compiler clears them
@@ -57,8 +55,6 @@ export function createPomTransform(
     }
     if (manifests.length === 0) return null;
 
-    const replacements = pomImportReplacements(code, fileName, program);
-    const rewrittenCode = applyReplacements(code, replacements);
     const registrations = manifests
       .map(
         (manifest) =>
@@ -67,12 +63,11 @@ export function createPomTransform(
       .join("\n");
 
     return {
-      code: `import { registerCompiledPom } from '${REGISTRATION_MODULE}';\n${rewrittenCode}\n${registrations}\n`,
+      code: `import { registerCompiledPom } from '${REGISTRATION_MODULE}';\n${code}\n${registrations}\n`,
       map: null,
       dependencies,
       manifests,
-      replacements,
-      projectOptions: program.getCompilerOptions(),
+      program,
     };
   };
 }

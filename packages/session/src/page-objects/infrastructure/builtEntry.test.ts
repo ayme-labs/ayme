@@ -1,7 +1,13 @@
+import { join } from "node:path";
 import { Effect } from "effect";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { buildFailed, compileErrors, pageObjectClasses } from "./builtEntry";
+import {
+  buildFailed,
+  circleAdvice,
+  compileErrors,
+  pageObjectClasses,
+} from "./builtEntry";
 
 const entry = "/app/ayme/page-objects.ts";
 
@@ -164,4 +170,72 @@ it("counts a column in the UTF-8 bytes before it, as esbuild does", () => {
       "/app/a.ts"
     )[0]!.location
   ).toMatchObject({ column: 5 });
+});
+
+describe("the advice on a class that loaded before the class it extends", () => {
+  /** A built module of files that load in the order given, each with what it
+   * imports, and a package. index.ts has no code. As esbuild writes it, the
+   * imports of packages come before all code, and those of the first file
+   * that has code share one name with it. */
+  const built = (
+    files: Record<string, readonly string[]>,
+    kind: "import-statement" | "dynamic-import" = "import-statement"
+  ) => {
+    const names = Object.keys(files);
+    const [first, ...rest] = names.filter((name) => name !== "index.ts");
+    return {
+      code: [
+        ...names
+          .filter((name) => name !== first)
+          .map((name) => `// ${name}\nimport "a-package";\n`),
+        `// ${first}\nimport "a-package";\ncode();\n`,
+        ...rest.map((name) => `// ${name}\ncode();\n`),
+      ].join("\n"),
+      metafile: {
+        inputs: Object.fromEntries(
+          Object.entries(files).map(([name, imports]) => [
+            name,
+            { bytes: 1, imports: imports.map((path) => ({ path, kind })) },
+          ])
+        ),
+      },
+    };
+  };
+  const thrown = (file: string, message = "Class extends value undefined") => {
+    const error = new TypeError(message);
+    error.stack = `TypeError: ${message}\n    at <anonymous> (${join("/app", file)}:5:8)\n    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)`;
+    return error;
+  };
+  const CIRCLE = {
+    "index.ts": ["Base.ts", "Cart.ts"],
+    "Cart.ts": ["Base.ts"],
+    "Base.ts": ["index.ts"],
+  };
+
+  it("names the circle through the base, not a shorter one through a file that had loaded", () => {
+    const files = { "Part.ts": ["Cart.ts"], ...CIRCLE };
+    files["Cart.ts"] = ["Part.ts", "Base.ts"];
+
+    expect(circleAdvice(thrown("Cart.ts"), built(files), "/app")).toContain(
+      ": Cart.ts → Base.ts → index.ts → Cart.ts. "
+    );
+  });
+
+  it.each([
+    ["the error is another", thrown("Cart.ts", "boom"), built(CIRCLE)],
+    ["the value thrown is no error", "boom", built(CIRCLE)],
+    ["the stack names no file of the build", thrown("Shop.ts"), built(CIRCLE)],
+    [
+      "no imports go in a circle",
+      thrown("Cart.ts"),
+      built({ "Cart.ts": ["Base.ts"], "Base.ts": [] }),
+    ],
+    [
+      "the circle has an import() in it",
+      thrown("Cart.ts"),
+      built(CIRCLE, "dynamic-import"),
+    ],
+  ])("is none when %s", (_, cause, module) => {
+    expect(circleAdvice(cause, module, "/app")).toBe("");
+  });
 });

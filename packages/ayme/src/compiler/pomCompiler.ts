@@ -3,6 +3,7 @@ import { typeScriptVersion } from "./typescriptApi";
 import type { PomManifest } from "../shared";
 
 import { derivePomManifests } from "./derivePomManifests";
+import { ownFileImports } from "./ownFileImports";
 import { projectCompilerOptions } from "./pomProgram";
 import { registerPomModule } from "./registerPomModule";
 import { createPomTransform, type PomPrograms } from "./transformPomModule";
@@ -30,16 +31,25 @@ export type CompiledPom = {
 
 export type PomCompileOptions = {
   /**
-   * `"ts"` keeps TypeScript for a bundler that transpiles the module itself;
-   * `"js"` transpiles it, decorators included.
-   */
-  emit: "ts" | "js";
-  /**
    * Receives the files the compile reads before it derives anything, so a
    * bundler still watches them when the compile throws.
    */
   onDependencies?: (dependencies: readonly string[]) => void;
-};
+} & (
+  | {
+      /** Keeps TypeScript for a bundler that transpiles the module itself. */
+      emit: "ts";
+    }
+  | {
+      /** Transpiles the module to JavaScript, decorators included. */
+      emit: "js";
+      /**
+       * Imports each name from the file that declares it, past any index file
+       * between, so the module loads nothing else behind that index.
+       */
+      skipIndexFiles?: boolean;
+    }
+);
 
 /**
  * The Page Object compiler of one build. It keeps one TypeScript Program per
@@ -74,26 +84,26 @@ export function createPomCompiler(
   const programs: PomPrograms = new Map();
   const transform = createPomTransform({ tsconfigPath }, programs);
   return {
-    compile(fileName, source, { emit, onDependencies }) {
-      // Without a byte order mark, which the transpile leaves out, so the
-      // positions of the import rewrites are those of the text it reads.
-      const text = emit === "js" ? source.replace(/^\uFEFF/, "") : source;
-      const transformed = transform(text, fileName, onDependencies);
+    compile(id, source, options) {
+      const transformed = transform(source, id, options.onDependencies);
       if (!transformed) return null;
+      const { manifests, program, dependencies } = transformed;
+      if (options.emit === "ts")
+        return { code: transformed.code, dependencies };
+      const fileName = id.split("?")[0]!;
       return {
-        code:
-          emit === "js"
-            ? transpilePomModule(
-                text,
-                fileName.split("?")[0]!,
-                transformed.projectOptions,
-                registerPomModule(
-                  transformed.manifests,
-                  transformed.replacements
-                )
-              )
-            : transformed.code,
-        dependencies: transformed.dependencies,
+        code: transpilePomModule(
+          source,
+          fileName,
+          program.getCompilerOptions(),
+          {
+            before: [registerPomModule(manifests)],
+            after: options.skipIndexFiles
+              ? [ownFileImports(fileName, program)]
+              : [],
+          }
+        ),
+        dependencies,
       };
     },
     transpile: (fileName, source) =>

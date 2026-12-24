@@ -98,27 +98,30 @@ describe("createPomCompiler", () => {
         .findIndex((line) => line.includes(THROW)) + 1;
 
     it.each([
-      "throwingPresent/page",
-      "throwingPresent/base",
-      "throwingPresent/collapsedImport",
-    ])("in %s, whose own and imported lines the compiler shifts", (name) => {
-      const fileName = fixture(name);
-      const compiled = createPomCompiler({ tsconfigPath }).compile(
-        fileName,
-        source(fileName),
-        { emit: "js" }
-      );
+      { name: "throwingPresent/page", skipIndexFiles: false },
+      { name: "throwingPresent/base", skipIndexFiles: false },
+      { name: "throwingPresent/page", skipIndexFiles: true },
+    ])(
+      "in $name, whose own and imported lines the compiler shifts, with skipIndexFiles $skipIndexFiles",
+      ({ name, skipIndexFiles }) => {
+        const fileName = fixture(name);
+        const compiled = createPomCompiler({ tsconfigPath }).compile(
+          fileName,
+          source(fileName),
+          { emit: "js", skipIndexFiles }
+        );
 
-      expect(mappedLine(compiled!.code, THROW)).toBe(lineOfThrow(fileName));
-    });
+        expect(mappedLine(compiled!.code, THROW)).toBe(lineOfThrow(fileName));
+      }
+    );
   });
 
   describe("the JavaScript it emits", () => {
-    const compile = (name: string, prefix = "", suffix = "") => {
+    const compile = (name: string, suffix = "") => {
       const fileName = fixture(name);
       return createPomCompiler({ tsconfigPath }).compile(
         fileName,
-        prefix + source(fileName) + suffix,
+        source(fileName) + suffix,
         { emit: "js" }
       )!.code;
     };
@@ -134,29 +137,9 @@ describe("createPomCompiler", () => {
       );
     });
 
-    it("maps an import it rewrote to the line the import starts on", () => {
-      const fileName = fixture("throwingPresent/collapsedImport");
-      const start =
-        source(fileName)
-          .split("\n")
-          .findIndex((line) => line === "import {") + 1;
-
-      expect(
-        mappedLine(compile("throwingPresent/collapsedImport"), "./safe")
-      ).toBe(start);
-    });
-
-    it("rewrites the imports of a source that starts with a byte order mark as it does without it", () => {
-      const code = compile("throwingPresent/collapsedImport", "\uFEFF");
-
-      expect(code).toContain('from "./safe"');
-      expect(code).not.toContain("./barrel");
-    });
-
     it("leaves a byte order mark inside the source alone", () => {
       const code = compile(
-        "throwingPresent/collapsedImport",
-        "",
+        "throwingPresent/page",
         '\nexport const mark = "\uFEFF";\n'
       );
 
@@ -175,16 +158,78 @@ describe("createPomCompiler", () => {
     });
   });
 
-  it("rewrites a multiline import of a barrel into one line of the module it names, which the lines after it must not follow", () => {
-    const fileName = fixture("throwingPresent/collapsedImport");
-    const compiled = createPomCompiler({ tsconfigPath }).compile(
-      fileName,
-      source(fileName),
-      { emit: "js" }
-    );
+  describe("an import through an index file", () => {
+    /** The imports of project files in the JavaScript of a page that starts
+     * with `imports` and uses each of `used`. */
+    const importsOf = (
+      imports: string,
+      used: readonly string[],
+      skipIndexFiles?: boolean
+    ) => {
+      const fileName = fixture("indexFiles/page");
+      const text = source(fileName).replace(
+        'import { Header } from "./index";',
+        imports
+      );
+      const { code } = createPomCompiler({ tsconfigPath }).compile(
+        fileName,
+        `${text}\nexport const used = [${used.join(", ")}];\n`,
+        { emit: "js", skipIndexFiles }
+      )!;
+      return code.split("\n").filter((line) => /^import .*"\.\//.test(line));
+    };
 
-    expect(compiled!.code).toContain('from "./safe"');
-    expect(compiled!.code).not.toContain("./barrel");
+    it("stays as written, whatever else is behind the index", () => {
+      const written = 'import { Header } from "./index";';
+
+      expect(importsOf(written, ["Header"])).toEqual([written]);
+    });
+
+    it("names, with skipIndexFiles, the file that declares each name and the export it has there", () => {
+      expect(
+        importsOf(
+          'import {\n  Button,\n  Header,\n  Row as Item,\n  firstRow,\n} from ".";',
+          ["Button", "Header", "Item", "firstRow"],
+          true
+        )
+      ).toEqual([
+        'import { Button as Button } from "./SubmitButton.ts";',
+        'import { default as Header } from "./Header.ts";',
+        'import { Row as Item, firstRow as firstRow } from "./rows.ts";',
+      ]);
+    });
+
+    it("leaves out, with skipIndexFiles, a type and a class used only as one, marked or not", () => {
+      expect(
+        importsOf(
+          'import { Header, Row, RowData, type Button } from "./index";\nexport const read = (row: Row, data: RowData, button: Button) => [row, data, button];',
+          ["Header"],
+          true
+        )
+      ).toEqual(['import { default as Header } from "./Header.ts";']);
+    });
+
+    it.each([
+      [
+        "a name of it is a package's",
+        'import { Header, expect } from "./index";',
+        ["Header", "expect"],
+      ],
+      [
+        "a name of it stands for a whole file",
+        'import { Header, allRows } from "./index";',
+        ["Header", "allRows"],
+      ],
+      [
+        "a name of it does not exist",
+        'import { Header, Gone } from "./index";',
+        ["Header", "Gone"],
+      ],
+      ["it takes the whole index", 'import * as all from "./index";', ["all"]],
+      ["it is for side effects", 'import "./index";', []],
+    ])("stays as written with skipIndexFiles when %s", (_, written, used) => {
+      expect(importsOf(written, used, true)).toEqual([written]);
+    });
   });
 
   it("locates an unsupported parameter where it is declared in the source", () => {

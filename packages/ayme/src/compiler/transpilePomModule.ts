@@ -10,15 +10,14 @@ import { PomCompileError, typeScriptDiagnostic } from "./pomCompileError";
  * TypeScript leaves it out of a file it reads, so an error's line and column
  * are those an editor shows.
  *
- * With `before`, a transformer that runs first, the module ends with an
- * inline source map to `fileName`, so a stack frame names the line of the
- * source.
+ * With `transformers`, which change the module, it ends with an inline source
+ * map to `fileName`, so a stack frame names the line of the source.
  */
 export function transpilePomModule(
   code: string,
   fileName: string,
   projectOptions: TypeScript.CompilerOptions,
-  before?: TypeScript.TransformerFactory<TypeScript.SourceFile>
+  transformers?: TypeScript.CustomTransformers
 ) {
   const { ES2022 } = ts.ScriptTarget;
   // As esbuild, which builds the rest of a Session's modules, and Playwright
@@ -29,9 +28,9 @@ export function transpilePomModule(
   const result = ts.transpileModule(code.replace(/^\uFEFF/, ""), {
     fileName,
     reportDiagnostics: true,
-    transformers: before && { before: [before] },
+    transformers,
     compilerOptions: {
-      inlineSourceMap: before !== undefined,
+      inlineSourceMap: transformers !== undefined,
       target: ES2022,
       module: ts.ModuleKind.ESNext,
       experimentalDecorators: true,

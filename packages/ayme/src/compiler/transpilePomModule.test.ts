@@ -50,7 +50,7 @@ describe("transpilePomModule", () => {
     ]);
   });
 
-  it("ends with an inline source map of the lines as written, only when it is given a transformer to run first", () => {
+  it("ends with an inline source map of the lines as written, only when it is given a transformer", () => {
     const fileName = "/work/ayme/pom/PlainPage.ts";
     const code = "const first = 1;\nconst second = 2;\n";
     const addsALine: TypeScript.TransformerFactory<TypeScript.SourceFile> =
@@ -66,7 +66,14 @@ describe("transpilePomModule", () => {
       "sourceMappingURL"
     );
 
-    const mapped = transpilePomModule(code, fileName, {}, addsALine);
+    const mapped = transpilePomModule(
+      code,
+      fileName,
+      {},
+      {
+        before: [addsALine],
+      }
+    );
     const inline =
       /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\s*$/.exec(
         mapped

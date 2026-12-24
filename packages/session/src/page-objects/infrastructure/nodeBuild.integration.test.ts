@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Effect, Fiber, Stream } from "effect";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { PageObjectsBuild } from "../../session/application";
 import type { NodePageObjects } from "./nodeBuild";
@@ -36,7 +36,8 @@ async function folder(name: string): Promise<string> {
  * other module is left to esbuild. A module that says `// types from
  * <file>` reads the types of its tools from that file, which esbuild never
  * loads, as an `import type` does. A module that says `// broken`, or
- * whose types file does, does not compile.
+ * whose types file does, does not compile. With `skipIndexFiles`, an import
+ * of one class from "./index" is of the file named after the class instead.
  */
 async function installAyme(root: string): Promise<string> {
   return aymePackage(join(root, "node_modules", "@ayme-dev", "ayme"));
@@ -76,7 +77,7 @@ export class PomCompileError extends Error {
   }
 }
 export const createPomCompiler = () => ({
-  compile(fileName, source, { onDependencies } = {}) {
+  compile(fileName, source, { onDependencies, skipIndexFiles } = {}) {
     const types = [...source.matchAll(/[/][/] types from ([^ \\n]+)/g)].map(
       (match) => join(dirname(fileName), match[1])
     );
@@ -100,7 +101,10 @@ export const createPomCompiler = () => ({
     };
     return {
       code: 'import { registerCompiledPom } from "@ayme-dev/ayme/internal";\\n' +
-        source.replace("@pom", "") +
+        source
+          .replace("@pom", "")
+          .replace(/import { (\\w+) } from "[.][/]index"/g, (written, name) =>
+            skipIndexFiles ? 'import { ' + name + ' } from "./' + name + '"' : written) +
         "\\nregisterCompiledPom(" + pom[1] + ");\\n" +
         "//# sourceMappingURL=data:application/json;base64," +
         Buffer.from(JSON.stringify(map)).toString("base64") + "\\n",
@@ -586,6 +590,113 @@ it("a build leaves no file behind in the temporary folder it loads the built mod
   await build(dir);
 
   expect(await readdir(temporary)).toEqual([]);
+});
+
+describe("an index file", () => {
+  /** A page of its own file, which extends `base` and has `imports`, and one
+   * of a module outside the build, as each has of @ayme-dev/ayme. */
+  const page = (name: string, base: string, imports: string, body = "") =>
+    `import "node:path";\n${imports}\n@pom\nexport class ${name}${base && ` extends ${base}`} {\n  ${body}\n}\n`;
+  const IMPORTS_BASE = 'import { AppPage } from "./AppPage";';
+  /** A base page that imports one class from `from`, its two subclasses, and
+   * an index of them all. */
+  const shop = (name: string, from: string, behind = "") => ({
+    "ayme/page-objects.ts":
+      'import { ShopPage } from "./pom/ShopPage";\nimport { CartPage } from "./pom/CartPage";\nexport default [ShopPage, CartPage];\n',
+    "ayme/pom/AppPage.ts": page(
+      "AppPage",
+      "",
+      `import { ${name} } from "${from}";`,
+      `make() {\n    return new ${name}();\n  }`
+    ),
+    "ayme/pom/Header.ts": page("Header", "", ""),
+    "ayme/pom/ShopPage.ts": page("ShopPage", "AppPage", IMPORTS_BASE),
+    "ayme/pom/CartPage.ts": page("CartPage", "AppPage", IMPORTS_BASE),
+    "ayme/pom/index.ts": `export * from "./AppPage";
+export * from "./Header";
+export * from "./ShopPage";
+export * from "./CartPage";
+${behind}`,
+  });
+  const names = async (dir: string) =>
+    ((await build(dir)).classes as { name: string }[]).map(({ name }) => name);
+  const didNotLoad = (dir: string, why: string) =>
+    `The Page Objects of ${join(dir, "ayme", "page-objects.ts")} did not load: ${why}`;
+
+  it("that also lists the subclasses of the base page importing it does not stop the build", async () => {
+    const { dir } = await project(shop("Header", "./index"));
+
+    expect(await names(dir)).toEqual(["ShopPage", "CartPage"]);
+  });
+
+  it.each([
+    ["throws as it loads", 'throw new Error("No password is set.");\n'],
+    ["does not build", 'import "./missing";\n'],
+  ])(
+    "that lists a file no model needs, which %s, does not stop the build",
+    async (_, secrets) => {
+      const { dir } = await project({
+        ...shop("Header", "./index", 'export * from "./secrets";\n'),
+        "ayme/pom/secrets.ts": secrets,
+      });
+
+      expect(await names(dir)).toEqual(["ShopPage", "CartPage"]);
+    }
+  );
+
+  it("whose order lets a base page import its own subclass is loaded in that order", async () => {
+    const { dir } = await project({
+      ...shop("CartPage", "./index"),
+      "ayme/page-objects.ts":
+        'import { ShopPage, CartPage } from "./pom/index";\nexport default [ShopPage, CartPage];\n',
+    });
+
+    expect(await names(dir)).toEqual(["ShopPage", "CartPage"]);
+  });
+
+  it("is loaded with every file it lists when that works, as Playwright loads it", async () => {
+    const { dir } = await project({
+      "ayme/page-objects.ts":
+        'import { ShopPage } from "./pom/ShopPage";\nexport default [ShopPage, ...globalThis.setUp];\n',
+      "ayme/pom/ShopPage.ts": page(
+        "ShopPage",
+        "",
+        'import { Header } from "./index";',
+        "header = new Header();"
+      ),
+      "ayme/pom/Header.ts": page("Header", "", ""),
+      "ayme/pom/setup.ts": "globalThis.setUp = [class SetUp {}];\n",
+      "ayme/pom/index.ts": 'export * from "./Header";\nimport "./setup";\n',
+    });
+    onTestFinished(() => void Reflect.deleteProperty(globalThis, "setUp"));
+
+    expect(await names(dir)).toEqual(["ShopPage", "SetUp"]);
+  });
+
+  it("that does not help gives the reason the files fail with as written", async () => {
+    const { dir } = await project({
+      ...shop("CartPage", "./index", 'export * from "./secrets";\n'),
+      "ayme/pom/secrets.ts": 'throw new Error("No password is set.");\n',
+      "ayme/page-objects.ts":
+        'import { ShopPage } from "./pom/index";\nexport default [ShopPage];\n',
+    });
+
+    expect(await refusal(dir)).toBe(didNotLoad(dir, "No password is set."));
+  });
+
+  it("names the files that import each other, and how to break the circle, when a page loads before its base", async () => {
+    // As in a Session's process.
+    process.setSourceMapsEnabled(true);
+    onTestFinished(() => process.setSourceMapsEnabled(false));
+    const { dir } = await project(shop("CartPage", "./index"));
+
+    expect(await refusal(dir)).toBe(
+      didNotLoad(
+        dir,
+        'Class extends value undefined is not a constructor or null. ayme/pom/CartPage.ts loaded before the class it extends, because these files import each other: ayme/pom/CartPage.ts → ayme/pom/AppPage.ts → ayme/pom/index.ts → ayme/pom/CartPage.ts. Break the circle: import a class from its own file instead of an index file, a type with "import type", and a class only a method uses inside that method, with "await import(…)".'
+      )
+    );
+  });
 });
 
 it("an entry whose default export lists no classes fails the start, saying what to export", async () => {
