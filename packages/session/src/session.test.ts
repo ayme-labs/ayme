@@ -584,6 +584,48 @@ it("a Run on a joined browser that does not get the config's baseURL, failed as 
   });
 });
 
+it("a Run on a joined browser that failed as the browser refused a URL is not sent to ayme open when the Playwright projects do not agree on baseURL, as ayme open does not apply it either", async () => {
+  const { session, browser } = await startScriptedSession({
+    ...joining,
+    unapplied: ["baseURL"],
+    disagreed: ["baseURL"],
+    refusedUrlIn: () => true,
+  });
+  browser.answerRuns(async () => {
+    throw new RunError("Cannot navigate to invalid URL");
+  });
+
+  expect(
+    await session.ask({ call: { tool: "Account.openShop", input: {} } })
+  ).toEqual({
+    ok: false,
+    text: "Cannot navigate to invalid URL\nayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL.",
+  });
+});
+
+it("a Session on a browser ayme opened, whose Playwright projects do not agree on baseURL, says so at its start and after a Run that failed as the browser refused a URL", async () => {
+  const refused =
+    "page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL";
+  const note =
+    "Your Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs.";
+  const { session, browser } = await startScriptedSession({
+    ...opening,
+    unapplied: ["baseURL"],
+    refusedUrlIn: (error) => error === refused,
+  });
+  browser.answerRuns(async () => {
+    throw new RunError(refused);
+  });
+
+  expect(await session.started).toMatchObject({
+    ok: true,
+    text: expect.stringMatching(new RegExp(`\\n${note}$`)),
+  });
+  expect(
+    await session.ask({ call: { tool: "Account.openShop", input: {} } })
+  ).toEqual({ ok: false, text: `${refused}\n${note}` });
+});
+
 it.each([["stop" as const], ["detach" as const]])(
   "%s on a joined browser ends the Session and leaves the browser running",
   async (word) => {

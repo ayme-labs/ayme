@@ -20,7 +20,8 @@ export const USAGE = `Usage: ayme capture <url> [--headless] [--start-recording]
                  Playwright installed in the project this runs in, at <url>
                  when given, and print the address your browser automation
                  connects to. A relative <url> resolves against the baseURL
-                 of the project's Playwright config.
+                 of the project's Playwright config, when its Playwright
+                 projects agree on it.
   --headed       Open that Chromium with a visible window.
   attach --cdp=<url>
                  Start a Session in this folder on a Chromium that is

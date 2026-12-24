@@ -84,8 +84,8 @@ export type InspectorRun = Readonly<
     changes?: string;
     cause?: string;
     /** Failed Runs only: why it failed, as the Session the Inspector
-     * reaches the page through adds it under the error, such as that the
-     * browser it attached to does not get the config's baseURL. */
+     * reaches the page through adds it under the error, such as that its
+     * browser does not get the config's baseURL. */
     note?: string;
     startedAt: number;
     durationMs?: number;

@@ -298,6 +298,9 @@ export type ScriptedOptions = {
   /** The settings of the project's Playwright config the browser does not
    * get: none when not given. */
   readonly unapplied?: readonly string[];
+  /** The settings the config's Playwright projects disagree on: none when
+   * not given. */
+  readonly disagreed?: readonly string[];
   /** Which Run errors are the browser refusing a URL that is not a whole
    * one: none when not given. */
   readonly refusedUrlIn?: (error: string) => boolean;
@@ -549,6 +552,7 @@ export function scriptedBrowser({
   held,
   heldBuild,
   unapplied = [],
+  disagreed = [],
   refusedUrlIn = () => false,
 }: ScriptedOptions = {}): {
   layer: Layer.Layer<SessionBrowser | PageObjectsBuild>;
@@ -655,6 +659,7 @@ export function scriptedBrowser({
         Effect.as({
           address: "join" in asking ? asking.join.cdp : SCRIPTED_ADDRESS,
           unapplied,
+          disagreed,
           refusedUrlIn,
           gone: Deferred.await(gone),
           host: (pageObjects: BuiltPageObjects) =>
@@ -742,6 +747,7 @@ export async function startScriptedSession(
     held,
     heldBuild,
     unapplied,
+    disagreed,
     refusedUrlIn,
     name = "default",
     inspector,
@@ -752,6 +758,7 @@ export async function startScriptedSession(
     ...(held ? { held } : {}),
     ...(heldBuild ? { heldBuild } : {}),
     ...(unapplied ? { unapplied } : {}),
+    ...(disagreed ? { disagreed } : {}),
     ...(refusedUrlIn ? { refusedUrlIn } : {}),
   });
   const scope = Effect.runSync(Scope.make());

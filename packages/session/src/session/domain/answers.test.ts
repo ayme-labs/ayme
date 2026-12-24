@@ -4,6 +4,7 @@ import { RunError } from "./run";
 
 import {
   joinedAnswer,
+  openedAnswer,
   paramsNotJson,
   paramsUnreadable,
   refusedUrlNote,
@@ -84,6 +85,24 @@ it("the start on a joined browser names the options of the Playwright config it 
   );
 });
 
+it("the start on a browser ayme opened names the options the Playwright projects do not agree on, and nothing when there are none", () => {
+  const started =
+    "A Session started on a new browser at http://127.0.0.1:9222.\nConnect your browser automation to that address. ayme -s=default close ends the Session and closes the browser.";
+  const textWith = (...unapplied: string[]) =>
+    openedAnswer("http://127.0.0.1:9222", "default", unapplied).text;
+
+  expect(textWith()).toBe(started);
+  expect(textWith("baseURL")).toBe(
+    `${started}\nYour Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs.`
+  );
+  expect(textWith("locateOnlyVisible")).toBe(
+    `${started}\nYour Playwright projects do not agree on locateOnlyVisible, so ayme does not apply it.`
+  );
+  expect(textWith("baseURL", "locateOnlyVisible")).toBe(
+    `${started}\nYour Playwright projects do not agree on baseURL and locateOnlyVisible, so ayme applies neither. Use full URLs.`
+  );
+});
+
 const REFUSED =
   'page.apply: Protocol error (Page.navigate): Cannot navigate to invalid URL\nCall log:\n  - navigating to "/shop.html", waiting until "load"\n';
 const BASE_URL_UNAPPLIED =
@@ -112,8 +131,18 @@ it("a failed Run the Session has no note on is answered with its error alone", (
 });
 
 it("says why the browser refused a URL only when it does not get the config's baseURL", () => {
-  expect(refusedUrlNote(["baseURL", "locateOnlyVisible"])).toBe(
+  const both = ["baseURL", "locateOnlyVisible"];
+  expect(refusedUrlNote(both, false)).toBe(BASE_URL_UNAPPLIED);
+  expect(refusedUrlNote(both, false, ["locateOnlyVisible"])).toBe(
     BASE_URL_UNAPPLIED
   );
-  expect(refusedUrlNote(["locateOnlyVisible"])).toBeUndefined();
+  // ayme open would not apply it either.
+  expect(refusedUrlNote(both, false, ["baseURL"])).toBe(
+    "ayme does not apply your Playwright config's baseURL to a browser it attaches to. Use a full URL."
+  );
+  expect(refusedUrlNote(both, true)).toBe(
+    "Your Playwright projects do not agree on baseURL, so ayme does not apply it. Use full URLs."
+  );
+  expect(refusedUrlNote(["locateOnlyVisible"], false)).toBeUndefined();
+  expect(refusedUrlNote(["locateOnlyVisible"], true)).toBeUndefined();
 });

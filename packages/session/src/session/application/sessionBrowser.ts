@@ -125,6 +125,9 @@ export interface HeldBrowser {
   /** The options the project's Playwright config sets that this browser
    * does not get, which the start's answer names. */
   readonly unapplied: readonly string[];
+  /** The options the config's Playwright projects disagree on, which a
+   * browser ayme opens does not get. */
+  readonly disagreed: readonly string[];
   /** Whether a Run's `error` is this browser refusing to go to a URL that
    * is not a whole one, as a relative URL is without a baseURL. */
   readonly refusedUrlIn: (error: string) => boolean;

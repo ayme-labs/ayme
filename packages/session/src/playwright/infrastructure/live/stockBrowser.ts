@@ -8,6 +8,7 @@ import { Effect, Layer } from "effect";
 import type { Browser, BrowserContext } from "playwright-core";
 
 import { SessionBrowser } from "../../../session/application";
+import { refusedUrlNote, SessionStartError } from "../../../session/domain";
 import type { NodePageObjects } from "../../../page-objects/infrastructure";
 import { devToolsAddress } from "../devToolsAddress";
 import { profileFolder } from "../profileFolder";
@@ -18,6 +19,21 @@ import {
 } from "../projectSettings";
 import { sessionStartError, startFailed } from "../startErrors";
 import { hostTabs, watchDialogs } from "./tabHost";
+
+/** Why the start's own page did not load, with the note a failed Run gets
+ * when the browser refused a relative URL. */
+const urlNotLoaded =
+  (url: string, unapplied: readonly string[]) => (cause: unknown) => {
+    const { message } = startFailed(
+      `Chromium opened, but ${url} did not load.`
+    )(cause);
+    const note = navigatedToInvalidUrl(message)
+      ? refusedUrlNote(unapplied, true)
+      : undefined;
+    return new SessionStartError(
+      note === undefined ? message : `${message.trimEnd()}\n${note}`
+    );
+  };
 
 const goneFrom = (playwrightBrowser: Browser) =>
   Effect.callback<void>((resume) => {
@@ -30,10 +46,7 @@ const goneFrom = (playwrightBrowser: Browser) =>
 const opened = (
   found: ProjectPlaywright,
   { url, headed }: { readonly url?: string; readonly headed: boolean },
-  {
-    baseURL,
-    locateOnlyVisible,
-  }: Pick<SessionPlaywrightSettings, "baseURL" | "locateOnlyVisible">
+  { baseURL, locateOnlyVisible, disagreed = [] }: SessionPlaywrightSettings
 ) =>
   Effect.gen(function* () {
     const profile = yield* profileFolder;
@@ -62,12 +75,12 @@ const opened = (
     if (url !== undefined)
       yield* Effect.tryPromise({
         try: () => page.goto(url, { waitUntil: "commit" }),
-        catch: startFailed(`Chromium opened, but ${url} did not load.`),
+        catch: urlNotLoaded(url, disagreed),
       });
     return {
       playwrightBrowser,
       address: yield* devToolsAddress(profile, goneFrom(playwrightBrowser)),
-      unapplied: [],
+      unapplied: disagreed,
     };
   });
 
@@ -130,6 +143,7 @@ export const stockBrowser = (projectDir: string): Layer.Layer<SessionBrowser> =>
         return {
           address,
           unapplied,
+          disagreed: settings.disagreed ?? [],
           refusedUrlIn: navigatedToInvalidUrl,
           gone: goneFrom(playwrightBrowser),
           // The Session hands its Tabs the Page Objects the project's build

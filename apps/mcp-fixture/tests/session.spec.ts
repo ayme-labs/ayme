@@ -224,7 +224,7 @@ test("a Playwright config that throws while it loads stops ayme open with its er
   await expect.poll(processesLeft).toEqual([]);
 });
 
-test("ayme open stops when the Playwright projects of the config disagree on a setting, and names it", async ({
+test("ayme open stops when the Playwright projects of the config disagree on a setting they must agree on, and names it", async ({
   ayme,
   project,
 }) => {
@@ -247,7 +247,7 @@ test("ayme open stops when the Playwright projects of the config disagree on a s
     code: 1,
     stdout: "",
     stderr: expect.stringContaining(
-      "Playwright projects have different supported settings (actionTimeout, baseURL, locateOnlyVisible)."
+      "Playwright projects have different supported settings (actionTimeout)."
     ),
   });
 });
