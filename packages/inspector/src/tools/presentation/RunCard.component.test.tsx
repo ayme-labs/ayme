@@ -120,6 +120,15 @@ function renderCard(props: Partial<RunCardProps> & Pick<RunCardProps, "tool">) {
   };
 }
 
+/** The errors event handlers throw from here on, which fail no test alone. */
+function thrownErrors() {
+  const errors: string[] = [];
+  const listen = ({ message }: ErrorEvent) => errors.push(message);
+  window.addEventListener("error", listen);
+  unmounts.push(() => window.removeEventListener("error", listen));
+  return errors;
+}
+
 /** How a field's outline is drawn: on focus it stands in for the field's border. */
 function outlineStyle(field: ReturnType<RunCardPart["field"]>) {
   return field.evaluate((element) => getComputedStyle(element).outlineStyle);
@@ -281,6 +290,27 @@ describe("Run", () => {
     await card.runButton.click();
 
     expect(onRun).toHaveBeenCalledExactlyOnceWith({});
+  });
+
+  it("says that an action is unavailable for no reason given", async () => {
+    const { card } = renderCard({ tool: { ...clearList, available: false } });
+
+    await expect.poll(() => card.reason.textContent()).toBe("No reason given.");
+  });
+
+  it("fades the card of an action that is not on the page, not of one that is unavailable", async () => {
+    const opacityOf = ({ card }: ReturnType<typeof renderCard>) =>
+      card.root.evaluate((form) => getComputedStyle(form).opacity);
+
+    const unavailable = renderCard({ tool: { ...addItem, available: false } });
+    await expect.poll(() => unavailable.card.root.count()).toBe(1);
+    expect(await opacityOf(unavailable)).toBe("1");
+
+    const absent = renderCard({
+      tool: { ...clearList, present: false, available: false },
+    });
+    await expect.poll(() => absent.card.root.count()).toBe(1);
+    expect(await opacityOf(absent)).toBe("0.6");
   });
 
   it("says why on a card without a head too", async () => {
@@ -1317,6 +1347,244 @@ describe("a rooted action", () => {
       { id: "po3", args: { text: "Oat milk" } },
       milk
     );
+  });
+});
+
+describe("a rooted action's picker", () => {
+  const jam = anItem("ListPage.items[2]", {
+    id: "po9",
+    ref: "e9",
+    label: "Jam",
+  });
+  const refused = { available: false, reason: "Someone is editing it" };
+  const runs = { available: true };
+
+  it("starts on the first item that can run, and stays there when that changes", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...runs },
+        { ...jam, ...runs },
+      ],
+      head: false,
+    });
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[1]Eggs");
+
+    change({
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...refused },
+        { ...jam, ...runs },
+      ],
+    });
+
+    await expect
+      .poll(() => card.reason.textContent())
+      .toBe("Someone is editing it");
+    expect(await card.pickedItem.textContent()).toBe("[1]Eggs");
+  });
+
+  it("starts on the first item when none can run", async () => {
+    const { card } = renderCard({
+      tool: { ...rename, available: false },
+      items: [
+        { ...milk, ...refused },
+        { ...eggs, ...refused },
+      ],
+      head: false,
+    });
+
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Milk");
+    expect(await card.reason.textContent()).toBe("Someone is editing it");
+  });
+
+  it("chooses where it starts when the form opens, not before", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [
+        { ...milk, ...runs },
+        { ...eggs, ...runs },
+      ],
+    });
+    await expect.poll(() => card.root.count()).toBe(1);
+    // Milk goes while nobody has seen it marked.
+    change({
+      items: [
+        { ...eggs, ...refused },
+        { ...jam, ...runs },
+      ],
+    });
+    await card.openArguments();
+
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[2]Jam");
+    expect(await card.goneItem.count()).toBe(0);
+  });
+
+  it("is one Tab stop, on the picked item, whose arrow keys, Home and End move the pick", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    const stops = () =>
+      card.items.evaluateAll((items) =>
+        items.map((item) => (item as HTMLElement).tabIndex)
+      );
+    const press = async (key: string) => {
+      await card.pickedItem.press(key);
+      const focused = await card.pickedItem.evaluate(
+        (item) => (item.getRootNode() as Document).activeElement === item
+      );
+      return [await card.pickedItem.textContent(), focused];
+    };
+    await expect.poll(stops).toEqual([0, -1, -1]);
+
+    expect(await press("ArrowRight")).toEqual(["[1]Eggs", true]);
+    expect(await stops()).toEqual([-1, 0, -1]);
+    expect(await press("ArrowDown")).toEqual(["[2]Jam", true]);
+    expect(await press("ArrowRight")).toEqual(["[0]Milk", true]);
+    expect(await press("ArrowLeft")).toEqual(["[2]Jam", true]);
+    expect(await press("ArrowUp")).toEqual(["[1]Eggs", true]);
+    expect(await press("End")).toEqual(["[2]Jam", true]);
+    expect(await press("Home")).toEqual(["[0]Milk", true]);
+    // A modified arrow is the browser's, and other keys pick nothing.
+    expect(await press("Alt+ArrowRight")).toEqual(["[0]Milk", true]);
+    expect(await press("Control+ArrowRight")).toEqual(["[0]Milk", true]);
+    expect(await press("Meta+ArrowRight")).toEqual(["[0]Milk", true]);
+    expect(await press("Shift+ArrowRight")).toEqual(["[0]Milk", true]);
+    await press("End");
+    expect(await press("a")).toEqual(["[2]Jam", true]);
+  });
+
+  it("keeps the focus on the picked item when an earlier one leaves the page", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    await card.pickedItem.press("ArrowRight");
+
+    change({
+      items: [
+        { ...eggs, path: milk.path, name: milk.name },
+        { ...jam, path: eggs.path, name: eggs.name },
+      ],
+    });
+
+    await expect.poll(() => card.items.count()).toBe(2);
+    await expect.poll(() => card.pickedItem.textContent()).toBe("[0]Eggs");
+    expect(
+      await card.pickedItem.evaluate(
+        (item) => (item.getRootNode() as Document).activeElement === item
+      )
+    ).toBe(true);
+  });
+
+  it("moves the focus to its Tab stop when the focused item leaves the page, and picks nothing", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    const focused = () =>
+      card.root.evaluate(
+        (root) => (root.getRootNode() as Document).activeElement?.textContent
+      );
+    await card.pickedItem.press("ArrowRight");
+    expect(await focused()).toBe("[1]Eggs");
+
+    change({ items: [milk, jam] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(await focused()).toBe("[0]Milk");
+    expect(await card.pickedItem.count()).toBe(0);
+  });
+
+  it("leaves the focus where it is when an item leaves that did not have it", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    await card.pickItem("Eggs");
+    const hasFocus = (locator: typeof card.runButton) =>
+      locator.evaluate(
+        (element) =>
+          (element.getRootNode() as Document).activeElement === element
+      );
+    await card.field("text").focus();
+
+    change({ items: [milk, jam] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(await hasFocus(card.field("text"))).toBe(true);
+
+    // On an item that is not the Tab stop, too.
+    await card.items.nth(1).focus();
+    change({ items: [milk, jam, eggs] });
+    await expect.poll(() => card.goneItem.count()).toBe(0);
+    expect(await hasFocus(card.items.nth(1))).toBe(true);
+  });
+
+  it("keeps the arrow keys from scrolling, and leaves other keys to the browser", async () => {
+    const { card } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    const errors = thrownErrors();
+    const kept: string[] = [];
+    const listen = ({ key, defaultPrevented }: KeyboardEvent) => {
+      if (defaultPrevented) kept.push(key);
+    };
+    window.addEventListener("keydown", listen);
+    unmounts.push(() => window.removeEventListener("keydown", listen));
+
+    for (const key of ["ArrowDown", "a", "Shift+ArrowDown"])
+      await card.pickedItem.press(key);
+
+    expect(kept).toEqual(["ArrowDown"]);
+    expect(errors).toEqual([]);
+  });
+
+  it("highlights the item under the pointer, on a card that is told how", async () => {
+    const onHover = vi.fn();
+    const errors = thrownErrors();
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      head: false,
+    });
+    await card.items.first().hover();
+    await card.runButton.hover();
+    expect(errors).toEqual([]);
+
+    change({ onHover });
+    await card.items.nth(1).hover();
+    await expect
+      .poll(() => onHover.mock.calls)
+      .toEqual([[{ path: "ListPage.items[1]" }]]);
+    await card.runButton.hover();
+    await expect.poll(() => onHover.mock.lastCall).toEqual([undefined]);
+  });
+
+  it("is a Tab stop on its first item once the picked one is gone", async () => {
+    const { card, change } = renderCard({
+      tool: rename,
+      items: [milk, eggs, jam],
+      head: false,
+    });
+    await card.pickItem("Eggs");
+
+    change({ items: [milk, jam] });
+
+    await expect.poll(() => card.goneItem.count()).toBe(1);
+    expect(
+      await card.items.evaluateAll((items) =>
+        items.map((item) => (item as HTMLElement).tabIndex)
+      )
+    ).toEqual([0, -1]);
   });
 });
 

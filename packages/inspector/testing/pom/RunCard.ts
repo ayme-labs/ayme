@@ -46,7 +46,7 @@ export class RunCard extends PanelPart {
     return this.root.locator("[data-destructive-mark]");
   }
 
-  /** Why the tool is unavailable, under its name; absent while it's available. */
+  /** Why the tool is unavailable, or that no reason was given, under its name; absent while it's available. */
   @ayme.child
   get reason(): Locator {
     return this.root.getByRole("note", { name: "Why it is unavailable" });

@@ -70,7 +70,11 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
-  const { pick, setPick, target, onViewItem, goneItem } = usePick(item, items);
+  const { pick, setPick, target, onViewItem, goneItem } = usePick(
+    item,
+    items,
+    !head || open
+  );
 
   const collection = tool.rooted === true;
   const picking = collection && !onViewItem;

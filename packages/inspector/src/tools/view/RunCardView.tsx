@@ -42,6 +42,7 @@ import {
   type RunCardLook,
 } from "../domain/press";
 import type { RunnableTool } from "../domain/runnableTools";
+import { ItemPicker } from "./ItemPicker";
 
 /**
  * The run card: runs one tool, the same way wherever something can be run.
@@ -72,8 +73,7 @@ export function RunCardView({
 }: {
   /**
    * The tool. One that is not present shows dimmed, without Run or a form;
-   * one that is unavailable shows dimmed too, with its `reason` under the
-   * name, and keeps Run.
+   * one that is unavailable says why under the name, and keeps Run.
    */
   tool: RunnableTool;
   /** Whether it shows its head: the action's name, signature, description and Run. */
@@ -111,46 +111,23 @@ export function RunCardView({
   /** The form: the typed form or the JSON editor. */
   form: ReactNode;
 }) {
-  const { present, available, reason } = tool;
-  const { press, showBody } = look;
-  const runButton = press.kind !== "absent" && (
-    <Button
-      type="submit"
-      size="xs"
-      disabled={look.runDisabled}
-      loading={progress !== undefined}
-      title={look.runTitle}
-      // It keeps the focus, so a held Enter would press it again after each run.
-      onKeyDown={(event) => {
-        if (event.repeat && event.key === "Enter") event.preventDefault();
-      }}
-    >
-      {progress ? (
-        <LoaderCircleIcon
-          data-spinner
-          className="size-3.5 animate-spin"
-          aria-hidden
-        />
-      ) : (
-        <PlayIcon className="size-3.5" aria-hidden />
-      )}
-      Run
-    </Button>
-  );
+  const { present, available } = tool;
+  const { showBody } = look;
+  const runButton = <RunButton look={look} />;
   const name = (
     <QualifiedName
       name={tool.action}
       className="font-mono text-xs font-semibold"
     />
   );
-  const reasonLine = <ReasonLine reason={reason} />;
+  const reasonLine = <WhyUnavailable tool={tool} />;
 
   return (
     <form
       aria-label={tool.action}
       data-present={present}
       data-available={available}
-      className="relative mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[available=false]:opacity-60"
+      className="relative mb-2 flex flex-col gap-2.25 rounded-lg border bg-card px-3 py-2.5 data-[present=false]:opacity-60"
       onSubmit={submit}
     >
       {head && (
@@ -218,54 +195,13 @@ export function RunCardView({
           )}
 
           {picking && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs font-semibold">Instance</span>
-              {items.length ? (
-                <div
-                  role="radiogroup"
-                  aria-label="Instance"
-                  className="flex flex-wrap gap-1.5"
-                >
-                  {items.map((candidate) => {
-                    const on = candidate.path === target?.path;
-                    return (
-                      <button
-                        key={candidate.path}
-                        type="button"
-                        role="radio"
-                        aria-checked={on}
-                        className={cn(
-                          // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
-                          "inline-flex h-6.5 max-w-full items-center gap-1.25 rounded-full border border-input bg-background px-2.25 text-xs hover:border-ring",
-                          focusRing,
-                          pressable,
-                          on &&
-                            "border-primary bg-primary/10 font-semibold text-primary"
-                        )}
-                        onClick={() => pickItem(candidate)}
-                        onMouseEnter={() => onHover?.({ path: candidate.path })}
-                        onMouseLeave={() => onHover?.(undefined)}
-                      >
-                        <span className="flex-none font-mono">
-                          {candidate.name}
-                        </span>
-                        <span
-                          className="min-w-0 truncate"
-                          title={candidate.label}
-                        >
-                          {candidate.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="m-0 text-xs text-muted-foreground">
-                  No items are on the page.
-                </p>
-              )}
-              <GoneItem item={goneItem} items={items} />
-            </div>
+            <ItemPicker
+              items={items}
+              target={target}
+              goneItem={goneItem}
+              onPick={pickItem}
+              onHover={onHover}
+            />
           )}
 
           {form}
@@ -411,45 +347,6 @@ function interactionCount(run: ChildRun): number {
 }
 
 /**
- * That the item the card ran on left the page, under those still there. A page
- * load gives every item a new id, so one that reads the same may be listed:
- * the card can't tell whether it is the same item, and must not call it gone.
- */
-function GoneItem({
-  item,
-  items,
-}: {
-  item: CollectionItem | undefined;
-  items: readonly CollectionItem[];
-}) {
-  return (
-    // Always there, since a screen reader can miss what a live region says as
-    // it appears. Empty, it takes no gap in the picker.
-    <div
-      role="status"
-      aria-label="Picked instance"
-      className={cn(!item && "sr-only")}
-    >
-      {item && (
-        <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
-          {goneText(item, items)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function goneText(item: CollectionItem, items: readonly CollectionItem[]) {
-  const name = item.label || item.name;
-  const lookalike = items.some((listed) =>
-    item.label ? listed.label === item.label : listed.name === item.name
-  );
-  return lookalike
-    ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
-    : `${name} is no longer on the page. Pick another instance.`;
-}
-
-/**
  * How the runs went: the last ended one's result, set back while the next one
  * waits or runs, which Run shows and only a screen reader hears here. One live
  * region holds both and is always there, since a screen reader can miss what
@@ -560,9 +457,39 @@ function RunResult({
   );
 }
 
-/** Why the session would refuse a call, under the name; nothing while the tool has no reason. */
-function ReasonLine({ reason }: { reason: string | undefined }) {
-  if (!reason) return null;
+/** Presses Run, while the action is on the page. */
+function RunButton({ look }: { look: RunCardLook }) {
+  if (look.press.kind === "absent") return null;
+  const busy = look.press.kind === "busy";
+  return (
+    <Button
+      type="submit"
+      size="xs"
+      disabled={look.runDisabled}
+      loading={busy}
+      title={look.runTitle}
+      // It keeps the focus, so a held Enter would press it again after each run.
+      onKeyDown={(event) => {
+        if (event.repeat && event.key === "Enter") event.preventDefault();
+      }}
+    >
+      {busy ? (
+        <LoaderCircleIcon
+          data-spinner
+          className="size-3.5 animate-spin"
+          aria-hidden
+        />
+      ) : (
+        <PlayIcon className="size-3.5" aria-hidden />
+      )}
+      Run
+    </Button>
+  );
+}
+
+/** Why the session would refuse a call, or that nobody said why. */
+function WhyUnavailable({ tool }: { tool: RunnableTool }) {
+  if (!tool.present || tool.available) return null;
   return (
     <p
       role="note"
@@ -570,7 +497,7 @@ function ReasonLine({ reason }: { reason: string | undefined }) {
       className="m-0 flex items-start gap-1.5 text-xs text-muted-foreground"
     >
       <BanIcon className="mt-0.5 size-3.5 flex-none" aria-hidden />
-      <span>{reason}</span>
+      <span className="wrap-anywhere">{tool.reason || "No reason given."}</span>
     </p>
   );
 }
