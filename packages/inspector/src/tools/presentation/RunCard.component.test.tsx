@@ -218,6 +218,20 @@ describe("Run", () => {
     expect(onRun).toHaveBeenCalledOnce();
   });
 
+  it("lets a held Tab pass it", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.argumentsToggle.focus();
+    const focused = (locator: typeof card.runButton) =>
+      locator.evaluate((element) => element.matches(":focus"));
+
+    await userEvent.keyboard("{Tab}");
+    expect(await focused(card.runButton)).toBe(true);
+    await card.argumentsToggle.focus();
+    await userEvent.keyboard("{Tab>2/}");
+
+    expect(await focused(card.runButton)).toBe(false);
+  });
+
   it("keeps the focus while it is off for a run", async () => {
     const { card } = renderCard({ tool: clearList, underWay: [{}] });
 

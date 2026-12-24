@@ -183,8 +183,15 @@ it("shows on Run that its press waits, then runs, without a row, and keeps it of
   await pressAnyway(card);
   expect(session.runsAsked()).toBe(1);
 
+  // Another tool's Run, which holds the Tab, is listed first.
+  const other = logRun({ id: "0", tool: "count_elements" });
+  await inspector.runs.showAll();
+  session.list([other]);
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 1");
+  expect(await card.progress.textContent()).toBe("Waiting for its turn…");
+
   const listed = logRun({ id: "1", tool: "mark_element" });
-  session.list([listed]);
+  session.list([{ ...other, status: "succeeded", durationMs: 5 }, listed]);
   await expect.poll(() => card.progress.textContent()).toBe("Running…");
   expect(await card.runButton.getAttribute("title")).toBe("Running…");
   expect(await card.runSpinner.count()).toBe(1);
