@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState, type FormEvent } from "react";
 import type { ToolArguments } from "../../runs/domain";
 import { needsInput } from "../application/needsInput";
 import { progressOf, runCardLook } from "../domain/press";
+import { sameItem } from "../domain/sameItem";
 import {
   argumentsFromJson,
   argumentsToJson,
@@ -13,6 +14,7 @@ import {
   withArgument,
 } from "../domain/fields";
 import type { RunCardProps } from "./RunCard";
+import { usePick } from "./usePick";
 
 /** The JSON editor's text, and its syntax error, if any. */
 export type JsonState = {
@@ -68,23 +70,24 @@ export function useRunCard({
     []
   );
   const [open, setOpen] = useState(false);
-  const [pickedPath, setPickedPath] = useState<string>();
+  const { pick, setPick, target, onViewItem, goneItem } = usePick(item, items);
 
   const collection = tool.rooted === true;
-  const picking = collection && !item;
-  const target =
-    item ??
-    items.find((candidate) => candidate.path === pickedPath) ??
-    items[0];
-  const needs = needsInput(tool, { itemGiven: item !== undefined });
+  const picking = collection && !onViewItem;
+  const needs = needsInput(tool, { itemGiven: onViewItem });
 
   const cardRuns = collection
-    ? runs.filter((run) => run.item?.path === target?.path)
+    ? runs.filter((run) =>
+        // An earlier document's ids can name other items in this one.
+        run.earlierDocument
+          ? run.item?.path === target?.path
+          : sameItem(run.item, pick)
+      )
     : runs;
   const lastEnded = cardRuns.find((run) => run.status !== "running");
   const lastSuccess = cardRuns.find((run) => run.status === "succeeded");
   const progress = progressOf(
-    underWay.find((run) => run.item?.id === target?.id),
+    underWay.find((run) => sameItem(run.item, pick)),
     cardRuns[0]?.status === "running"
   );
   const argumentsInvalid =
@@ -101,6 +104,7 @@ export function useRunCard({
     args,
     collection,
     target,
+    itemGone: goneItem !== undefined,
   });
   const pressed = look.press;
 
@@ -127,6 +131,7 @@ export function useRunCard({
     collection,
     picking,
     target,
+    goneItem,
     look,
     lastEnded,
     lastSuccess,
@@ -134,7 +139,7 @@ export function useRunCard({
     setValidity,
     submit,
     toggleOpen: () => setOpen(!open),
-    pickItem: setPickedPath,
+    pickItem: setPick,
     showJson: (shown: boolean) => setJson(shown ? {} : undefined),
     changeArgument: (
       path: readonly string[],

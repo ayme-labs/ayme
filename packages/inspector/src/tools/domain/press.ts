@@ -77,12 +77,17 @@ export const PROGRESS_TEXT: Record<Progress, string> = {
 };
 
 /** Run's tooltip: what its press does, or why it does nothing. */
-function titleOf(pressed: Press, action: string) {
+function titleOf(
+  pressed: Press,
+  { action, itemGone }: { action: string; itemGone: boolean }
+) {
   if (pressed.kind === "busy") return PROGRESS_TEXT[pressed.progress];
   if (pressed.kind === "opens-form") return "Fill in the arguments, then run";
-  return pressed.kind === "blocked" && pressed.why === "no-item"
-    ? "No item on the page to run on"
-    : `Run ${action}`;
+  if (pressed.kind === "blocked" && pressed.why === "no-item")
+    return itemGone
+      ? "Pick an instance, then run"
+      : "No item on the page to run on";
+  return `Run ${action}`;
 }
 
 /** How a run card looks: what Run does and whether it's off, and its form. */
@@ -119,13 +124,15 @@ export function runCardLook(card: {
   args: ToolArguments;
   collection: boolean;
   target: CollectionItem | undefined;
+  /** Whether it has no item because the one it ran on left the page. */
+  itemGone: boolean;
 }): RunCardLook {
   const showBody = card.present && (!card.head || card.open);
   const pressed = press({ ...card, formOpen: showBody });
   return {
     press: pressed,
     runDisabled: pressed.kind === "busy" || pressed.kind === "blocked",
-    runTitle: titleOf(pressed, card.action),
+    runTitle: titleOf(pressed, card),
     canToggle: card.present && card.hasForm,
     showBody,
   };

@@ -110,6 +110,22 @@ export class RunCard extends PanelPart {
       .getByRole("radio");
   }
 
+  /** The item it runs on, of those the person picks from; absent while none is picked. */
+  @ayme.child
+  get pickedItem(): Locator {
+    return this.root
+      .getByRole("radiogroup", { name: "Instance" })
+      .getByRole("radio", { checked: true });
+  }
+
+  /** That the item the person picked is gone from the page; absent until it is. */
+  @ayme.child
+  get goneItem(): Locator {
+    return this.root
+      .getByRole("status", { name: "Picked instance" })
+      .locator("p");
+  }
+
   /** What a screen reader hears while a press waits for its turn or runs. */
   @ayme.child
   get progress(): Locator {

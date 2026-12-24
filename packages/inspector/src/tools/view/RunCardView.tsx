@@ -59,6 +59,7 @@ export function RunCardView({
   open,
   picking,
   target,
+  goneItem,
   look,
   lastEnded,
   lastSuccess,
@@ -94,6 +95,8 @@ export function RunCardView({
   picking: boolean;
   /** The item it runs on. */
   target: CollectionItem | undefined;
+  /** The item it ran on, once that one left the page while others are there. */
+  goneItem: CollectionItem | undefined;
   /** What pressing Run does, whether Run is off, and whether the form shows. */
   look: RunCardLook;
   /** Its last run that ended, and its last successful one. */
@@ -103,7 +106,7 @@ export function RunCardView({
   progress: Progress | undefined;
   submit: (event: FormEvent) => void;
   toggleOpen: () => void;
-  pickItem: (path: string) => void;
+  pickItem: (item: CollectionItem) => void;
   showJson: (shown: boolean) => void;
   /** The form: the typed form or the JSON editor. */
   form: ReactNode;
@@ -239,7 +242,7 @@ export function RunCardView({
                           on &&
                             "border-primary bg-primary/10 font-semibold text-primary"
                         )}
-                        onClick={() => pickItem(candidate.path)}
+                        onClick={() => pickItem(candidate)}
                         onMouseEnter={() => onHover?.({ path: candidate.path })}
                         onMouseLeave={() => onHover?.(undefined)}
                       >
@@ -261,6 +264,7 @@ export function RunCardView({
                   No items are on the page.
                 </p>
               )}
+              <GoneItem item={goneItem} items={items} />
             </div>
           )}
 
@@ -404,6 +408,45 @@ function interactionCount(run: ChildRun): number {
     (count, child) => count + interactionCount(child),
     run.interactions.length
   );
+}
+
+/**
+ * That the item the card ran on left the page, under those still there. A page
+ * load gives every item a new id, so one that reads the same may be listed:
+ * the card can't tell whether it is the same item, and must not call it gone.
+ */
+function GoneItem({
+  item,
+  items,
+}: {
+  item: CollectionItem | undefined;
+  items: readonly CollectionItem[];
+}) {
+  return (
+    // Always there, since a screen reader can miss what a live region says as
+    // it appears. Empty, it takes no gap in the picker.
+    <div
+      role="status"
+      aria-label="Picked instance"
+      className={cn(!item && "sr-only")}
+    >
+      {item && (
+        <p className="m-0 text-xs wrap-anywhere text-muted-foreground">
+          {goneText(item, items)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function goneText(item: CollectionItem, items: readonly CollectionItem[]) {
+  const name = item.label || item.name;
+  const lookalike = items.some((listed) =>
+    item.label ? listed.label === item.label : listed.name === item.name
+  );
+  return lookalike
+    ? `The page changed, and the ${name} listed now may be another one. Pick an instance again.`
+    : `${name} is no longer on the page. Pick another instance.`;
 }
 
 /**
