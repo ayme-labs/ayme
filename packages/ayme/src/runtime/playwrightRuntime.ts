@@ -54,6 +54,12 @@ export type PlaywrightAymeOptions = {
 export type NodeHostOptions = PlaywrightAymeOptions & {
   actionCalls?: ActionCalls;
   /**
+   * What the Page Objects are built on when the project's test library is
+   * not Playwright, such as e2e's `screen`; `page` without it. Its locators
+   * answer `evaluateAll`, which is how the runtime finds their elements.
+   */
+  screen?: object;
+  /**
    * The folder of the project whose source the Page Objects were built
    * from. Only a Session gives one, because only its process maps a stack
    * to the source: a failure of Page Object Code then names the file and
@@ -90,7 +96,8 @@ function createPlaywrightAyme(
     () => prepared!,
     options.pageObjectIds,
     options.actionCalls,
-    options.projectDir
+    options.projectDir,
+    options.screen
   );
   const core = createAymeOn(target, { pageObjects: options.pageObjects });
   nodeHostTargets.set(core.tools, target);
@@ -122,12 +129,12 @@ export function createNodeHost(
  */
 async function prepare(
   page: Page,
-  options: PlaywrightAymeOptions
+  options: NodeHostOptions
 ): Promise<PreparedOptions> {
   return {
     ignore: await checkedIgnore(
       (filter) => inPage(page).checkFilter(filter),
-      page,
+      (options.screen ?? page) as Page,
       options.ignore
     ),
   };
@@ -138,7 +145,8 @@ function playwrightTarget(
   prepared: () => PreparedOptions,
   pageObjectIds: PageObjectIdSource | undefined,
   actionCalls: ActionCalls | undefined,
-  projectDir: string | undefined
+  projectDir: string | undefined,
+  screen: object | undefined
 ): SessionTarget {
   const host = playwrightPageHost(page);
   const pageState = () => pageStateOf(page, host);
@@ -157,6 +165,7 @@ function playwrightTarget(
     pageState,
     registry,
     prepare: prepared,
+    ...(screen ? { screen } : {}),
     ...(actionCalls ? { actionCalls } : {}),
   };
 }

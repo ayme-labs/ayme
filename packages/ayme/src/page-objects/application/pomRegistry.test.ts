@@ -60,7 +60,7 @@ function onePage() {
   return {
     registry,
     register<T extends object>(PomClass: PageObjectConstructor<T>): T {
-      const instance = new PomClass(page);
+      const instance = new PomClass(page as never);
       registrations.set(
         PomClass,
         registry.registerPageObject(PomClass, instance)

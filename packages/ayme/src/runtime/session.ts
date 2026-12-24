@@ -54,7 +54,7 @@ import {
   type SessionFilter,
 } from "../shared";
 
-export type AymePage = ConstructorParameters<PageObjectConstructor>[0];
+export type AymePage = Page;
 
 export type { ToolInfo } from "./toolResolution";
 
@@ -309,6 +309,9 @@ export type SessionTarget = {
    * built on and the Runs act on, before the Runs' instrumentation.
    */
   readonly page: Page;
+  /** What the Page Objects are built on and the Runs act on instead of
+   * `page`, when the project's test library is not Playwright. */
+  readonly screen?: object;
   /** The Page State Session and captures of the key's page. */
   pageState(): PageStateStore;
   /** The Page Object registry of the key's page. */
@@ -342,7 +345,9 @@ export function createAymeOn(
   let resolvedPage: AymePage | undefined;
   const getPage = () =>
     (resolvedPage ??= instrumentedPage(
-      target.page,
+      // Playwright's Page or a stand-in: the instrumentation goes by the
+      // names of the calls, and the tables know both libraries'.
+      (target.screen ?? target.page) as Page,
       runLog().interact,
       target.actionCalls,
       (locator) => elementKeyOfLocator(target.page, locator)
@@ -585,7 +590,9 @@ export function createAymeOn(
     try {
       return await execute({
         run,
-        page: getPage(),
+        // What a tool measures is read from the page, never from the screen
+        // its Page Object acts through.
+        page: target.screen ? target.page : getPage(),
         pageObjectTree: async () => {
           const { objects, threw } = await readPageObjectTreeNow();
           const answer = {

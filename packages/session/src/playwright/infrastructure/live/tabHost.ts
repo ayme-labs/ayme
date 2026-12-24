@@ -54,6 +54,7 @@ type NodeHostEntry = {
   createNodeHost(
     options: {
       page: Page;
+      screen?: object;
       pageObjects: readonly unknown[];
       pageObjectIds: IdSource;
       actionCalls: ActionCalls;
@@ -442,12 +443,17 @@ const hostedTab = (
     }),
 });
 
+/** What a Tab's Page Objects are built on when the project's test library is
+ * not Playwright, whose page they get without it. */
+export type ScreenOf = (page: Page) => object;
+
 /** What every Tab's Host shares: the project's entry, the one source of
  * Page Object Ids, and Playwright's selectors. */
 type Hosting = {
   readonly entry: NodeHostEntry;
   readonly ids: IdSource;
   readonly selectors: unknown;
+  readonly screenOf: ScreenOf | undefined;
 };
 
 /** Makes the Session the Host of `page`, running the built Page Objects it
@@ -457,7 +463,7 @@ type Hosting = {
  * so it reads nothing of the page. The Host stops when the page closes. */
 const hostOn =
   (
-    { entry, ids, selectors }: Hosting,
+    { entry, ids, selectors, screenOf }: Hosting,
     page: Page,
     window: string | undefined
   ): BrowserTab["host"] =>
@@ -511,6 +517,7 @@ const hostOn =
         const ayme = entry.createNodeHost(
           {
             page,
+            ...(screenOf ? { screen: screenOf(page) } : {}),
             pageObjects: classes,
             pageObjectIds: { next, released: tabIds.released },
             actionCalls: dialogs.actionCalls,
@@ -620,14 +627,16 @@ function tabsOf(
  * Tab's Host takes its Page Object Ids from one source. Reads no page.
  * Refuses an address that tells nothing of where the browser lists its
  * tabs, since every command needs that list. A tab that shows the Inspector
- * window served at `window` is none of its Tabs.
+ * window served at `window` is none of its Tabs. The Page Objects of a page
+ * are built on what `screenOf` gives for it, when given.
  */
 export const hostTabs = (
   browser: Browser,
   address: string,
   selectors: unknown,
   { nodeHost }: NodePageObjects,
-  window: string | undefined
+  window: string | undefined,
+  screenOf?: ScreenOf
 ): Effect.Effect<BrowserTabs, SessionStartError> =>
   Effect.tryPromise({
     try: async () =>
@@ -647,6 +656,7 @@ export const hostTabs = (
               entry,
               ids: entry.createPageObjectIdSource(),
               selectors,
+              screenOf,
             },
             window
           ),

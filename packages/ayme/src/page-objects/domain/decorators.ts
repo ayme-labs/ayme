@@ -1,5 +1,3 @@
-import type { Locator } from "@playwright/test";
-
 import { noteMemberRead } from "../../runs/domain";
 import {
   keepAvailabilityPredicate,
@@ -24,6 +22,17 @@ export type PresencePredicate<Self = unknown> = (
 ) => boolean | Promise<boolean>;
 
 /**
+ * A Locator of the project's test library, by what those of Playwright and
+ * e2e share: neither type is assignable to the other, and ayme depends on
+ * neither library.
+ */
+export type RootLocator = {
+  count(): Promise<number>;
+  isVisible(): Promise<boolean>;
+  nth(index: number): unknown;
+};
+
+/**
  * A Page Object Model's root predicate (ADR-0061). It gets the live Page
  * Object as `self` and answers the locator of the element that anchors it,
  * its Page Object Root. It runs read-only with the observation and never
@@ -31,7 +40,7 @@ export type PresencePredicate<Self = unknown> = (
  */
 export type RootPredicate<Self = unknown> = (
   self: Self
-) => Locator | Promise<Locator>;
+) => RootLocator | Promise<RootLocator>;
 
 export type AymeModelOptions<Self = unknown> = {
   /**

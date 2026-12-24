@@ -1,5 +1,7 @@
 import type { Keyboard, Locator, Mouse, Page } from "@playwright/test";
 
+import { e2eAtOnce, e2eCalls } from "./e2eCalls";
+
 /** What a call is made on: a locator, the Page, or the Page's keyboard or mouse. */
 export type CallSubject = "locator" | "page" | "keyboard" | "mouse";
 
@@ -336,8 +338,9 @@ export function mayHold(
   method: string | symbol
 ): boolean {
   return (
-    Object.hasOwn(playwrightCalls[subject], method) &&
-    !Object.hasOwn(atOnce[subject], method)
+    kindOf(subject, method) !== undefined &&
+    !Object.hasOwn(atOnce[subject], method) &&
+    !e2eAtOnce.has(method as string)
   );
 }
 
@@ -346,9 +349,11 @@ export function kindOf(
   subject: CallSubject,
   method: string | symbol
 ): CallKind | undefined {
-  const table: Readonly<Record<PropertyKey, CallKind>> =
-    playwrightCalls[subject];
-  return Object.hasOwn(table, method) ? table[method] : undefined;
+  // The two libraries agree on what a name they share does, so no caller
+  // says whose call it is.
+  for (const { [subject]: table } of [playwrightCalls, e2eCalls])
+    if (Object.hasOwn(table, method)) return table[method as string];
+  return undefined;
 }
 
 /** Whether a call of this kind is an Interaction: an input a Run gave the page. */
