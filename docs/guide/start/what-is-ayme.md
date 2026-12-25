@@ -26,7 +26,7 @@ A Page Object Model describes a page, or a part of one, through the elements and
 
 ## What your agent gets
 
-Your agent runs your Page Objects with the `ayme` command, beside its own browser automation, such as Playwright CLI, Playwright MCP or agent-browser. The command starts a Session, which runs them in Node, on your project's own Playwright, against the browser the agent drives, so nothing of ayme has to be in the page. The agent gets:
+Your agent runs your Page Objects with the `ayme` command, beside its own browser automation, such as Playwright CLI, Playwright MCP, agent-browser or Chrome DevTools MCP. The command starts a Session, which runs them in Node, on your project's own Playwright, against the browser the agent drives, so nothing of ayme has to be in the page. The agent gets:
 
 - the Page Object Tools of every Page Object currently on the page;
 - the Page Object Tree, which shows those Page Objects, each with the id its tools take.

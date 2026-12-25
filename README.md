@@ -94,7 +94,7 @@ To see what your agent sees, run `npx ayme inspect` while it works and open the 
    npx skills add "ayme-labs/ayme#main" --skill ayme
    ```
 
-[Connect an agent](docs/guide/guides/connect-an-agent.md) covers the rest: the versions that fit, Playwright CLI, Playwright MCP and agent-browser, and what each command prints.
+[Connect an agent](docs/guide/guides/connect-an-agent.md) covers the rest: the versions that fit, Playwright CLI, Playwright MCP, agent-browser and Chrome DevTools MCP, and what each command prints.
 
 </details>
 

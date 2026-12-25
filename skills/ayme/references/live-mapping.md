@@ -4,10 +4,10 @@ Map a user flow into a POM against the running app, in this order:
 
 1. **Discover** the flow with the browser automation you already use: its
    snapshot, click and fill. Without any, add one first, such as Playwright
-   CLI, Playwright MCP or agent-browser. When a Session is open, list the
-   Page Objects on each new screen first, as the skill says. Note each
-   surface's root, portaled content, which states change what's possible,
-   and each step's visible outcome.
+   CLI, Playwright MCP, agent-browser or Chrome DevTools MCP. When a Session
+   is open, list the Page Objects on each new screen first, as the skill
+   says. Note each surface's root, portaled content, which states change
+   what's possible, and each step's visible outcome.
 2. **Write the POM** from what you observed, following
    [Page object design](page-object-design.md) and
    [Page Object Models](ayme-page-objects.md). Write each locator from the
