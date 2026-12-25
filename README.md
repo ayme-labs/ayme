@@ -108,18 +108,20 @@ ayme connects them through the Page Objects your tests already use. What the age
 
 ## With and without ayme Page Objects
 
-The same task on [Formbricks](https://github.com/formbricks/formbricks), a real survey app, done by Claude Code through three browser automation tools, each without and with ayme Page Objects beside it. Sign in, create a survey, save it, then open it again and change its question:
+The same task on [Formbricks](https://github.com/formbricks/formbricks), a real survey app, done by Claude Code through four browser automation tools, each without and with ayme Page Objects beside it. Sign in, create a survey, save it, then open it again and change its question:
 
-| Browser automation                     | Time   | Tool calls | Cost   |
-| -------------------------------------- | ------ | ---------- | ------ |
-| Playwright MCP                         | 49.0 s | 33         | $0.169 |
-| Playwright MCP, with ayme Page Objects | 30.1 s | 9          | $0.060 |
-| Playwright CLI, with its skill         | 59.3 s | 17         | $0.106 |
-| Playwright CLI, with ayme Page Objects | 31.5 s | 9          | $0.060 |
-| agent-browser, with its skill          | 49.6 s | 12         | $0.082 |
-| agent-browser, with ayme Page Objects  | 29.5 s | 7          | $0.056 |
+| Browser automation                          | Time   | Tool calls | Cost   |
+| ------------------------------------------- | ------ | ---------- | ------ |
+| Playwright MCP                              | 51.7 s | 32         | $0.173 |
+| Playwright MCP, with ayme Page Objects      | 31.2 s | 8          | $0.058 |
+| Playwright CLI, with its skill              | 64.5 s | 15         | $0.096 |
+| Playwright CLI, with ayme Page Objects      | 33.1 s | 9          | $0.062 |
+| agent-browser, with its skill               | 66.7 s | 13         | $0.092 |
+| agent-browser, with ayme Page Objects       | 30.3 s | 8          | $0.060 |
+| Chrome DevTools MCP                         | 55.7 s | 28         | $0.154 |
+| Chrome DevTools MCP, with ayme Page Objects | 36.4 s | 10         | $0.067 |
 
-Claude Code on Claude Sonnet 5.5, medians of 10 runs each, every run passing. Measured on 29 Nov 2026 at [`22fb731`](https://github.com/ayme-labs/ayme/commit/22fb7318f1b10e15a3b755df0357ec4b05520dd7), before 0.4.0 was packaged. [The full results](apps/eval-formbricks/README.md#latest-results) add a shorter task, the token counts, the ranges and how it was measured.
+Claude Code on Claude Sonnet 5.5, medians of 10 runs each, every run passing. Measured on 25 Dec 2026 at [`7518ea8`](https://github.com/ayme-labs/ayme/commit/7518ea873fccad40b6ce225dfc0825157d6f07b9). [The full results](apps/eval-formbricks/README.md#latest-results) add a shorter task, the token counts, the ranges and how it was measured.
 
 ## Record what working looks like
 
