@@ -42,7 +42,8 @@ call on the running page.
     [packages/browser/src/projectPlaywright.ts](packages/browser/src/projectPlaywright.ts)
 - **Browser automation**
   - Provides: the tool the coding agent drives the browser with, such as Playwright MCP,
-    Playwright CLI or agent-browser, connected to the same browser as a Session
+    Playwright CLI, agent-browser or Chrome DevTools MCP, connected to the same browser as
+    a Session
   - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md), [skills/ayme/references/browser-automation-tools.md](skills/ayme/references/browser-automation-tools.md)
 
 ## Containers
@@ -308,8 +309,8 @@ hosting its playground.
 - External systems:
   - **Host application**: the developer's own app, served by its dev server
     - Evidence: verified: [docs/guide/start/install.md](docs/guide/start/install.md)
-  - **Browser automation**: Playwright MCP, Playwright CLI or agent-browser, the coding
-    agent's own, connected to the browser of a Session; optional
+  - **Browser automation**: Playwright MCP, Playwright CLI, agent-browser or Chrome
+    DevTools MCP, the coding agent's own, connected to the browser of a Session; optional
     - Evidence: verified: [docs/guide/guides/connect-an-agent.md](docs/guide/guides/connect-an-agent.md)
 
 #### production

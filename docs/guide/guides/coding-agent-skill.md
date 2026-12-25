@@ -18,7 +18,7 @@ npx skills add "ayme-labs/ayme#dev" --skill ayme
 
 ## `ayme`
 
-Sets up ayme in your project, as [Connect an agent](connect-an-agent.md#set-up-your-project) lists: the packages and your `ayme` folder. The agent then exposes one of your existing Page Object Actions and calls it with the `ayme` command, beside its browser automation: Playwright CLI, Playwright MCP or agent-browser. After setup, it helps the agent design your Page Object Models and run your Page Object Tools. [Read the `ayme` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/SKILL.md).
+Sets up ayme in your project, as [Connect an agent](connect-an-agent.md#set-up-your-project) lists: the packages and your `ayme` folder. The agent then exposes one of your existing Page Object Actions and calls it with the `ayme` command, beside its browser automation: Playwright CLI, Playwright MCP, agent-browser or Chrome DevTools MCP. After setup, it helps the agent design your Page Object Models and run your Page Object Tools. [Read the `ayme` skill](https://github.com/ayme-labs/ayme/blob/main/skills/ayme/SKILL.md).
 
 ## `ayme-capture`
 

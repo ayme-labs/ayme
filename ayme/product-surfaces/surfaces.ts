@@ -85,7 +85,7 @@ export const surfaces = {
   },
   browserAutomation: {
     name: "The agent's own browser automation",
-    what: "The outside browser tools a coding agent already uses, such as Playwright MCP, Playwright CLI or agent-browser, which ayme works beside",
+    what: "The outside browser tools a coding agent already uses, such as Playwright MCP, Playwright CLI, agent-browser or Chrome DevTools MCP, which ayme works beside",
     consumers: {
       codingAgent:
         "Opens and drives the app's page with it, while ayme adds the page's own actions",

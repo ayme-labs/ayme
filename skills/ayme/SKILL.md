@@ -1,6 +1,6 @@
 ---
 name: ayme
-description: Set up ayme in a consumer project, expose existing Page Object Actions, design Page Object Models for ayme, and run the project's Page Object Tools with the `ayme` command beside Playwright CLI, Playwright MCP or agent-browser.
+description: Set up ayme in a consumer project, expose existing Page Object Actions, design Page Object Models for ayme, and run the project's Page Object Tools with the `ayme` command beside Playwright CLI, Playwright MCP, agent-browser or Chrome DevTools MCP.
 ---
 
 # ayme
@@ -16,8 +16,8 @@ the file if it is missing. Never write credentials or real data there.
 
 The `ayme` command runs the project's Page Objects in a Session: one running
 ayme connected to the browser you drive with your browser automation, such
-as Playwright CLI, Playwright MCP or agent-browser. Each marked action of a
-Page Object is a Page Object Tool you can call.
+as Playwright CLI, Playwright MCP, agent-browser or Chrome DevTools MCP. Each
+marked action of a Page Object is a Page Object Tool you can call.
 
 - To start a Session, or when a command answers that no Session is open,
   read [Browser automation tools](references/browser-automation-tools.md).

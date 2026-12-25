@@ -4,7 +4,7 @@ How to let Claude Code, Codex, Cursor or another coding agent call your Page Obj
 
 ## How it works
 
-Your agent starts a Session: the `ayme` command, connected to the browser its own browser automation drives, such as Playwright CLI, Playwright MCP or agent-browser. The Session runs your project's Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app.
+Your agent starts a Session: the `ayme` command, connected to the browser its own browser automation drives, such as Playwright CLI, Playwright MCP, agent-browser or Chrome DevTools MCP. The Session runs your project's Page Objects in Node, on your project's own Playwright, so nothing of ayme has to be in your app.
 
 The agent then reads the screen and acts through your Page Objects: `ayme page-objects` shows the Page Objects on the screen, `ayme tools` lists their tools, and `ayme call` runs one. Its browser automation does everything else: snapshots, clicks outside your Page Objects, navigation, and answering dialogs.
 
