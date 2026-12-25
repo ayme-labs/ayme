@@ -63,7 +63,7 @@ MCP configuration, and ayme attaches to it:
 
 2. Open the page with a Playwright MCP tool, such as `browser_navigate`:
    Playwright MCP starts the browser on its first call.
-3. `ayme attach --cdp=http://127.0.0.1:9222`.
+3. `ayme attach --cdp=http://127.0.0.1:9222`, with the port from step 1.
 
 End with `ayme detach`, which leaves the browser running.
 
@@ -77,7 +77,7 @@ registration, and ayme attaches to it:
    Playwright MCP, the change reaches you only after your client restarts.
 2. Open the page with a Chrome DevTools MCP tool, such as `new_page`: Chrome
    DevTools MCP starts the browser on its first call.
-3. `ayme attach --cdp=http://127.0.0.1:9222`.
+3. `ayme attach --cdp=http://127.0.0.1:9222`, with the port from step 1.
 
 To change tabs, pass `bringToFront: true` to `select_page`: ayme works on the
 browser's most recently active tab, and `select_page` alone does not change
