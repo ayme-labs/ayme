@@ -13,7 +13,8 @@ import { defaultScenarioId, startupScenarios } from "./scenarios.ts";
 import { runStartup } from "./startup.ts";
 import { resultEvent } from "./transcript.ts";
 
-const firstToken = "first-token-for-the-test";
+// A new one for each test of the retry, which remembers a limited login for the rest of the process.
+let firstToken = "first-token-for-the-test";
 const fallbackToken = "fallback-token-for-the-test";
 const fixturesDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -153,6 +154,7 @@ describe("runStartup across two logins", () => {
   }
 
   function logins(fixtureOf: { first: string; fallback: string }) {
+    firstToken = `first-token-${Math.random().toString(16).slice(2)}`;
     vi.stubEnv(
       "PATH",
       [path.join(fixturesDir, "bin"), path.dirname(process.execPath)].join(
@@ -222,6 +224,23 @@ describe("runStartup across two logins", () => {
         "utf8"
       )
     ).toContain("You've hit your weekly limit");
+  });
+
+  it("goes straight to the fallback login in the runs after a limit", async () => {
+    logins({ first: "limit-in-setup.jsonl", fallback: "startup-exact.jsonl" });
+    await start();
+    const before = (await runFolders()).length;
+    const { result } = await start();
+    expect(result.login).toBe("fallback");
+    expect(await runFolders()).toHaveLength(before + 1);
+    const agents = (await tokensHanded()).filter(
+      ({ child }) => child === "agent"
+    );
+    expect(agents.map(({ tokens }) => tokens.CLAUDE_CODE_OAUTH_TOKEN)).toEqual([
+      firstToken,
+      fallbackToken,
+      fallbackToken,
+    ]);
   });
 
   it("uses the first login alone when it is not limited", async () => {
