@@ -1,8 +1,9 @@
 /**
- * The eval's two Claude Code logins. A run always tries the first; when that
- * attempt ends on a usage limit, the attempt is thrown away and the whole run
- * is done again, from the start, on the second. Without a second token a
- * limit is handled as any other failure of the run.
+ * The eval's two Claude Code logins. A run tries the first; when that attempt
+ * ends on a usage limit, or on a refusal of the login's subscription, the
+ * attempt is thrown away and the whole run is done again, from the start, on
+ * the second. The later runs of the same process go straight to the second.
+ * Without a second token a limit is handled as any other failure of the run.
  */
 import {
   fallbackTokenVariable,
@@ -39,12 +40,19 @@ export function usageLimitError(
   if (!run.usageLimited) return null;
   if (login.name === "fallback")
     return new Error(
-      `Both Claude Code logins are at their usage limit, so the run cannot complete. The transcript is in ${where}.`
+      `Both Claude Code logins are at their usage limit or refused, so the run cannot complete. The transcript is in ${where}.`
     );
   return login.hasFallback()
-    ? new UsageLimitError("The first login is at its usage limit.")
+    ? new UsageLimitError("The first login is at its usage limit or refused.")
     : null;
 }
+
+/**
+ * First logins that ended an attempt in this process. A suite does not try one
+ * again: each discarded attempt signs in to Formbricks too, and two attempts
+ * per run exceed its limit of five sign-ins a minute.
+ */
+const spentTokens = new Set<string>();
 
 /**
  * Runs the attempt on the first login, and once more on the second when the
@@ -74,19 +82,23 @@ export async function withFallbackLogin<T>(
     }
     return fallbackToken.value;
   };
-  try {
-    return await attempt({
-      name: "first",
-      variable: tokenVariable,
-      token: readOauthToken(directory, parent),
-      hasFallback: () => fallback() !== undefined,
-    });
-  } catch (error) {
-    if (!(error instanceof UsageLimitError)) throw error;
+  const firstToken = readOauthToken(directory, parent);
+  if (firstToken === undefined || !spentTokens.has(firstToken)) {
+    try {
+      return await attempt({
+        name: "first",
+        variable: tokenVariable,
+        token: firstToken,
+        hasFallback: () => fallback() !== undefined,
+      });
+    } catch (error) {
+      if (!(error instanceof UsageLimitError)) throw error;
+    }
+    if (firstToken !== undefined) spentTokens.add(firstToken);
+    log(
+      "The first login is at its usage limit or refused; repeating the run from the start on the fallback login, which also serves the later runs."
+    );
   }
-  log(
-    "The first login is at its usage limit; repeating the run from the start on the fallback login."
-  );
   return attempt({
     name: "fallback",
     variable: fallbackTokenVariable,

@@ -13,7 +13,8 @@ import { defaultScenarioId, startupScenarios } from "./scenarios.ts";
 import { runStartup } from "./startup.ts";
 import { resultEvent } from "./transcript.ts";
 
-const firstToken = "first-token-for-the-test";
+// A new one for each test of the retry, which remembers a limited login for the rest of the process.
+let firstToken = "first-token-for-the-test";
 const fallbackToken = "fallback-token-for-the-test";
 const fixturesDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -43,6 +44,20 @@ describe("a result event's usage limit", () => {
       "API Error: Usage credits required for 1M context · run /usage-credits to turn them on (they take effect in a new session), or /model sonnet to switch to standard context",
     ])
       expect(usageLimit(text), text).toBe(true);
+  });
+
+  it("matches a refused subscription by its code, whatever the text", () => {
+    const refused = (isError: boolean) =>
+      resultEvent(
+        JSON.stringify({
+          type: "result",
+          is_error: isError,
+          api_error_code: "oauth_not_allowed_for_organization",
+          result: "Your organization has disabled Claude subscription access",
+        })
+      )?.usageLimit;
+    expect(refused(true)).toBe(true);
+    expect(refused(false)).toBe(false);
   });
 
   it("leaves overload, other errors and quoted texts alone", () => {
@@ -139,6 +154,7 @@ describe("runStartup across two logins", () => {
   }
 
   function logins(fixtureOf: { first: string; fallback: string }) {
+    firstToken = `first-token-${Math.random().toString(16).slice(2)}`;
     vi.stubEnv(
       "PATH",
       [path.join(fixturesDir, "bin"), path.dirname(process.execPath)].join(
@@ -210,6 +226,23 @@ describe("runStartup across two logins", () => {
     ).toContain("You've hit your weekly limit");
   });
 
+  it("goes straight to the fallback login in the runs after a limit", async () => {
+    logins({ first: "limit-in-setup.jsonl", fallback: "startup-exact.jsonl" });
+    await start();
+    const before = (await runFolders()).length;
+    const { result } = await start();
+    expect(result.login).toBe("fallback");
+    expect(await runFolders()).toHaveLength(before + 1);
+    const agents = (await tokensHanded()).filter(
+      ({ child }) => child === "agent"
+    );
+    expect(agents.map(({ tokens }) => tokens.CLAUDE_CODE_OAUTH_TOKEN)).toEqual([
+      firstToken,
+      fallbackToken,
+      fallbackToken,
+    ]);
+  });
+
   it("uses the first login alone when it is not limited", async () => {
     logins({ first: "startup-exact.jsonl", fallback: "limit-in-setup.jsonl" });
     const before = (await runFolders()).length;
@@ -229,7 +262,7 @@ describe("runStartup across two logins", () => {
   it("stops with a message that says both logins are at their limit", async () => {
     logins({ first: "limit-in-setup.jsonl", fallback: "limit-in-setup.jsonl" });
     await expect(start()).rejects.toThrow(
-      /^Both Claude Code logins are at their usage limit, so the run cannot complete\. The transcript is in /
+      /^Both Claude Code logins are at their usage limit or refused, so the run cannot complete\. The transcript is in /
     );
   });
 

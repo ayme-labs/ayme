@@ -1,0 +1,1404 @@
+{
+  "suiteId": "2026-12-25T20-35-04-168Z-suite-d82559",
+  "date": "2026-12-25",
+  "missions": ["sign-in-create-and-revise-survey"],
+  "timeoutSeconds": [600],
+  "versions": {
+    "claudeCode": ["2.1.326"],
+    "modelRequested": ["sonnet"],
+    "modelUsed": ["claude-sonnet-5-5"],
+    "effort": ["medium"],
+    "browserInterfaces": [
+      {
+        "arm": "playwright-mcp",
+        "name": "@playwright/mcp",
+        "version": "0.0.83"
+      },
+      {
+        "arm": "playwright-mcp-with-ayme",
+        "name": "@playwright/mcp",
+        "version": "0.0.83"
+      },
+      {
+        "arm": "playwright-cli",
+        "name": "@playwright/cli",
+        "version": "0.1.22"
+      },
+      {
+        "arm": "playwright-cli-with-ayme",
+        "name": "@playwright/cli",
+        "version": "0.1.22"
+      },
+      {
+        "arm": "agent-browser",
+        "name": "agent-browser",
+        "version": "0.41.2"
+      },
+      {
+        "arm": "agent-browser-with-ayme",
+        "name": "agent-browser",
+        "version": "0.41.2"
+      },
+      {
+        "arm": "chrome-devtools-mcp",
+        "name": "chrome-devtools-mcp",
+        "version": "1.17.0"
+      },
+      {
+        "arm": "chrome-devtools-mcp-with-ayme",
+        "name": "chrome-devtools-mcp",
+        "version": "1.17.0"
+      }
+    ],
+    "browser": ["159.0.8154.58", "160.0.8195.19"],
+    "aymeCommit": ["7518ea873fccad40b6ce225dfc0825157d6f07b9"],
+    "formbricksCommit": ["8abe0b4276d1e3aa25e40d5360ce59cd6e7a5bf2"]
+  },
+  "arms": [
+    {
+      "arm": "playwright-mcp",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 51736,
+        "min": 48172,
+        "max": 66861
+      },
+      "tokens": {
+        "n": 10,
+        "median": 500086.5,
+        "min": 408754,
+        "max": 670080
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 2759,
+        "min": 2566,
+        "max": 3474
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 31.5,
+        "min": 29,
+        "max": 40
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.17290735000000002,
+        "min": 0.1464957,
+        "max": 0.2151699
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-36-05-541Z-playwright-mcp-f3d4a9",
+          "pass": true,
+          "wallTimeMs": 50777,
+          "usage": {
+            "input": 52,
+            "cacheCreation": 26135,
+            "cacheRead": 436755,
+            "output": 2834
+          },
+          "totalTokens": 465776,
+          "costUsd": 0.1766595
+        },
+        {
+          "runId": "2026-12-25T20-44-37-433Z-playwright-mcp-81738d",
+          "pass": true,
+          "wallTimeMs": 59534,
+          "usage": {
+            "input": 64,
+            "cacheCreation": 20868,
+            "cacheRead": 483332,
+            "output": 2751
+          },
+          "totalTokens": 507015,
+          "costUsd": 0.1594432
+        },
+        {
+          "runId": "2026-12-25T20-53-32-461Z-playwright-mcp-14f1d1",
+          "pass": true,
+          "wallTimeMs": 66861,
+          "usage": {
+            "input": 58,
+            "cacheCreation": 24883,
+            "cacheRead": 476512,
+            "output": 2532
+          },
+          "totalTokens": 503985,
+          "costUsd": 0.1726192
+        },
+        {
+          "runId": "2026-12-25T21-02-47-597Z-playwright-mcp-946d71",
+          "pass": true,
+          "wallTimeMs": 48172,
+          "usage": {
+            "input": 52,
+            "cacheCreation": 25332,
+            "cacheRead": 435035,
+            "output": 2826
+          },
+          "totalTokens": 463245,
+          "costUsd": 0.1731955
+        },
+        {
+          "runId": "2026-12-25T21-11-52-735Z-playwright-mcp-5be74a",
+          "pass": true,
+          "wallTimeMs": 48410,
+          "usage": {
+            "input": 54,
+            "cacheCreation": 23459,
+            "cacheRead": 444297,
+            "output": 2633
+          },
+          "totalTokens": 470443,
+          "costUsd": 0.1647037
+        },
+        {
+          "runId": "2026-12-25T21-19-57-456Z-playwright-mcp-daeee9",
+          "pass": true,
+          "wallTimeMs": 52695,
+          "usage": {
+            "input": 60,
+            "cacheCreation": 20686,
+            "cacheRead": 476228,
+            "output": 2643
+          },
+          "totalTokens": 499617,
+          "costUsd": 0.1569168
+        },
+        {
+          "runId": "2026-12-25T21-28-52-565Z-playwright-mcp-f40562",
+          "pass": true,
+          "wallTimeMs": 64042,
+          "usage": {
+            "input": 66,
+            "cacheCreation": 29307,
+            "cacheRead": 637299,
+            "output": 3408
+          },
+          "totalTokens": 670080,
+          "costUsd": 0.2151699
+        },
+        {
+          "runId": "2026-12-25T21-38-22-181Z-playwright-mcp-f08e6c",
+          "pass": true,
+          "wallTimeMs": 57739,
+          "usage": {
+            "input": 64,
+            "cacheCreation": 25727,
+            "cacheRead": 567996,
+            "output": 3062
+          },
+          "totalTokens": 596849,
+          "costUsd": 0.1904556
+        },
+        {
+          "runId": "2026-12-25T21-46-37-431Z-playwright-mcp-998334",
+          "pass": true,
+          "wallTimeMs": 50371,
+          "usage": {
+            "input": 56,
+            "cacheCreation": 25130,
+            "cacheRead": 472753,
+            "output": 2617
+          },
+          "totalTokens": 500556,
+          "costUsd": 0.1740773
+        },
+        {
+          "runId": "2026-12-25T21-54-52-653Z-playwright-mcp-1c35d1",
+          "pass": true,
+          "wallTimeMs": 48348,
+          "usage": {
+            "input": 50,
+            "cacheCreation": 20671,
+            "cacheRead": 385517,
+            "output": 2516
+          },
+          "totalTokens": 408754,
+          "costUsd": 0.1464957
+        }
+      ]
+    },
+    {
+      "arm": "playwright-mcp-with-ayme",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 31204.5,
+        "min": 24139,
+        "max": 41145
+      },
+      "tokens": {
+        "n": 10,
+        "median": 168896.5,
+        "min": 147872,
+        "max": 265824
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1371.5,
+        "min": 1220,
+        "max": 1671
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 8,
+        "min": 7,
+        "max": 12
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.05779415,
+        "min": 0.0533075,
+        "max": 0.0751543
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-37-10-802Z-playwright-mcp-with-ayme-cc0090",
+          "pass": true,
+          "wallTimeMs": 26814,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 7172,
+            "cacheRead": 161521,
+            "output": 1312
+          },
+          "totalTokens": 170025,
+          "costUsd": 0.0580001
+        },
+        {
+          "runId": "2026-12-25T20-45-50-272Z-playwright-mcp-with-ayme-f1fc45",
+          "pass": true,
+          "wallTimeMs": 32617,
+          "usage": {
+            "input": 28,
+            "cacheCreation": 8270,
+            "cacheRead": 255883,
+            "output": 1643
+          },
+          "totalTokens": 265824,
+          "costUsd": 0.0751543
+        },
+        {
+          "runId": "2026-12-25T20-54-54-949Z-playwright-mcp-with-ayme-78a923",
+          "pass": true,
+          "wallTimeMs": 29792,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 6871,
+            "cacheRead": 159784,
+            "output": 1297
+          },
+          "totalTokens": 167972,
+          "costUsd": 0.0564724
+        },
+        {
+          "runId": "2026-12-25T21-03-50-383Z-playwright-mcp-with-ayme-81aaf7",
+          "pass": true,
+          "wallTimeMs": 24139,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 7196,
+            "cacheRead": 160484,
+            "output": 1355
+          },
+          "totalTokens": 169055,
+          "costUsd": 0.0584224
+        },
+        {
+          "runId": "2026-12-25T21-12-55-171Z-playwright-mcp-with-ayme-243074",
+          "pass": true,
+          "wallTimeMs": 27288,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 6817,
+            "cacheRead": 139835,
+            "output": 1202
+          },
+          "totalTokens": 147872,
+          "costUsd": 0.0533075
+        },
+        {
+          "runId": "2026-12-25T21-21-05-458Z-playwright-mcp-with-ayme-b4b783",
+          "pass": true,
+          "wallTimeMs": 41145,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 7008,
+            "cacheRead": 160362,
+            "output": 1348
+          },
+          "totalTokens": 168738,
+          "costUsd": 0.0575882
+        },
+        {
+          "runId": "2026-12-25T21-30-10-580Z-playwright-mcp-with-ayme-f9d582",
+          "pass": true,
+          "wallTimeMs": 34933,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 10011,
+            "cacheRead": 204862,
+            "output": 1383
+          },
+          "totalTokens": 216280,
+          "costUsd": 0.0744082
+        },
+        {
+          "runId": "2026-12-25T21-39-35-364Z-playwright-mcp-with-ayme-ca0aec",
+          "pass": true,
+          "wallTimeMs": 27544,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 6904,
+            "cacheRead": 159953,
+            "output": 1364
+          },
+          "totalTokens": 168241,
+          "costUsd": 0.0572913
+        },
+        {
+          "runId": "2026-12-25T21-47-40-420Z-playwright-mcp-with-ayme-97feaf",
+          "pass": true,
+          "wallTimeMs": 33283,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 6842,
+            "cacheRead": 159799,
+            "output": 1333
+          },
+          "totalTokens": 167994,
+          "costUsd": 0.0567179
+        },
+        {
+          "runId": "2026-12-25T21-55-55-672Z-playwright-mcp-with-ayme-2f1839",
+          "pass": true,
+          "wallTimeMs": 36850,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 7053,
+            "cacheRead": 183466,
+            "output": 1392
+          },
+          "totalTokens": 191933,
+          "costUsd": 0.0605226
+        }
+      ]
+    },
+    {
+      "arm": "playwright-cli",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 64496,
+        "min": 47334,
+        "max": 73435
+      },
+      "tokens": {
+        "n": 10,
+        "median": 355925.5,
+        "min": 314636,
+        "max": 505469
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1897,
+        "min": 1632,
+        "max": 2500
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 15,
+        "min": 13,
+        "max": 20
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.0963382,
+        "min": 0.0818404,
+        "max": 0.1300207
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-37-58-571Z-playwright-cli-64644a",
+          "pass": true,
+          "wallTimeMs": 63590,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 12602,
+            "cacheRead": 308682,
+            "output": 1635
+          },
+          "totalTokens": 322949,
+          "costUsd": 0.0976862
+        },
+        {
+          "runId": "2026-12-25T20-46-43-634Z-playwright-cli-f7615d",
+          "pass": true,
+          "wallTimeMs": 50709,
+          "usage": {
+            "input": 36,
+            "cacheCreation": 11067,
+            "cacheRead": 364459,
+            "output": 1857
+          },
+          "totalTokens": 377419,
+          "costUsd": 0.0993559
+        },
+        {
+          "runId": "2026-12-25T20-55-49-417Z-playwright-cli-a5bb83",
+          "pass": true,
+          "wallTimeMs": 65936,
+          "usage": {
+            "input": 36,
+            "cacheCreation": 10773,
+            "cacheRead": 371987,
+            "output": 2000
+          },
+          "totalTokens": 384796,
+          "costUsd": 0.1003627
+        },
+        {
+          "runId": "2026-12-25T21-04-33-835Z-playwright-cli-e712ce",
+          "pass": true,
+          "wallTimeMs": 65656,
+          "usage": {
+            "input": 34,
+            "cacheCreation": 9908,
+            "cacheRead": 340735,
+            "output": 1970
+          },
+          "totalTokens": 352647,
+          "costUsd": 0.0934735
+        },
+        {
+          "runId": "2026-12-25T21-13-43-840Z-playwright-cli-984b71",
+          "pass": true,
+          "wallTimeMs": 47334,
+          "usage": {
+            "input": 32,
+            "cacheCreation": 8840,
+            "cacheRead": 304164,
+            "output": 1600
+          },
+          "totalTokens": 314636,
+          "costUsd": 0.0818404
+        },
+        {
+          "runId": "2026-12-25T21-22-08-779Z-playwright-cli-b6e160",
+          "pass": true,
+          "wallTimeMs": 61363,
+          "usage": {
+            "input": 32,
+            "cacheCreation": 10861,
+            "cacheRead": 322933,
+            "output": 1713
+          },
+          "totalTokens": 335539,
+          "costUsd": 0.0929313
+        },
+        {
+          "runId": "2026-12-25T21-31-08-559Z-playwright-cli-be5a09",
+          "pass": true,
+          "wallTimeMs": 65402,
+          "usage": {
+            "input": 36,
+            "cacheCreation": 9603,
+            "cacheRead": 350852,
+            "output": 1920
+          },
+          "totalTokens": 362411,
+          "costUsd": 0.0927692
+        },
+        {
+          "runId": "2026-12-25T21-40-23-863Z-playwright-cli-d9902a",
+          "pass": true,
+          "wallTimeMs": 69494,
+          "usage": {
+            "input": 34,
+            "cacheCreation": 11514,
+            "cacheRead": 345789,
+            "output": 1867
+          },
+          "totalTokens": 359204,
+          "costUsd": 0.0993729
+        },
+        {
+          "runId": "2026-12-25T21-48-33-589Z-playwright-cli-a0d486",
+          "pass": true,
+          "wallTimeMs": 73435,
+          "usage": {
+            "input": 44,
+            "cacheCreation": 14122,
+            "cacheRead": 488847,
+            "output": 2456
+          },
+          "totalTokens": 505469,
+          "costUsd": 0.1300207
+        },
+        {
+          "runId": "2026-12-25T21-56-53-675Z-playwright-cli-f4c656",
+          "pass": true,
+          "wallTimeMs": 51601,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 11907,
+            "cacheRead": 301722,
+            "output": 1713
+          },
+          "totalTokens": 315372,
+          "costUsd": 0.0949902
+        }
+      ]
+    },
+    {
+      "arm": "playwright-cli-with-ayme",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 33085,
+        "min": 25852,
+        "max": 45469
+      },
+      "tokens": {
+        "n": 10,
+        "median": 253118.5,
+        "min": 201116,
+        "max": 312567
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1308,
+        "min": 1245,
+        "max": 1655
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 9,
+        "min": 7,
+        "max": 11
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.0617445,
+        "min": 0.0551969,
+        "max": 0.0731108
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-39-21-121Z-playwright-cli-with-ayme-9b07d3",
+          "pass": true,
+          "wallTimeMs": 34070,
+          "usage": {
+            "input": 26,
+            "cacheCreation": 6584,
+            "cacheRead": 304328,
+            "output": 1629
+          },
+          "totalTokens": 312567,
+          "costUsd": 0.0731108
+        },
+        {
+          "runId": "2026-12-25T20-47-55-561Z-playwright-cli-with-ayme-122953",
+          "pass": true,
+          "wallTimeMs": 26872,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 5789,
+            "cacheRead": 194049,
+            "output": 1260
+          },
+          "totalTokens": 201116,
+          "costUsd": 0.0551969
+        },
+        {
+          "runId": "2026-12-25T20-57-15-526Z-playwright-cli-with-ayme-a972e7",
+          "pass": true,
+          "wallTimeMs": 29017,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 5990,
+            "cacheRead": 219545,
+            "output": 1225
+          },
+          "totalTokens": 226780,
+          "costUsd": 0.0582045
+        },
+        {
+          "runId": "2026-12-25T21-06-00-524Z-playwright-cli-with-ayme-6c5b3b",
+          "pass": true,
+          "wallTimeMs": 45469,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 6426,
+            "cacheRead": 271506,
+            "output": 1562
+          },
+          "totalTokens": 279518,
+          "costUsd": 0.0685226
+        },
+        {
+          "runId": "2026-12-25T21-14-50-983Z-playwright-cli-with-ayme-08a661",
+          "pass": true,
+          "wallTimeMs": 25852,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 5689,
+            "cacheRead": 245084,
+            "output": 1265
+          },
+          "totalTokens": 252060,
+          "costUsd": 0.0599584
+        },
+        {
+          "runId": "2026-12-25T21-23-30-915Z-playwright-cli-with-ayme-91eb17",
+          "pass": true,
+          "wallTimeMs": 34280,
+          "usage": {
+            "input": 26,
+            "cacheCreation": 6899,
+            "cacheRead": 295708,
+            "output": 1472
+          },
+          "totalTokens": 304105,
+          "costUsd": 0.0719388
+        },
+        {
+          "runId": "2026-12-25T21-32-35-907Z-playwright-cli-with-ayme-d94d51",
+          "pass": true,
+          "wallTimeMs": 43879,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 5875,
+            "cacheRead": 242791,
+            "output": 1341
+          },
+          "totalTokens": 250029,
+          "costUsd": 0.0612331
+        },
+        {
+          "runId": "2026-12-25T21-41-55-181Z-playwright-cli-with-ayme-09dc8a",
+          "pass": true,
+          "wallTimeMs": 27862,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 6203,
+            "cacheRead": 247099,
+            "output": 1269
+          },
+          "totalTokens": 254593,
+          "costUsd": 0.0622559
+        },
+        {
+          "runId": "2026-12-25T21-50-05-881Z-playwright-cli-with-ayme-3175b6",
+          "pass": true,
+          "wallTimeMs": 32644,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 6167,
+            "cacheRead": 246698,
+            "output": 1290
+          },
+          "totalTokens": 254177,
+          "costUsd": 0.0622818
+        },
+        {
+          "runId": "2026-12-25T21-58-05-645Z-playwright-cli-with-ayme-6c76d8",
+          "pass": true,
+          "wallTimeMs": 33526,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 6280,
+            "cacheRead": 194671,
+            "output": 1286
+          },
+          "totalTokens": 202255,
+          "costUsd": 0.0574831
+        }
+      ]
+    },
+    {
+      "arm": "agent-browser",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 66745,
+        "min": 40507,
+        "max": 85333
+      },
+      "tokens": {
+        "n": 10,
+        "median": 282207,
+        "min": 237997,
+        "max": 374447
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1770,
+        "min": 1550,
+        "max": 2440
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 13,
+        "min": 12,
+        "max": 17
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.0917038,
+        "min": 0.0773225,
+        "max": 0.1104016
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-40-18-149Z-agent-browser-3ee7e2",
+          "pass": true,
+          "wallTimeMs": 57640,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 12665,
+            "cacheRead": 269533,
+            "output": 1690
+          },
+          "totalTokens": 283918,
+          "costUsd": 0.0945733
+        },
+        {
+          "runId": "2026-12-25T20-48-43-320Z-agent-browser-dc2b04",
+          "pass": true,
+          "wallTimeMs": 85333,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 11451,
+            "cacheRead": 267253,
+            "output": 1762
+          },
+          "totalTokens": 280496,
+          "costUsd": 0.0902093
+        },
+        {
+          "runId": "2026-12-25T20-58-03-060Z-agent-browser-c2c526",
+          "pass": true,
+          "wallTimeMs": 70748,
+          "usage": {
+            "input": 32,
+            "cacheCreation": 11744,
+            "cacheRead": 284799,
+            "output": 1852
+          },
+          "totalTokens": 298427,
+          "costUsd": 0.0940399
+        },
+        {
+          "runId": "2026-12-25T21-07-08-450Z-agent-browser-c2b31c",
+          "pass": true,
+          "wallTimeMs": 85212,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 11250,
+            "cacheRead": 266300,
+            "output": 1682
+          },
+          "totalTokens": 279262,
+          "costUsd": 0.08851
+        },
+        {
+          "runId": "2026-12-25T21-15-38-385Z-agent-browser-16aec9",
+          "pass": true,
+          "wallTimeMs": 68679,
+          "usage": {
+            "input": 38,
+            "cacheCreation": 12591,
+            "cacheRead": 359416,
+            "output": 2402
+          },
+          "totalTokens": 374447,
+          "costUsd": 0.1104016
+        },
+        {
+          "runId": "2026-12-25T21-24-22-976Z-agent-browser-d3b39d",
+          "pass": true,
+          "wallTimeMs": 55714,
+          "usage": {
+            "input": 32,
+            "cacheCreation": 11522,
+            "cacheRead": 289109,
+            "output": 1811
+          },
+          "totalTokens": 302474,
+          "costUsd": 0.0931729
+        },
+        {
+          "runId": "2026-12-25T21-33-38-020Z-agent-browser-07c6e9",
+          "pass": true,
+          "wallTimeMs": 77721,
+          "usage": {
+            "input": 38,
+            "cacheCreation": 12323,
+            "cacheRead": 353382,
+            "output": 2225
+          },
+          "totalTokens": 367968,
+          "costUsd": 0.1069562
+        },
+        {
+          "runId": "2026-12-25T21-42-42-736Z-agent-browser-6b73e7",
+          "pass": true,
+          "wallTimeMs": 64811,
+          "usage": {
+            "input": 28,
+            "cacheCreation": 11148,
+            "cacheRead": 243633,
+            "output": 1522
+          },
+          "totalTokens": 256331,
+          "costUsd": 0.0842313
+        },
+        {
+          "runId": "2026-12-25T21-50-58-248Z-agent-browser-66446c",
+          "pass": true,
+          "wallTimeMs": 57021,
+          "usage": {
+            "input": 30,
+            "cacheCreation": 11721,
+            "cacheRead": 265007,
+            "output": 1679
+          },
+          "totalTokens": 278437,
+          "costUsd": 0.0902347
+        },
+        {
+          "runId": "2026-12-25T21-58-58-364Z-agent-browser-e9914a",
+          "pass": true,
+          "wallTimeMs": 40507,
+          "usage": {
+            "input": 28,
+            "cacheCreation": 9344,
+            "cacheRead": 226905,
+            "output": 1720
+          },
+          "totalTokens": 237997,
+          "costUsd": 0.0773225
+        }
+      ]
+    },
+    {
+      "arm": "agent-browser-with-ayme",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 30253.5,
+        "min": 26397,
+        "max": 35092
+      },
+      "tokens": {
+        "n": 10,
+        "median": 180107,
+        "min": 140495,
+        "max": 243316
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1232,
+        "min": 1107,
+        "max": 1477
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 7.5,
+        "min": 6,
+        "max": 11
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.060431,
+        "min": 0.0458568,
+        "max": 0.06913
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-41-34-991Z-agent-browser-with-ayme-65da5e",
+          "pass": true,
+          "wallTimeMs": 30279,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 9203,
+            "cacheRead": 198680,
+            "output": 1241
+          },
+          "totalTokens": 209144,
+          "costUsd": 0.06913
+        },
+        {
+          "runId": "2026-12-25T20-50-29-732Z-agent-browser-with-ayme-6fd1e3",
+          "pass": true,
+          "wallTimeMs": 26397,
+          "usage": {
+            "input": 16,
+            "cacheCreation": 5282,
+            "cacheRead": 134068,
+            "output": 1129
+          },
+          "totalTokens": 140495,
+          "costUsd": 0.0458568
+        },
+        {
+          "runId": "2026-12-25T20-59-34-441Z-agent-browser-with-ayme-dd1607",
+          "pass": true,
+          "wallTimeMs": 29211,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 8258,
+            "cacheRead": 215957,
+            "output": 1300
+          },
+          "totalTokens": 225537,
+          "costUsd": 0.0676717
+        },
+        {
+          "runId": "2026-12-25T21-08-54-546Z-agent-browser-with-ayme-623f55",
+          "pass": true,
+          "wallTimeMs": 30228,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 7714,
+            "cacheRead": 166921,
+            "output": 1199
+          },
+          "totalTokens": 175852,
+          "costUsd": 0.0595741
+        },
+        {
+          "runId": "2026-12-25T21-17-05-082Z-agent-browser-with-ayme-14ff40",
+          "pass": true,
+          "wallTimeMs": 33654,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 7582,
+            "cacheRead": 165359,
+            "output": 1223
+          },
+          "totalTokens": 174182,
+          "costUsd": 0.0591299
+        },
+        {
+          "runId": "2026-12-25T21-25-35-057Z-agent-browser-with-ayme-d9851a",
+          "pass": true,
+          "wallTimeMs": 35092,
+          "usage": {
+            "input": 26,
+            "cacheCreation": 5780,
+            "cacheRead": 236059,
+            "output": 1451
+          },
+          "totalTokens": 243316,
+          "costUsd": 0.0612879
+        },
+        {
+          "runId": "2026-12-25T21-35-14-804Z-agent-browser-with-ayme-22564b",
+          "pass": true,
+          "wallTimeMs": 28045,
+          "usage": {
+            "input": 16,
+            "cacheCreation": 8392,
+            "cacheRead": 149319,
+            "output": 1091
+          },
+          "totalTokens": 158818,
+          "costUsd": 0.0594419
+        },
+        {
+          "runId": "2026-12-25T21-44-04-342Z-agent-browser-with-ayme-7e0791",
+          "pass": true,
+          "wallTimeMs": 30620,
+          "usage": {
+            "input": 18,
+            "cacheCreation": 7892,
+            "cacheRead": 167323,
+            "output": 1343
+          },
+          "totalTokens": 176576,
+          "costUsd": 0.0617663
+        },
+        {
+          "runId": "2026-12-25T21-52-15-170Z-agent-browser-with-ayme-44964d",
+          "pass": true,
+          "wallTimeMs": 29847,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 8016,
+            "cacheRead": 191037,
+            "output": 1203
+          },
+          "totalTokens": 200276,
+          "costUsd": 0.0632377
+        },
+        {
+          "runId": "2026-12-25T22-00-00-099Z-agent-browser-with-ayme-b534a8",
+          "pass": true,
+          "wallTimeMs": 34329,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 5902,
+            "cacheRead": 176523,
+            "output": 1193
+          },
+          "totalTokens": 183638,
+          "costUsd": 0.0532303
+        }
+      ]
+    },
+    {
+      "arm": "chrome-devtools-mcp",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 55742,
+        "min": 32449,
+        "max": 76705
+      },
+      "tokens": {
+        "n": 10,
+        "median": 318920,
+        "min": 249143,
+        "max": 357087
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 3450.5,
+        "min": 2916,
+        "max": 3707
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 28,
+        "min": 25,
+        "max": 32
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.15396565,
+        "min": 0.1407795,
+        "max": 0.1750095
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-42-27-885Z-chrome-devtools-mcp-a55919",
+          "pass": true,
+          "wallTimeMs": 50556,
+          "usage": {
+            "input": 44,
+            "cacheCreation": 25247,
+            "cacheRead": 328226,
+            "output": 3570
+          },
+          "totalTokens": 357087,
+          "costUsd": 0.1695986
+        },
+        {
+          "runId": "2026-12-25T20-51-18-628Z-chrome-devtools-mcp-70b53a",
+          "pass": true,
+          "wallTimeMs": 60962,
+          "usage": {
+            "input": 40,
+            "cacheCreation": 20965,
+            "cacheRead": 271023,
+            "output": 3294
+          },
+          "totalTokens": 295322,
+          "costUsd": 0.1439823
+        },
+        {
+          "runId": "2026-12-25T21-00-23-390Z-chrome-devtools-mcp-ec1705",
+          "pass": true,
+          "wallTimeMs": 63782,
+          "usage": {
+            "input": 46,
+            "cacheCreation": 22059,
+            "cacheRead": 318584,
+            "output": 3416
+          },
+          "totalTokens": 344105,
+          "costUsd": 0.1543464
+        },
+        {
+          "runId": "2026-12-25T21-09-48-196Z-chrome-devtools-mcp-97158a",
+          "pass": true,
+          "wallTimeMs": 45650,
+          "usage": {
+            "input": 38,
+            "cacheCreation": 21511,
+            "cacheRead": 258795,
+            "output": 2878
+          },
+          "totalTokens": 283222,
+          "costUsd": 0.1407795
+        },
+        {
+          "runId": "2026-12-25T21-17-58-191Z-chrome-devtools-mcp-9c4664",
+          "pass": true,
+          "wallTimeMs": 37873,
+          "usage": {
+            "input": 34,
+            "cacheCreation": 29040,
+            "cacheRead": 247315,
+            "output": 3405
+          },
+          "totalTokens": 279794,
+          "costUsd": 0.1750095
+        },
+        {
+          "runId": "2026-12-25T21-26-28-088Z-chrome-devtools-mcp-f26c6d",
+          "pass": true,
+          "wallTimeMs": 76705,
+          "usage": {
+            "input": 46,
+            "cacheCreation": 23263,
+            "cacheRead": 326933,
+            "output": 3661
+          },
+          "totalTokens": 353903,
+          "costUsd": 0.1624473
+        },
+        {
+          "runId": "2026-12-25T21-36-03-916Z-chrome-devtools-mcp-c0ab59",
+          "pass": true,
+          "wallTimeMs": 60928,
+          "usage": {
+            "input": 42,
+            "cacheCreation": 22608,
+            "cacheRead": 301416,
+            "output": 3503
+          },
+          "totalTokens": 327569,
+          "costUsd": 0.1556876
+        },
+        {
+          "runId": "2026-12-25T21-44-58-260Z-chrome-devtools-mcp-8aebe7",
+          "pass": true,
+          "wallTimeMs": 32449,
+          "usage": {
+            "input": 42,
+            "cacheCreation": 21437,
+            "cacheRead": 286446,
+            "output": 2958
+          },
+          "totalTokens": 310883,
+          "costUsd": 0.1440566
+        },
+        {
+          "runId": "2026-12-25T21-53-04-305Z-chrome-devtools-mcp-a85676",
+          "pass": true,
+          "wallTimeMs": 36952,
+          "usage": {
+            "input": 34,
+            "cacheCreation": 22114,
+            "cacheRead": 223821,
+            "output": 3174
+          },
+          "totalTokens": 249143,
+          "costUsd": 0.1426461
+        },
+        {
+          "runId": "2026-12-25T22-00-57-975Z-chrome-devtools-mcp-3c283e",
+          "pass": true,
+          "wallTimeMs": 67349,
+          "usage": {
+            "input": 42,
+            "cacheCreation": 22115,
+            "cacheRead": 301309,
+            "output": 3491
+          },
+          "totalTokens": 326957,
+          "costUsd": 0.1535849
+        }
+      ]
+    },
+    {
+      "arm": "chrome-devtools-mcp-with-ayme",
+      "runs": 10,
+      "requestedRuns": 10,
+      "passes": 10,
+      "wallTimeMs": {
+        "n": 10,
+        "median": 36389,
+        "min": 28963,
+        "max": 42023
+      },
+      "tokens": {
+        "n": 10,
+        "median": 219034,
+        "min": 174825,
+        "max": 264891
+      },
+      "inputOutputTokens": {
+        "n": 10,
+        "median": 1450,
+        "min": 1267,
+        "max": 1655
+      },
+      "toolCalls": {
+        "n": 10,
+        "median": 10,
+        "min": 8,
+        "max": 12
+      },
+      "costUsd": {
+        "n": 10,
+        "median": 0.0666466,
+        "min": 0.0556844,
+        "max": 0.074809
+      },
+      "runList": [
+        {
+          "runId": "2026-12-25T20-43-39-534Z-chrome-devtools-mcp-with-ayme-5bef93",
+          "pass": true,
+          "wallTimeMs": 38717,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 7618,
+            "cacheRead": 207854,
+            "output": 1427
+          },
+          "totalTokens": 216923,
+          "costUsd": 0.0655754
+        },
+        {
+          "runId": "2026-12-25T20-52-39-457Z-chrome-devtools-mcp-with-ayme-8613b8",
+          "pass": true,
+          "wallTimeMs": 35052,
+          "usage": {
+            "input": 20,
+            "cacheCreation": 7365,
+            "cacheRead": 166069,
+            "output": 1371
+          },
+          "totalTokens": 174825,
+          "costUsd": 0.0598169
+        },
+        {
+          "runId": "2026-12-25T21-01-45-356Z-chrome-devtools-mcp-with-ayme-df3025",
+          "pass": true,
+          "wallTimeMs": 42023,
+          "usage": {
+            "input": 26,
+            "cacheCreation": 8161,
+            "cacheRead": 236415,
+            "output": 1603
+          },
+          "totalTokens": 246205,
+          "costUsd": 0.0723675
+        },
+        {
+          "runId": "2026-12-25T21-10-49-999Z-chrome-devtools-mcp-with-ayme-186b3f",
+          "pass": true,
+          "wallTimeMs": 41912,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 7563,
+            "cacheRead": 187642,
+            "output": 1378
+          },
+          "totalTokens": 196605,
+          "costUsd": 0.0628402
+        },
+        {
+          "runId": "2026-12-25T21-18-54-966Z-chrome-devtools-mcp-with-ayme-82c64d",
+          "pass": true,
+          "wallTimeMs": 40990,
+          "usage": {
+            "input": 28,
+            "cacheCreation": 8246,
+            "cacheRead": 254990,
+            "output": 1627
+          },
+          "totalTokens": 264891,
+          "costUsd": 0.074809
+        },
+        {
+          "runId": "2026-12-25T21-28-05-069Z-chrome-devtools-mcp-with-ayme-5a0753",
+          "pass": true,
+          "wallTimeMs": 28963,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 8063,
+            "cacheRead": 211678,
+            "output": 1425
+          },
+          "totalTokens": 221190,
+          "costUsd": 0.0677178
+        },
+        {
+          "runId": "2026-12-25T21-37-24-668Z-chrome-devtools-mcp-with-ayme-acf97a",
+          "pass": true,
+          "wallTimeMs": 37726,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 8518,
+            "cacheRead": 214977,
+            "output": 1536
+          },
+          "totalTokens": 225055,
+          "costUsd": 0.0709777
+        },
+        {
+          "runId": "2026-12-25T21-45-50-036Z-chrome-devtools-mcp-with-ayme-913aaf",
+          "pass": true,
+          "wallTimeMs": 30719,
+          "usage": {
+            "input": 24,
+            "cacheCreation": 8042,
+            "cacheRead": 211626,
+            "output": 1453
+          },
+          "totalTokens": 221145,
+          "costUsd": 0.0679086
+        },
+        {
+          "runId": "2026-12-25T21-53-59-811Z-chrome-devtools-mcp-with-ayme-699b95",
+          "pass": true,
+          "wallTimeMs": 33664,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 5936,
+            "cacheRead": 194464,
+            "output": 1245
+          },
+          "totalTokens": 201667,
+          "costUsd": 0.0556844
+        },
+        {
+          "runId": "2026-12-25T22-02-20-282Z-chrome-devtools-mcp-with-ayme-81d67b",
+          "pass": true,
+          "wallTimeMs": 32368,
+          "usage": {
+            "input": 22,
+            "cacheCreation": 7023,
+            "cacheRead": 183990,
+            "output": 1375
+          },
+          "totalTokens": 192410,
+          "costUsd": 0.060285
+        }
+      ]
+    }
+  ],
+  "notes": ["1 run(s) changed the lab app checkout while running."]
+}

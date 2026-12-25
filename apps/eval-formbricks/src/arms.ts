@@ -5,8 +5,8 @@
  * tools it leaves the agent, the permission rules that let it use them, and
  * what it needs checked and set up outside the measured window.
  *
- * Each browser automation, Playwright MCP, Playwright CLI and agent-browser,
- * has two arms: the browser automation alone, on Formbricks as it is; and
+ * Each browser automation, Playwright MCP, Playwright CLI, agent-browser and
+ * Chrome DevTools MCP, has two arms: the browser automation alone, on Formbricks as it is; and
  * with the `ayme` command beside it. The arm with ayme gets a Session the
  * harness started on its browser, as the guide connects ayme to that
  * browser automation, and loads the `ayme` skill and its references in the
@@ -25,6 +25,11 @@ import {
   aymeOpenPreconditions,
   aymePreconditions,
 } from "./ayme.ts";
+import {
+  chromeDevtoolsMcpVersion,
+  setUpChromeDevtoolsMcpAlone,
+  setUpChromeDevtoolsMcpWithAyme,
+} from "./chromeDevtoolsMcp.ts";
 import type { Mission } from "./missions.ts";
 import {
   playwrightCliVersion,
@@ -39,7 +44,7 @@ import {
 import type { Precondition } from "./preconditions.ts";
 
 export type BrowserAutomation =
-  "playwright-mcp" | "playwright-cli" | "agent-browser";
+  "playwright-mcp" | "playwright-cli" | "agent-browser" | "chrome-devtools-mcp";
 
 export type ArmId = BrowserAutomation | `${BrowserAutomation}-with-ayme`;
 
@@ -168,6 +173,8 @@ const aloneLines: Record<
     `Use the \`playwright-cli\` command for every browser interaction. Its browser session is already open ${startState(start)}; start from \`playwright-cli snapshot\`.`,
   "agent-browser": (start) =>
     `Use the \`agent-browser\` command for every browser interaction. Its browser session is already open ${startState(start)}; start from \`agent-browser snapshot\`. ${agentBrowserSession}`,
+  "chrome-devtools-mcp": () =>
+    "Use the Chrome DevTools MCP browser tools (the `chrome-devtools` MCP server) for every browser interaction.",
 };
 
 /**
@@ -191,6 +198,8 @@ const withAymeLines: Record<
     `Use the \`playwright-cli\` command for every browser interaction. Its browser session is already open ${startState(start)}. ${aymeSentence}`,
   "agent-browser": (start) =>
     `Use the \`agent-browser\` command for every browser interaction. Its browser session is already open ${startState(start)}. ${agentBrowserSession} ${aymeSentence}`,
+  "chrome-devtools-mcp": (start) =>
+    `${aloneLines["chrome-devtools-mcp"](start)} ${aymeSentence}`,
 };
 
 /** What each browser automation runs on and is set up with; an arm with ayme adds to it. */
@@ -253,6 +262,15 @@ const browserAutomations: Record<
       version: agentBrowserVersion(),
     }),
   },
+  "chrome-devtools-mcp": {
+    tools: baseTools,
+    allowedTools: ["mcp__chrome-devtools"],
+    disallowedTools: [],
+    browserInterface: () => ({
+      name: "chrome-devtools-mcp",
+      version: chromeDevtoolsMcpVersion(),
+    }),
+  },
 };
 
 /** The arm of a browser automation alone. */
@@ -262,6 +280,7 @@ function armAlone(browserAutomation: BrowserAutomation): Arm {
     "playwright-mcp": undefined,
     "playwright-cli": setUpPlaywrightCli,
     "agent-browser": setUpAgentBrowserAlone,
+    "chrome-devtools-mcp": setUpChromeDevtoolsMcpAlone,
   }[browserAutomation];
   return {
     id: browserAutomation,
@@ -284,8 +303,8 @@ function armAlone(browserAutomation: BrowserAutomation): Arm {
 /**
  * The arm of a browser automation with ayme: the arm alone, plus the `ayme`
  * command, its skill and their permissions, and Bash and the Skill tool
- * where the arm alone has neither. No MCP server of ayme's: Playwright MCP's
- * own server is the setup's, which starts it.
+ * where the arm alone has neither. No MCP server of ayme's: the browser
+ * automation's own, where it has one, is the setup's.
  */
 function armWithAyme(browserAutomation: BrowserAutomation): Arm {
   const base = browserAutomations[browserAutomation];
@@ -293,6 +312,7 @@ function armWithAyme(browserAutomation: BrowserAutomation): Arm {
     "playwright-mcp": setUpPlaywrightMcpWithAyme,
     "playwright-cli": setUpPlaywrightCliWithAyme,
     "agent-browser": setUpAgentBrowserWithAyme,
+    "chrome-devtools-mcp": setUpChromeDevtoolsMcpWithAyme,
   }[browserAutomation];
   return {
     id: `${browserAutomation}-with-ayme`,
@@ -324,6 +344,8 @@ export const arms: Record<ArmId, Arm> = {
   "playwright-cli-with-ayme": armWithAyme("playwright-cli"),
   "agent-browser": armAlone("agent-browser"),
   "agent-browser-with-ayme": armWithAyme("agent-browser"),
+  "chrome-devtools-mcp": armAlone("chrome-devtools-mcp"),
+  "chrome-devtools-mcp-with-ayme": armWithAyme("chrome-devtools-mcp"),
 };
 
 export const armIds = Object.keys(arms) as ArmId[];
