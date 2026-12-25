@@ -228,8 +228,9 @@ const PLAIN_VERBS = new Set([
 // Options whose value can be a plain word, such as `--session first`, which
 // would otherwise read as the command.
 const VALUE_OPTIONS = new Set(["--session", "-s", "--profile", "--browser"]);
+// Playwright MCP's names, then Chrome DevTools MCP's.
 const PLAIN_MCP =
-  /^browser_(click|type|fill_form|press_key|select_option|hover|drag)$/;
+  /^(browser_(click|type|fill_form|press_key|select_option|hover|drag)|click|click_at|drag|fill|fill_form|hover|press_key|type_text)$/;
 
 type Classified = {
   webmcp?: string;

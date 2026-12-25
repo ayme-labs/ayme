@@ -15,9 +15,9 @@ on:
         type: number
         default: 3
       tools:
-        description: Comma-separated, from playwright-cli, playwright-mcp and agent-browser
+        description: Comma-separated, from playwright-cli, playwright-mcp, agent-browser and chrome-devtools-mcp
         type: string
-        default: playwright-cli,playwright-mcp,agent-browser
+        default: playwright-cli,playwright-mcp,agent-browser,chrome-devtools-mcp
 
 # One round at a time: every run uses the same Claude Code login.
 concurrency:

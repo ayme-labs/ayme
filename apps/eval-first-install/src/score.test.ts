@@ -218,6 +218,23 @@ describe("the channel", () => {
   });
 });
 
+describe("the plain actions", () => {
+  it("count the clicks and keystrokes of Playwright MCP and Chrome DevTools MCP in the task, and none of their reads", () => {
+    const uses = [
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_snapshot",
+      "mcp__chrome-devtools__fill",
+      "mcp__chrome-devtools__press_key",
+      "mcp__chrome-devtools__take_snapshot",
+      "mcp__chrome-devtools__new_page",
+    ].map((name) => ({ name, input: {} }));
+
+    expect(
+      scoreRun(runFolder({ setup: uses, task: uses })).plainActionList
+    ).toEqual(["browser_click", "fill", "press_key"]);
+  });
+});
+
 describe("the browser downloads", () => {
   it("count a browser install, but neither Playwright CLI's workspace init nor a command quoted in a heredoc", () => {
     const score = scoreRun(

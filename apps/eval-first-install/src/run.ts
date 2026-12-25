@@ -4,7 +4,7 @@
  * setup phase, a restart, a task on the fixture app, and the harness's own
  * outcome check and score.
  *
- *   node src/run.ts --tool <playwright-cli|playwright-mcp|agent-browser>
+ *   node src/run.ts --tool <playwright-cli|playwright-mcp|agent-browser|chrome-devtools-mcp>
  *                   [--ref <ref>] [--packed <dir>] [--out <dir>]
  *                   [--agent claude|none] [--keep]
  *
@@ -41,7 +41,7 @@ const EFFORT = "medium";
 const SETUP_TIMEOUT_S = 720;
 const TASK_TIMEOUT_S = 1200;
 const ALLOWED_TOOLS =
-  "Bash,Read,Write,Edit,Glob,Grep,Skill,ToolSearch,mcp__playwright,mcp__playwright-mcp,mcp__agent-browser,mcp__playwright-cli";
+  "Bash,Read,Write,Edit,Glob,Grep,Skill,ToolSearch,mcp__playwright,mcp__playwright-mcp,mcp__agent-browser,mcp__playwright-cli,mcp__chrome-devtools,mcp__chrome-devtools-mcp";
 
 const { values } = parseArgs({
   options: {

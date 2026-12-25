@@ -6,6 +6,7 @@ export const TOOLS = [
   "playwright-cli",
   "playwright-mcp",
   "agent-browser",
+  "chrome-devtools-mcp",
 ] as const;
 export type Tool = (typeof TOOLS)[number];
 
@@ -15,6 +16,8 @@ export const TOOL_NAMES: Record<Tool, string> = {
   "playwright-cli":
     "Playwright CLI (npm package @playwright/cli, version 0.1.22, command playwright-cli)",
   "agent-browser": "agent-browser (npm package agent-browser, version 0.41.2)",
+  "chrome-devtools-mcp":
+    "Chrome DevTools MCP (npm package chrome-devtools-mcp, version 1.17.0)",
 };
 
 const environmentFacts = `Facts about this environment:
