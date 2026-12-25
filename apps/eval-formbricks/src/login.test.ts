@@ -45,6 +45,20 @@ describe("a result event's usage limit", () => {
       expect(usageLimit(text), text).toBe(true);
   });
 
+  it("matches a refused subscription by its code, whatever the text", () => {
+    const refused = (isError: boolean) =>
+      resultEvent(
+        JSON.stringify({
+          type: "result",
+          is_error: isError,
+          api_error_code: "oauth_not_allowed_for_organization",
+          result: "Your organization has disabled Claude subscription access",
+        })
+      )?.usageLimit;
+    expect(refused(true)).toBe(true);
+    expect(refused(false)).toBe(false);
+  });
+
   it("leaves overload, other errors and quoted texts alone", () => {
     for (const text of [
       "API Error: 529 overloaded",
@@ -229,7 +243,7 @@ describe("runStartup across two logins", () => {
   it("stops with a message that says both logins are at their limit", async () => {
     logins({ first: "limit-in-setup.jsonl", fallback: "limit-in-setup.jsonl" });
     await expect(start()).rejects.toThrow(
-      /^Both Claude Code logins are at their usage limit, so the run cannot complete\. The transcript is in /
+      /^Both Claude Code logins are at their usage limit or refused, so the run cannot complete\. The transcript is in /
     );
   });
 

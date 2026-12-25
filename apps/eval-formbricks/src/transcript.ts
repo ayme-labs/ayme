@@ -117,7 +117,14 @@ const usageLimitTexts = [
   /^API Error: Usage credits required for 1M context\b/,
 ];
 
-/** Whether one transcript line is a `result` event, whether it reports an error, and whether that error is a usage limit; read while the agent runs. */
+/**
+ * The code Claude Code gives when the login's organization or lapsed plan no
+ * longer allows its subscription, seen in transcripts of 2.1.326 and 2.1.358.
+ * Matched by code, because the two versions word the text differently.
+ */
+const refusedLoginCode = "oauth_not_allowed_for_organization";
+
+/** Whether one transcript line is a `result` event, whether it reports an error, and whether that error is a usage limit or a refused login; read while the agent runs. */
 export function resultEvent(
   line: string
 ): { isError: boolean; usageLimit: boolean } | null {
@@ -129,7 +136,9 @@ export function resultEvent(
     return {
       isError,
       usageLimit:
-        isError && usageLimitTexts.some((pattern) => pattern.test(text)),
+        isError &&
+        (event.api_error_code === refusedLoginCode ||
+          usageLimitTexts.some((pattern) => pattern.test(text))),
     };
   } catch {
     return null;
