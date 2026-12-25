@@ -11,6 +11,7 @@ import {
   type CommandMcpServer,
 } from "./arms.ts";
 import { aymeReferences, aymeSkillSource } from "./ayme.ts";
+import { chromeDevtoolsMcpServer } from "./chromeDevtoolsMcp.ts";
 import { firstQuestionHeadline, type Mission } from "./missions.ts";
 import { createPrompt, setupPrompt } from "./prompt.ts";
 
@@ -235,6 +236,8 @@ describe("the arms", () => {
         "playwright-cli-with-ayme",
         "agent-browser",
         "agent-browser-with-ayme",
+        "chrome-devtools-mcp",
+        "chrome-devtools-mcp-with-ayme",
       ].toSorted()
     );
     for (const armId of aymeArmIds)
@@ -258,9 +261,14 @@ describe("the interface line of an arm with ayme", () => {
     );
   });
 
-  it("is Playwright MCP's own line and that sentence", () => {
+  it("is the own line of Playwright MCP and of Chrome DevTools MCP, and that sentence", () => {
     expect(arms["playwright-mcp-with-ayme"].interfaceLine(mission.start)).toBe(
       `Use the Playwright MCP browser tools (the \`playwright\` MCP server) for every browser interaction. ${aymeSentence}`
+    );
+    expect(
+      arms["chrome-devtools-mcp-with-ayme"].interfaceLine(mission.start)
+    ).toBe(
+      `Use the Chrome DevTools MCP browser tools (the \`chrome-devtools\` MCP server) for every browser interaction. ${aymeSentence}`
     );
   });
 
@@ -481,6 +489,29 @@ describe("the playwright-mcp arm", () => {
       "ToolSearch",
     ]);
     expect(arms["playwright-mcp"].allowedTools).toEqual(["mcp__playwright"]);
+  });
+});
+
+describe("the chrome-devtools-mcp arm", () => {
+  const arm = arms["chrome-devtools-mcp"];
+
+  it("attaches the pinned server to the harness's browser, without sending usage statistics", () => {
+    const { args } = chromeDevtoolsMcpServer(9333);
+    expect(existsSync(args[0]!)).toBe(true);
+    expect(args.slice(1)).toEqual([
+      "--browserUrl=http://127.0.0.1:9333",
+      "--no-usage-statistics",
+    ]);
+    expect(arm.browserInterface()).toEqual({
+      name: "chrome-devtools-mcp",
+      version: "1.17.0",
+    });
+  });
+
+  it("leaves the agent the same tools as the Playwright MCP arm, and no skill", () => {
+    expect(arm.tools).toEqual(arms["playwright-mcp"].tools);
+    expect(arm.allowedTools).toEqual(["mcp__chrome-devtools"]);
+    expect(arm.skill).toBeUndefined();
   });
 });
 

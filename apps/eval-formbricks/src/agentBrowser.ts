@@ -164,7 +164,7 @@ async function launchStartPage(
 }
 
 /** The page: Formbricks as it is, on the harness's browser, with nothing of ayme. */
-async function setUpPlainPage(
+export async function launchPlainPage(
   context: ArmContext,
   browserArgs: string[]
 ): Promise<{
@@ -179,7 +179,7 @@ async function setUpPlainPage(
         await browser.close();
       } catch (error) {
         context.log(
-          `Closing the agent-browser arm's browser failed: ${error instanceof Error ? error.message : String(error)}`
+          `Closing the harness's browser failed: ${error instanceof Error ? error.message : String(error)}`
         );
       }
     },
@@ -213,9 +213,9 @@ async function setUpAgentBrowser(
     cdpPort: port,
     socketDir,
   });
-  let page: Awaited<ReturnType<typeof setUpPlainPage>>;
+  let page: Awaited<ReturnType<typeof launchPlainPage>>;
   try {
-    page = await setUpPlainPage(context, [`--remote-debugging-port=${port}`]);
+    page = await launchPlainPage(context, [`--remote-debugging-port=${port}`]);
   } catch (error) {
     await rm(socketDir, { recursive: true, force: true });
     throw error;
