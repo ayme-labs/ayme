@@ -156,6 +156,33 @@ describe("derivePomManifests", () => {
     }
   );
 
+  it.each([
+    [
+      "stringNamedActionPom",
+      '"archive-item"(',
+      'Page Object Action StringNamedActionPom."archive-item" is not named by an identifier; only a method with an identifier name can be a Page Object Action.',
+    ],
+    [
+      "computedNamedActionPom",
+      '["archive-item"](',
+      'Page Object Action ComputedNamedActionPom.["archive-item"] is not named by an identifier; only a method with an identifier name can be a Page Object Action.',
+    ],
+  ])("fails the build for %s, at the member's name", (fixture, name, text) => {
+    const file = path.resolve(
+      `src/compiler/fixtures/nonIdentifierActions/${fixture}.ts`
+    );
+    expect(diagnosticsOf(() => derivePomManifests(file))).toEqual([
+      { text, file, ...positionOf(file, name) },
+    ]);
+  });
+
+  it("leaves out a private, protected or static action not named by an identifier, and the build succeeds", () => {
+    const manifest = manifestFor(
+      "nonIdentifierActions/nonPublicMisnamedActionsPom"
+    );
+    expect(manifest?.tools.map((tool) => tool.methodName)).toEqual(["save"]);
+  });
+
   describe("the destructive option", () => {
     it("marks the actions whose @ayme.action sets destructive: true, and an inherited one in the subclass", () => {
       const manifests = manifestsOf("destructiveActionsPom");
