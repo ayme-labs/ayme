@@ -1,7 +1,8 @@
 // Stryker disable all
 // Actions as the document's module runs them: the Settled Page wait, in the
 // document, so a host pays no round trip while the page goes quiet. A full
-// load that starts while an action is in flight ends it at once.
+// load that starts while an action is in flight is told to its host, which
+// alone sees whether a new document commits.
 import {
   SETTLED_PAGE_DEADLINE_MS,
   SETTLED_PAGE_QUIET_MS,
@@ -18,18 +19,18 @@ export type Begun = { action: number };
 
 /**
  * How an action ended: the page settled, `stable` saying whether it went
- * quiet before the deadline, or a full load of `loading` started first.
+ * quiet before the deadline, or, as its host reads it, a full load of
+ * `loading` replaced the document first.
  */
 export type Settled = { stable: boolean } | { loading: string };
 
-/** What the module tells the host of an action when a full load ends it. */
+/** What the module tells the host of an action when a full load starts. */
 export type LoadStarted = { kind: "loading"; action: number; url: string };
 
 type InFlight = {
   host: HostKey;
-  loading?: string;
-  /** Ends its Settled Page wait early. */
-  stopWaiting?: () => void;
+  /** Whether its host was told of a full load. */
+  told?: boolean;
 };
 
 const clock: MonotonicClock = {
@@ -56,39 +57,31 @@ export function createActions({
     },
 
     /**
-     * Waits for a Settled Page after `host`'s `action`, unless a full load
-     * ends the action first.
+     * Waits for a Settled Page after `host`'s `action`. A full load that
+     * starts does not end the wait: it may end without a new document.
      */
     async settle(host: HostKey, action: number): Promise<Settled> {
       const inFlight = actions.get(action);
       if (inFlight?.host !== host)
         throw new Error(`This host has no action ${action} in flight.`);
       try {
-        if (inFlight.loading) return { loading: inFlight.loading };
-        const waiting = new AbortController();
-        inFlight.stopWaiting = () => waiting.abort();
         const { stable } = await waitForSettled({
           activity,
           clock,
           quietMs: SETTLED_PAGE_QUIET_MS,
           deadlineMs: SETTLED_PAGE_DEADLINE_MS,
-          signal: waiting.signal,
         });
-        return inFlight.loading ? { loading: inFlight.loading } : { stable };
+        return { stable };
       } finally {
         actions.delete(action);
       }
     },
 
-    /**
-     * A full load of `url` started: each action in flight ends, and its host
-     * hears of it at once.
-     */
+    /** A full load of `url` started: the host of each action in flight hears of it at once. */
     loadStarted(url: string): void {
       for (const [action, inFlight] of actions) {
-        if (inFlight.loading) continue;
-        inFlight.loading = url;
-        inFlight.stopWaiting?.();
+        if (inFlight.told) continue;
+        inFlight.told = true;
         tell(inFlight.host, { kind: "loading", action, url });
       }
     },

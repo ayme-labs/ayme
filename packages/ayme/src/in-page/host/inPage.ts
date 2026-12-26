@@ -1,11 +1,14 @@
-import type { Locator, Page, Selectors } from "@playwright/test";
+import type { Locator, Page, Request, Selectors } from "@playwright/test";
 import {
   aymeRefEngine,
   callInPage,
   callOnInPage,
   installInPage,
 } from "virtual:ayme-in-page";
-import { selectorForRef } from "@ayme-dev/core/structural-observation";
+import {
+  SETTLED_PAGE_DEADLINE_MS,
+  selectorForRef,
+} from "@ayme-dev/core/structural-observation";
 
 import { version as packageVersion } from "../../../package.json";
 import {
@@ -161,8 +164,10 @@ export type InPageAction = {
   /**
    * Calls `perform` once, then waits in the page for a Settled Page: one
    * call into the page, held while the page goes quiet.
-   * Answers at once when a full load starts. Never throws what `perform`
-   * throws: that comes back as `threw`, once the page settled.
+   * A full load the action starts is answered once its new document
+   * commits; one that ends without a document, as a download does, leaves
+   * the page to settle. Never throws what `perform` throws: that comes back
+   * as `threw`, once the page settled.
    *
    * It waits for nothing else, so an action's own waits are the only ones a
    * Page Object author reasons about: waiting for the screen an action
@@ -342,12 +347,11 @@ export function createInPageHost(version = packageVersion): InPageHost {
           if (performed)
             throw new RuntimeStateError("An action performs only once.");
           performed = true;
-          const loadStarted = new Promise<LoadStarted>((resolve) => {
-            const told = loads.get(key);
-            if (told) resolve(told);
-            else loadListeners.set(key, resolve);
-          });
-          const settling = (async (): Promise<ActionOutcome<T>> => {
+          let told = loads.get(key);
+          loadListeners.set(key, (load) => (told = load));
+          // Before the action, so no end of its navigation goes unheard.
+          const ends = navigationEnds(page);
+          try {
             let done:
               | { kind: "settled"; result: T }
               | { kind: "threw"; error: unknown };
@@ -356,17 +360,24 @@ export function createInPageHost(version = packageVersion): InPageHost {
             } catch (error) {
               done = { kind: "threw", error };
             }
-            const settled = await settle(document, action);
-            if ("loading" in settled) return loading({ url: settled.loading });
+            // Playwright holds a call to the page back while its navigation
+            // waits for a response, so the settle may never answer.
+            const settled = await Promise.race([
+              settle(document, action),
+              ends.overdue(SETTLED_PAGE_DEADLINE_MS),
+            ]);
+            if ("loading" in settled)
+              return loading(told ?? { url: settled.loading });
+            // The old page goes on while its navigation is under way, so it
+            // can settle first: a load counts once a new document commits,
+            // and one still under way past the deadline may yet, as before.
+            if (told && !(await ends.dropped(SETTLED_PAGE_DEADLINE_MS)))
+              return loading(told);
             return { ...done, stable: settled.stable };
-          })();
-          try {
-            return await Promise.race([settling, loadStarted.then(loading)]);
           } finally {
+            ends.stop();
             loadListeners.delete(key);
             loads.delete(key);
-            // A load answered first: the rest finishes on its own.
-            settling.catch(() => {});
           }
         },
       };
@@ -613,6 +624,94 @@ function createWatcher() {
       if (!run.began || isDue(run)) await start(run);
       // At most one follow-up.
       if (watch === run && isDue(run)) await start(run);
+    },
+  };
+}
+
+/**
+ * How long an aborted navigation waits for a newer one before it counts as
+ * dropped: Chromium reports the abort of a replaced load about 1 ms before
+ * the request of the load that replaces it.
+ */
+const REPLACED_LOAD_MS = 50;
+
+/**
+ * Whether the latest navigation of `page`'s main frame, heard from now until
+ * `stop`, ends with its request aborted, as Chromium aborts it for a
+ * download, a 204 or a `mailto:` link, none of which loads a document. A
+ * request that fails otherwise loads the browser's error page, a new
+ * document. Chromium also aborts a navigation that a newer one replaces,
+ * which is why only the latest counts.
+ */
+function navigationEnds(page: Page) {
+  let latest: Request | undefined;
+  /** Unset while the latest navigation is under way. */
+  let wasDropped: boolean | undefined;
+  let heard = () => {};
+  let overdueTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts the time a navigation may stay under way, once `overdue` asks. */
+  let count = () => {};
+  const started = (request: Request) => {
+    if (!request.isNavigationRequest() || request.frame() !== page.mainFrame())
+      return;
+    latest = request;
+    wasDropped = undefined;
+    count();
+  };
+  const failed = (request: Request) => {
+    // `requestfailed` comes only with a failure.
+    if (
+      request !== latest ||
+      request.failure()!.errorText !== "net::ERR_ABORTED"
+    )
+      return;
+    wasDropped = true;
+    setTimeout(() => {
+      if (wasDropped) heard();
+    }, REPLACED_LOAD_MS);
+  };
+  const loaded = () => {
+    wasDropped = false;
+    heard();
+  };
+  page.on("request", started);
+  page.on("requestfailed", failed);
+  page.on("domcontentloaded", loaded);
+  return {
+    /**
+     * The load of a navigation still under way `ms` from now, or from its
+     * start when that comes later: the browser can start one before Node
+     * hears of it. Never resolves when none is.
+     */
+    overdue(ms: number) {
+      return new Promise<{ loading: string }>((resolve) => {
+        count = () => {
+          overdueTimer ??= setTimeout(() => {
+            overdueTimer = undefined;
+            if (wasDropped === undefined) resolve({ loading: latest!.url() });
+          }, ms);
+        };
+        if (latest && wasDropped === undefined) count();
+      });
+    },
+    /** Whether it was dropped within `ms`: no when it committed or is still under way. */
+    async dropped(ms: number) {
+      if (wasDropped === undefined) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await new Promise<void>((resolve) => {
+          heard = resolve;
+          timer = setTimeout(resolve, ms);
+        });
+        // Or the timer keeps Node alive for the rest of `ms`.
+        clearTimeout(timer);
+      }
+      return wasDropped === true;
+    },
+    stop() {
+      clearTimeout(overdueTimer);
+      page.off("request", started);
+      page.off("requestfailed", failed);
+      page.off("domcontentloaded", loaded);
     },
   };
 }

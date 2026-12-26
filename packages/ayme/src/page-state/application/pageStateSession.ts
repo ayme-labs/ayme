@@ -26,8 +26,8 @@ export type CaptureAsk = {
 /**
  * The Page State Session's port for its actions: `begin` arms the watch for
  * a full load, and its `perform` runs the action and waits for a Settled
- * Page, bounded by a deadline, or answers at once when the action starts a
- * full page load.
+ * Page, bounded by a deadline, or answers once a full page load the action
+ * started commits.
  */
 export type ActionPage = {
   begin(): Promise<PageAction>;
@@ -80,12 +80,10 @@ export class PageStateSession {
    * before the deadline. What `perform` throws travels on once the page
    * settled.
    *
-   * An action that starts a full page load answers at once when the page
-   * reports the load start, before the old document goes away, else once
-   * `perform` returns, with the URL that is loading. `perform` and the
-   * settle wait are left to finish on their own; their outcome is never
-   * reported. A navigation that stays in the document leaves the action to
-   * settle as usual.
+   * An action that starts a full page load answers once `perform` returns
+   * and the new document commits, with the URL that is loading. A navigation
+   * that stays in the document, or ends without a new one, as a download
+   * does, leaves the action to settle as usual.
    */
   async runAction(perform: () => unknown): Promise<ActionResult> {
     const action = await this.actionPage.begin();

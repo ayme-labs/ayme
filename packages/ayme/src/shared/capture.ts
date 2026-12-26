@@ -40,7 +40,8 @@ export type Capture = {
 };
 
 /**
- * What an action came to, once its page settled or a full load started:
+ * What an action came to, once its page settled or a full load replaced its
+ * document:
  * `stable` says whether the page went quiet before the deadline. `threw`
  * carries what perform threw.
  */

@@ -1,3 +1,4 @@
+import type { EventEmitter } from "node:events";
 import type { Page } from "@playwright/test";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -15,18 +16,34 @@ import {
 /** How long the page waits at most for a Settled Page after an action. */
 const SETTLED_PAGE_DEADLINE_MS = 2_000;
 
-// The test origin answers `/__no-content` with 204, and the route below
-// answers `/__redirect` with a 303 to it, so a load starts and is then
-// dropped: the test document stays, and what the tool answered can be read.
-const NO_CONTENT = `${testOrigin}/__no-content`;
-const REDIRECT = `${testOrigin}/__redirect`;
+// The route below answers `/next` with a document, so a load of it commits.
+const NEXT = `${testOrigin}/next`;
+const SLOW = `${testOrigin}/slow`;
+const OFFLINE = `${testOrigin}/offline`;
+const HELD = `${testOrigin}/held`;
+const FIRST = `${testOrigin}/first`;
+const SECOND = `${testOrigin}/second`;
 
 useChromium();
 
 class Leaver {
   constructor(readonly page: Page) {}
   async leave() {
-    await this.page.evaluate(() => location.assign("/__no-content"));
+    await this.page.evaluate(() => location.assign("/next"));
+  }
+  /**
+   * Returns once the browser has started the load but before Node hears of
+   * it: Node reads nothing the browser sends while the loop runs.
+   */
+  async leaveForHeld() {
+    void this.page
+      .evaluate(() => location.assign("/held"))
+      .catch(() => undefined);
+    // Playwright sends the call in a later task of Node's.
+    for (let task = 0; task < 5; task += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+    const until = Date.now() + 200;
+    while (Date.now() < until);
   }
 }
 compiled(Leaver, {
@@ -37,6 +54,12 @@ compiled(Leaver, {
       methodName: "leave",
       toolName: "Leaver.leave",
       description: "Leave the page.",
+      parameters: [],
+    },
+    {
+      methodName: "leaveForHeld",
+      toolName: "Leaver.leaveForHeld",
+      description: "Leave for a page that never comes.",
       parameters: [],
     },
   ],
@@ -59,6 +82,29 @@ class Links {
   async section() {
     await this.page.locator("#section-link").click();
   }
+  async save() {
+    await this.page.getByRole("button", { name: "Save", exact: true }).click();
+  }
+  async saveOffline() {
+    await this.page.getByRole("button", { name: "Save offline" }).click();
+  }
+  async saveHeld() {
+    await this.page.getByRole("button", { name: "Save held" }).click();
+  }
+  /** Goes on after its click, so it returns while the load is under way. */
+  async saveHeldThenWait() {
+    await this.saveHeld();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  async followHeld() {
+    await this.page.locator("#held").click({ timeout: 500 });
+  }
+  async saveTwice() {
+    await this.page.getByRole("button", { name: "Save twice" }).click();
+  }
+  async saveAgainLater() {
+    await this.page.getByRole("button", { name: "Save again later" }).click();
+  }
   async awayRefused() {
     await this.page.locator("#away").click();
     // A Page Object may throw a value that is not an Error.
@@ -68,7 +114,19 @@ class Links {
 compiled(Links, {
   className: "Links",
   members: [{ memberName: "toast", kind: "locator", access: "getter" }],
-  tools: ["away", "signIn", "section", "awayRefused"].map((methodName) => ({
+  tools: [
+    "away",
+    "signIn",
+    "section",
+    "awayRefused",
+    "save",
+    "saveOffline",
+    "saveHeld",
+    "saveHeldThenWait",
+    "followHeld",
+    "saveTwice",
+    "saveAgainLater",
+  ].map((methodName) => ({
     methodName,
     toolName: `Links.${methodName}`,
     description: `Follow ${methodName}.`,
@@ -81,17 +139,25 @@ describe("a tool call that starts a full page load", () => {
   let page: Page;
   let ayme: NodeHost;
   let call: (name: string) => Promise<unknown>;
+  let releaseHeld: () => void;
 
   beforeEach(async () => {
     page = await pageShowing(
       `
       <main>
         <p id="toast" role="status">Saved</p>
-        <a id="away" href="/__no-content">Away</a>
+        <a id="away" href="/next">Away</a>
+        <a id="held" href="/held">Held</a>
         <a id="section-link" href="#section">Section</a>
-            <form method="post" action="/__redirect">
+            <form method="post" action="/next">
           <button>Sign in</button>
         </form>
+        <button id="save" data-href="/slow">Save</button>
+        <button id="save-offline" data-href="/offline">Save offline</button>
+        <button id="save-held" data-href="/held">Save held</button>
+        <button id="save-twice">Save twice</button>
+        <button id="save-again-later">Save again later</button>
+        <iframe></iframe>
       </main>`,
       { url: "/start" }
     );
@@ -104,9 +170,68 @@ describe("a tool call that starts a full page load", () => {
           document.querySelector("#toast")!.remove()
         )
     );
-    await page.route(REDIRECT, (route) =>
-      route.fulfill({ status: 303, headers: { Location: NO_CONTENT } })
+    await page.route(NEXT, (route) =>
+      route.fulfill({ contentType: "text/html", body: "<h1>Next</h1>" })
     );
+    // The Save buttons start their load after the click returned, as an app
+    // does once a request it sent comes back, and the page goes quiet long
+    // before it ends. Meanwhile a request of the page and a navigation of
+    // its frame are cut off, which leave the page's own load under way.
+    await page.evaluate(() => {
+      for (const button of document.querySelectorAll<HTMLElement>(
+        "[data-href]"
+      ))
+        button.addEventListener("click", () =>
+          setTimeout(() => {
+            location.assign(button.dataset.href!);
+            void fetch("/beacon").catch(() => {});
+            document.querySelector("iframe")!.src = "/frame";
+          }, 50)
+        );
+    });
+    // A second load that replaces the first, whose request Chromium aborts:
+    // before the page goes quiet, or long after.
+    await page.evaluate(() => {
+      for (const [id, secondAt] of [
+        ["#save-twice", 100],
+        ["#save-again-later", 1_000],
+      ] as const)
+        document.querySelector(id)!.addEventListener("click", () => {
+          setTimeout(() => location.assign("/first"), 50);
+          setTimeout(() => location.assign("/second"), secondAt);
+        });
+    });
+    const late = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+    await page.route(SLOW, async (route) => {
+      await late(1_000);
+      await route.fulfill({ contentType: "text/html", body: "<h1>Slow</h1>" });
+    });
+    // A load that fails shows the browser's error page: a new document.
+    await page.route(OFFLINE, async (route) => {
+      await late(600);
+      await route.abort("internetdisconnected");
+    });
+    await page.route(FIRST, async (route) => {
+      await late(3_000);
+      await route
+        .fulfill({ contentType: "text/html", body: "<h1>First</h1>" })
+        .catch(() => {});
+    });
+    await page.route(SECOND, async (route) => {
+      await late(700);
+      await route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Second</h1>",
+      });
+    });
+    // A load still under way when the test ends.
+    const held = new Promise<void>((resolve) => (releaseHeld = resolve));
+    await page.route(HELD, async (route) => {
+      await held;
+      await route.fulfill({ contentType: "text/html", body: "<h1>Held</h1>" });
+    });
+    await page.route(`${testOrigin}/beacon`, (route) => route.abort("aborted"));
     ayme = await hostOn(page, [Leaver, Links]);
     await observePageObjects(ayme);
     call = (name) => agentCall(ayme, name, {});
@@ -115,21 +240,110 @@ describe("a tool call that starts a full page load", () => {
   it("answers a click on a link to another document with the URL it loads", async () => {
     await expect(call("Links.away")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: NEXT,
     });
   });
 
-  it("answers a redirecting form submit with the URL it loads", async () => {
+  it("answers a form submit with the URL it loads", async () => {
     await expect(call("Links.signIn")).resolves.toEqual({
       settled: false,
-      url: REDIRECT,
+      url: NEXT,
     });
+  });
+
+  it("answers a load the page starts after the click returned with the URL it loads, once it commits", async () => {
+    const started = Date.now();
+
+    await expect(call("Links.save")).resolves.toEqual({
+      settled: false,
+      url: SLOW,
+    });
+    // At the commit, not at the deadline after the page went quiet.
+    expect(Date.now() - started).toBeLessThan(SETTLED_PAGE_DEADLINE_MS);
+  });
+
+  it("answers a load that fails after the click returned with the URL it was for", async () => {
+    await expect(call("Links.saveOffline")).resolves.toEqual({
+      settled: false,
+      url: OFFLINE,
+    });
+  });
+
+  it("answers a load still under way at the deadline with the URL it loads, without waiting for it to end", async () => {
+    try {
+      await expect(call("Links.saveHeld")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("answers a load that never ends and was under way when the action returned with the URL it loads", async () => {
+    try {
+      await expect(call("Links.saveHeldThenWait")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("answers a load that never ends and starts as the action returns with the URL it loads", async () => {
+    try {
+      await expect(call("Leaver.leaveForHeld")).resolves.toEqual({
+        settled: false,
+        url: HELD,
+      });
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it("fails with the click's own error when the load it waits for never ends", async () => {
+    try {
+      await expect(call("Links.followHeld")).rejects.toThrow(
+        "Timeout 500ms exceeded"
+      );
+    } finally {
+      releaseHeld();
+    }
+  });
+
+  it.each([
+    ["before the page went quiet", "Links.saveTwice"],
+    ["after the page went quiet", "Links.saveAgainLater"],
+  ])(
+    "answers a load that replaces an earlier one from the same click %s as a load",
+    async (_, tool) => {
+      await expect(call(tool)).resolves.toEqual({
+        settled: false,
+        url: FIRST,
+      });
+      // Once the second load commits, not when the first is aborted.
+      expect(page.url()).toBe(SECOND);
+    }
+  );
+
+  it("stops listening for how the navigation ends once it answers", async () => {
+    const listening = () =>
+      ["request", "requestfailed", "domcontentloaded"].map((event) =>
+        // A Page is an EventEmitter, though its type leaves this out.
+        (page as unknown as EventEmitter).listenerCount(event)
+      );
+    const before = listening();
+
+    await call("Links.save");
+
+    expect(listening()).toEqual(before);
   });
 
   it("answers an action that starts the load from script the same way", async () => {
     await expect(ayme.tools.run("Leaver.leave", {})).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: NEXT,
     });
   });
 
@@ -249,9 +463,9 @@ describe("a Session's answer to a real click that starts a navigation", () => {
    * The router fixture on `/start`, with the router mounted. The router
    * intercepts `/route`, `/broken`, `/guarded` and `/onward`; the app's own
    * `navigatesuccess` listener, there since the page loaded, then loads
-   * `/__no-content` after `/onward`. The router leaves `/__no-content` and
-   * `/elsewhere` to the browser: the test origin drops the first load with
-   * 204 and answers the second with a document, so that load commits.
+   * `/elsewhere` after `/onward`. The router leaves `/elsewhere` to the
+   * browser, and the test origin answers it with a document, so that load
+   * commits.
    */
   async function startOn(renderMs: number) {
     const page = await pageShowing(
@@ -261,12 +475,12 @@ describe("a Session's answer to a real click that starts a navigation", () => {
         <a id="broken" href="/broken">Broken</a>
         <a id="guarded" href="/guarded">Guarded</a>
         <a id="onward" href="/onward">Onward</a>
-        <a id="away" href="/__no-content">Away</a>
+        <a id="away" href="/elsewhere">Away</a>
         <a id="elsewhere" href="/elsewhere">Elsewhere</a>
       </main>
       <script>
         navigation.addEventListener("navigatesuccess", () => {
-          if (location.pathname === "/onward") location.href = "/__no-content";
+          if (location.pathname === "/onward") location.href = "/elsewhere";
         });
       </script>`,
       { url: "/start" }
@@ -328,7 +542,7 @@ describe("a Session's answer to a real click that starts a navigation", () => {
 
     await expect(call("RouterLinks.onward")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: `${testOrigin}/elsewhere`,
     });
   });
 
@@ -337,7 +551,7 @@ describe("a Session's answer to a real click that starts a navigation", () => {
 
     await expect(call("RouterLinks.away")).resolves.toEqual({
       settled: false,
-      url: NO_CONTENT,
+      url: `${testOrigin}/elsewhere`,
     });
   });
 
@@ -354,4 +568,117 @@ describe("a Session's answer to a real click that starts a navigation", () => {
     });
     expect(Date.now() - started).toBeLessThan(SETTLED_PAGE_DEADLINE_MS);
   });
+});
+
+/** A Page Object whose actions follow links that load no new document. */
+class Report {
+  constructor(readonly page: Page) {}
+  /** A member, so an answer from the page that stays names its change. */
+  get toast() {
+    return this.page.locator("#toast");
+  }
+  exportCsv() {
+    return this.page.locator("#export").click();
+  }
+  ping() {
+    return this.page.locator("#ping").click();
+  }
+  mail() {
+    return this.page.locator("#mail").click();
+  }
+  exportLater() {
+    return this.page.locator("#export-later").click();
+  }
+  /** Goes on after its click, so it returns while the download is under way. */
+  async exportThenWait() {
+    await this.exportLater();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  pingLater() {
+    return this.page.locator("#ping-later").click();
+  }
+}
+compiled(Report, {
+  className: "Report",
+  members: [{ memberName: "toast", kind: "locator", access: "getter" }],
+  tools: [
+    "exportCsv",
+    "ping",
+    "mail",
+    "exportLater",
+    "exportThenWait",
+    "pingLater",
+  ].map((methodName) => ({
+    methodName,
+    toolName: `Report.${methodName}`,
+    description: `Follow ${methodName}.`,
+    parameters: [],
+  })),
+  components: [],
+});
+
+describe("a tool call whose navigation loads no new document", () => {
+  let call: (name: string) => Promise<unknown>;
+
+  beforeEach(async () => {
+    // `/ping` answers 204 and `/export.csv` is a download, each after the
+    // page has gone quiet. The buttons leave for them once the click
+    // returned, as an app does once a request it sent comes back.
+    const page = await pageShowing(
+      `<main>
+        <p id="toast" role="status" hidden>Export started</p>
+        <a id="export" href="/export.csv">Export</a>
+        <a id="ping" href="/ping">Ping</a>
+        <a id="mail" href="mailto:a@b.test">Mail</a>
+        <button id="export-later" data-href="/export.csv">Export later</button>
+        <button id="ping-later" data-href="/ping">Ping later</button>
+      </main>
+      <script>
+        for (const link of document.querySelectorAll("a, button"))
+          link.addEventListener("click", () => {
+            document.querySelector("#toast").hidden = false;
+            if (link.dataset.href)
+              setTimeout(() => location.assign(link.dataset.href), 50);
+          });
+      </script>`,
+      { url: "/start" }
+    );
+    const late = () => new Promise((resolve) => setTimeout(resolve, 600));
+    await page.route(`${testOrigin}/export.csv`, async (route) => {
+      await late();
+      await route.fulfill({
+        headers: { "content-disposition": "attachment; filename=r.csv" },
+        contentType: "text/csv",
+        body: "a,b",
+      });
+    });
+    await page.route(`${testOrigin}/ping`, async (route) => {
+      await late();
+      await route.fulfill({ status: 204 });
+    });
+    const ayme = await hostOn(page, [Report]);
+    await observePageObjects(ayme);
+    call = (name) => agentCall(ayme, name, {});
+  });
+
+  it.each([
+    ["a download", "Report.exportCsv"],
+    ["a 204", "Report.ping"],
+    ["a mailto: link", "Report.mail"],
+    ["a download that starts after the page went quiet", "Report.exportLater"],
+    ["a download under way when the action returned", "Report.exportThenWait"],
+    ["a 204 that comes after the page went quiet", "Report.pingLater"],
+  ])(
+    "answers %s as the page it stays on, with its changes",
+    async (_, tool) => {
+      const started = Date.now();
+
+      await expect(call(tool)).resolves.toEqual({
+        settled: true,
+        changes: "Report\n  + toast: status: Export started",
+      });
+      // Once the navigation is dropped, not at the deadline.
+      expect(Date.now() - started).toBeLessThan(SETTLED_PAGE_DEADLINE_MS);
+    }
+  );
 });
