@@ -12,6 +12,17 @@ describe("isJsonValue", () => {
     expect(isJsonValue({ n: NaN })).toBe(false);
   });
 
+  it("rejects undefined, in a field and an item too, since its type has none", () => {
+    expect(isJsonValue(undefined)).toBe(false);
+    expect(isJsonValue({ a: 1, b: undefined })).toBe(false);
+    expect(isJsonValue([1, undefined])).toBe(false);
+  });
+
+  it("accepts an object without a prototype", () => {
+    const bare = Object.assign(Object.create(null) as object, { a: 1 });
+    expect(isJsonValue(bare)).toBe(true);
+  });
+
   it("rejects cyclic objects", () => {
     const a: Record<string, unknown> = {};
     a.self = a;

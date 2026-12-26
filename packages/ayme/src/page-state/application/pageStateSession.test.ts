@@ -60,17 +60,10 @@ describe("a look", () => {
 });
 
 describe("runAction", () => {
-  it("answers with what the action returned and whether the page settled", async () => {
-    await expect(sessionOn(savePage).runAction(() => "done")).resolves.toEqual({
-      result: "done",
+  it("answers with whether the page settled", async () => {
+    await expect(sessionOn(savePage).runAction(() => {})).resolves.toEqual({
       settled: true,
     });
-  });
-
-  it("leaves out a value that is not JSON", async () => {
-    await expect(
-      sessionOn(savePage).runAction(() => () => {})
-    ).resolves.toEqual({ settled: true });
   });
 
   it("throws what the action threw, once the page settled", async () => {

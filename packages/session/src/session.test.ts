@@ -428,6 +428,32 @@ it("a Run that returned nothing and changed nothing answers only whether the pag
   ).toEqual({ ok: true, text: "settled: true", data: { settled: true } });
 });
 
+it("a Run whose returned value is not JSON answers it as text, under a name of its own", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  const answer = {
+    settled: true,
+    resultText: "{\n  paidAt: 1970-01-01T00:00:00.000Z\n}",
+    changes: 'Basket po1\n  items: [] → ["Milk"]',
+  };
+  browser.answerRuns(async () => answer);
+
+  expect(
+    await session.ask({ call: { tool: "Basket.add", input: {} } })
+  ).toEqual({
+    ok: true,
+    text: [
+      "settled: true",
+      "result as text: {",
+      "    paidAt: 1970-01-01T00:00:00.000Z",
+      "  }",
+      "changes:",
+      "Basket po1",
+      '  items: [] → ["Milk"]',
+    ].join("\n"),
+    data: answer,
+  });
+});
+
 it("a failed Run is answered with why and how the Page Object Tree changed while it ran, and the Session goes on", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.answerRuns(async () => {

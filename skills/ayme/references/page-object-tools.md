@@ -79,7 +79,15 @@ ayme call ProjectRow.rename --params '{"id": "po1", "args": {"name": "Launch pla
 - `settled`: whether the page settled after the action. It is `false` when
   a new document started loading during the action or while the page
   settled after it.
-- `result`: what the action returned, when that is a JSON value.
+- `result`: what the action returned, as JSON, without its `undefined`
+  fields.
+- `result as text`: what the action returned, as Node prints it, when it
+  holds something JSON cannot, such as a `Date` or a `Map`. It is not JSON,
+  so do not parse it. `[Name]` is a value of that class whose content is not
+  shown: an object of Playwright's, such as a `Page`; one that holds such an
+  object, as most Page Objects do; one nested too deep; or one that threw
+  when it was read. A Page Object the action is declared to return gets no
+  such line; `changes` or `ayme page-objects` shows it.
 - `url`: the new URL, when the action changed it.
 - `changes`: how the Page Object Tree changed. A Page Object that appeared
   is shown in full, with its children and its id; one that went away is

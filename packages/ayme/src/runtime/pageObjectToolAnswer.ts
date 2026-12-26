@@ -29,8 +29,15 @@ export type PageObjectToolAnswer = {
    * loads, too.
    */
   settled: boolean;
-  /** What the Page Object Action returned, when it returned something. */
+  /** What the Page Object Action returned, as JSON, when JSON can hold it. */
   result?: JsonValue;
+  /**
+   * What the action returned as Node prints it, in place of `result`, when it
+   * is not JSON: a field of its own, so it cannot be taken for a string the
+   * action returned. Absent for a Page Object the action is declared to
+   * return.
+   */
+  resultText?: string;
   /** The URL, when the action changed it. */
   url?: string;
   /** The Page Objects that appeared or went away, the values that changed, and the collections that only changed order, as a tree. */
@@ -124,13 +131,14 @@ function withFields(error: unknown, fields: ErrorFields): unknown {
 
 async function answerOf(
   page: PageObjectToolPage,
-  { settled, result, loading }: ActionResult,
+  { settled, result, resultText, loading }: ActionResult,
   before: PageObjectTreeRead | undefined,
   url: string
 ): Promise<PageObjectToolAnswer> {
   const answer: PageObjectToolAnswer = {
     settled,
     ...(result === undefined ? {} : { result }),
+    ...(resultText === undefined ? {} : { resultText }),
   };
   // A full load ends this document: its tree is not read again, and the
   // page has not settled until the new one has loaded.

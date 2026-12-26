@@ -324,6 +324,10 @@ export const callAnswer = (answer: RunAnswer): SessionAnswer => ({
     ...(answer.result === undefined
       ? []
       : [`result: ${JSON.stringify(answer.result)}`]),
+    // Its further lines are indented, so none reads as a part of the answer.
+    ...(answer.resultText === undefined
+      ? []
+      : [`result as text: ${answer.resultText.replaceAll("\n", "\n  ")}`]),
     ...(answer.url === undefined ? [] : [`url: ${answer.url}`]),
     ...(answer.changes === undefined ? [] : changesLines(answer.changes)),
   ].join("\n"),

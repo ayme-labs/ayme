@@ -18,7 +18,6 @@ import {
 import { assertReachable } from "../../page-state/application";
 import {
   asSentence,
-  isJsonValue,
   RefResolutionError,
   refuseViolations,
   RuntimeStateError,
@@ -62,6 +61,7 @@ import { readPageObjectTree as readTree } from "./pageObjectTree";
 import type { PageObjectTreeRead } from "../domain/pageObjectTreeText";
 import type { PageObjectDiagnostic } from "../domain/pageObjectCodeFailure";
 import { parsePageObjectId, type PageObjectId } from "../domain/pageObjectId";
+import { shownResult } from "./shownResult";
 import {
   markFailedAfterFullLoad,
   markRefused,
@@ -952,7 +952,7 @@ async function performPageObjectAction(
     returned = Promise.resolve(value);
     return value;
   });
-  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw and carries its JSON result.
+  // Stryker disable next-line ConditionalExpression: equivalent, without a load runAction has already thrown what the action threw.
   const loaded = result.loading !== undefined;
   // The Run lasts until the action returns, past a load it started, with
   // what it returns or throws, so the next Run on the page cannot act beside
@@ -961,9 +961,7 @@ async function performPageObjectAction(
   const value = await returned.catch((error: unknown) => {
     throw loaded ? markFailedAfterFullLoad(error) : error;
   });
-  if (loaded && value !== undefined && isJsonValue(value))
-    result.result = value;
-  return result;
+  return { ...result, ...shownResult(value, tool) };
 }
 
 function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
