@@ -39,7 +39,7 @@ export class ProjectsPage extends AppPage { … }
 
 ### `@ayme.action`
 
-`@ayme.action`, or `@ayme.action({ … })` with options, marks a method as a Page Object Action. ayme lists it as a Page Object Tool named after the class and the method, such as `ProjectRow.archive`, and the method's parameters are the tool's input.
+`@ayme.action`, or `@ayme.action({ … })` with options, marks a method as a Page Object Action. ayme lists it as a Page Object Tool named after the class and the method, such as `ProjectRow.archive`, and the method's parameters are the tool's input. A parameter's JSDoc is its description there, as [Page Object Models](../guides/ayme-page-objects.md#aymeaction) shows.
 
 ```ts
 @ayme.action({ description: "Only the project's owner can archive it." })

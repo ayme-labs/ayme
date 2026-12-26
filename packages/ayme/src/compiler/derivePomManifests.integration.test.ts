@@ -1681,6 +1681,93 @@ describe("derivePomManifests", () => {
       });
     });
 
+    describe("a parameter's description", () => {
+      const address = {
+        type: "object",
+        properties: {
+          street: {
+            type: "string",
+            description: "The street and the house number.",
+          },
+          city: { type: "string" },
+        },
+        required: ["street", "city"],
+        additionalProperties: false,
+        description: "The invitee's postal address.",
+      };
+      const email = {
+        type: "string",
+        description: "Where the invitation goes; it need not be a member yet.",
+      };
+
+      function inputOf(methodName: string) {
+        return inputSchemaFor(
+          parametersIn(manifestFor("describedParametersPom"), methodName)!
+        ).properties;
+      }
+
+      it("is the text of its @param tag, and a parameter without a text has none", () => {
+        expect(inputOf("create")).toStrictEqual({
+          name: {
+            type: "string",
+            description: "The new project's name, as members will see it.",
+          },
+          template: {
+            type: "string",
+            enum: ["blank", "kanban"],
+            description: "The board layout the project starts with.",
+            default: "blank",
+          },
+          labels: { type: "array", items: { type: "string" } },
+          members: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Who can open the project - by email, and as they\nsigned up.",
+          },
+        });
+      });
+
+      it("is the comment on the property of its type for a destructured parameter's field", () => {
+        expect(inputOf("invite")).toStrictEqual({
+          email,
+          role: {
+            type: "string",
+            enum: ["viewer", "editor"],
+            default: "viewer",
+          },
+          address,
+        });
+      });
+
+      it("is none for a property's comment that follows other code on its line, which TypeScript ignores", () => {
+        expect(inputOf("rename")).toStrictEqual({ name: { type: "string" } });
+      });
+
+      it("leaves out a property's comment tagged @internal, and no other tag's", () => {
+        expect(inputOf("archive")).toStrictEqual({
+          reason: { type: "string" },
+          audience: { type: "string", description: "Who sees it afterwards." },
+        });
+      });
+
+      it("sits beside the descriptions of an object's own properties", () => {
+        expect(inputOf("resend")).toStrictEqual({
+          invitation: {
+            type: "object",
+            properties: {
+              email,
+              role: { type: "string", enum: ["viewer", "editor"] },
+              address,
+            },
+            required: ["email", "role"],
+            additionalProperties: false,
+            description: "The invitation to send again.",
+          },
+        });
+      });
+    });
+
     describe("a destructured parameter", () => {
       function destructuredParametersOf(methodName: string) {
         return parametersIn(
