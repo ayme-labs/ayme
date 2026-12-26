@@ -56,6 +56,18 @@ export class PageLens extends LensPart {
 
   /** Whether an object is marked as not on the page. */
   async isNotOnPage(item: Locator) {
-    return (await item.getAttribute("aria-description")) === "Not present";
+    return (
+      (await item.getAttribute("aria-description"))?.startsWith(
+        "Not present"
+      ) ?? false
+    );
+  }
+
+  /**
+   * What an object not on the page says when pointed at: "Not present", and
+   * why when a read of it failed.
+   */
+  async notOnPageText(item: Locator) {
+    return item.getAttribute("aria-description");
   }
 }

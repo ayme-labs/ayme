@@ -9,7 +9,7 @@ import type {
 } from "../../shared";
 import { instanceLabel } from "../domain/observationReport";
 import {
-  pageObjectCodeSentence,
+  pageObjectCodeError,
   type PageObjectCodeFailure,
 } from "../domain/pageObjectCodeFailure";
 import {
@@ -275,7 +275,7 @@ function unreadRootObservation(
   { failure, framed }: RootObservation
 ) {
   if (failure)
-    return rootObservation(path, pageObjectCodeSentence(failure), false);
+    return rootObservation(path, pageObjectCodeError(failure), false);
   return rootObservation(
     path,
     framed
@@ -346,7 +346,7 @@ async function walkMembers(
           failedObservation(
             member,
             memberPath,
-            pageObjectCodeSentence(read.failure),
+            pageObjectCodeError(read.failure),
             false
           )
         );

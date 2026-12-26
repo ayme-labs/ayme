@@ -308,9 +308,9 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       expect(block).toBe(
         [
           HEAD,
-          "- ChildThrows.title: its getter threw no title.",
-          "- ChildThrows.panel: its getter threw no panel.",
-          "- ChildThrows.panels: its method threw no panels.",
+          "- ChildThrows.title: Error in its getter: no title.",
+          "- ChildThrows.panel: Error in its getter: no panel.",
+          "- ChildThrows.panels: Error in its method: no panels.",
         ].join("\n")
       );
     });
@@ -353,8 +353,8 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       expect(block).toBe(
         [
           HEAD,
-          "- Shell.inner.label: its getter threw no label.",
-          "- Shell.inner.panels: its method threw no panels.",
+          "- Shell.inner.label: Error in its getter: no label.",
+          "- Shell.inner.panels: Error in its method: no panels.",
         ].join("\n")
       );
     });
@@ -385,8 +385,8 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       expect(block).toBe(
         [
           HEAD,
-          "- Shell.panel: its getter threw no panel.",
-          "- Shell.title: its getter threw no title.",
+          "- Shell.panel: Error in its getter: no panel.",
+          "- Shell.title: Error in its getter: no title.",
         ].join("\n")
       );
     });
@@ -438,7 +438,7 @@ describe("a Page Object whose child's getter or method, or available predicate, 
       );
 
       const sentence =
-        "AvailableThrows.save: its available predicate threw no store.";
+        "AvailableThrows.save: Error in its available predicate: no store.";
       expect(block).toBe(`${HEAD}\n- ${sentence}`);
       expect(answerOf("save")).toEqual({
         present: true,

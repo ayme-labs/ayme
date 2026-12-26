@@ -1359,7 +1359,7 @@ describe("live Page Object registry", () => {
     expect(threw).toMatchObject({ present: false });
     expect(absent).toMatchObject({ present: false });
     expect(registry.whyAbsent("PresentThrows")).toBe(
-      "PresentThrows: its present predicate threw no URLPattern."
+      "PresentThrows: Error in its present predicate: no URLPattern."
     );
     expect(registry.whyAbsent("Absent")).toBeUndefined();
   });

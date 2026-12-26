@@ -6,6 +6,7 @@ import {
   ListTreeIcon,
   MapPinIcon,
   WrenchIcon,
+  XIcon,
   ZapIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -20,7 +21,7 @@ import type {
 } from "../domain/pageModel";
 import type { OnHover, RenderRun } from "../../navigation/domain";
 import { hoverHandlers } from "./hover";
-import { Missing } from "./Missing";
+import { clampedError, Missing, notPresentBriefly } from "./Missing";
 import {
   chip,
   DestructiveMark,
@@ -69,6 +70,7 @@ export function PageDetail({
             name={page.path}
             kind="page"
             live={page.live}
+            threw={page.threw}
             onClick={() => onOpenObject(page)}
             {...hoverHandlers(
               onHover,
@@ -127,11 +129,13 @@ export function ObjectDetail({
         collection={node.kind === "collection"}
         onOpenModel={onOpenModel}
         kind={
-          node.kind === "collection"
+          // A collection whose getter threw has no count to show.
+          node.kind === "collection" && node.threw === undefined
             ? plural(count, "item", "items")
             : undefined
         }
         missing={!node.live}
+        threw={node.threw}
       />
       {owner !== undefined && (
         <p className="-mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -176,6 +180,7 @@ export function ObjectDetail({
                 kind={member.className}
                 state={member.state}
                 live={member.live}
+                threw={member.threw}
                 icon={BoxIcon}
                 onClick={() => onOpenObject(member.path)}
                 {...hoverHandlers(
@@ -191,6 +196,7 @@ export function ObjectDetail({
                 locator={member.kind === "locator"}
                 state={member.state}
                 live={member.live}
+                threw={member.threw}
                 note={member.description}
                 path={member.path}
                 onHover={onHover}
@@ -324,7 +330,7 @@ export function ModelDetail({
 /**
  * A detail's head: its title, which links its class name to the model, such
  * as `ListPage.items[0]: ListItem`, then its kind. Only something not on the
- * page is marked, once, as not present.
+ * page is marked, once, as not present, and says why when a read of it failed.
  */
 function DetailHead({
   title,
@@ -333,6 +339,7 @@ function DetailHead({
   collection = false,
   onOpenModel,
   missing = false,
+  threw,
 }: {
   title: string;
   kind?: string;
@@ -342,6 +349,8 @@ function DetailHead({
   collection?: boolean;
   onOpenModel?: (className: string) => void;
   missing?: boolean;
+  /** Why it is not on the page, when a read of it failed. */
+  threw?: string;
 }) {
   return (
     <div className="flex items-start gap-2.5">
@@ -366,6 +375,14 @@ function DetailHead({
             {kind}
           </span>
         )}
+        {threw && (
+          <span
+            data-head-threw
+            className="flex items-start gap-1.5 text-xs leading-normal text-destructive"
+          >
+            <FailedRead error={threw} />
+          </span>
+        )}
       </div>
       {missing && (
         <Badge
@@ -377,6 +394,17 @@ function DetailHead({
         </Badge>
       )}
     </div>
+  );
+}
+
+/** Why a read failed, with the icon of a failed Run, whose colour the caller
+ * gives it: most often it is an error in the project's own code. */
+function FailedRead({ error }: { error: string }) {
+  return (
+    <>
+      <XIcon className="size-3.5 flex-none" aria-hidden />
+      <span className={clampedError}>{error}</span>
+    </>
   );
 }
 
@@ -483,6 +511,7 @@ function LinkRow({
   kind,
   state,
   live,
+  threw,
   icon: Icon,
   onClick,
   onMouseEnter,
@@ -493,14 +522,16 @@ function LinkRow({
   state?: string;
   /** Undefined where presence doesn't apply. */
   live?: boolean;
+  /** Why it is not on the page, when a read of it failed. */
+  threw?: string;
   icon?: LucideIcon;
   onClick: () => void;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
-  const description = describe(kind, state, live);
+  const description = describe(kind, state, live, threw);
   return (
-    <Missing live={live} description={description}>
+    <Missing live={live} threw={threw} description={description}>
       <button
         type="button"
         aria-label={name}
@@ -539,6 +570,7 @@ function MemberRow({
   locator,
   state,
   live,
+  threw,
   note,
   path,
   pinned,
@@ -551,6 +583,8 @@ function MemberRow({
   locator: boolean;
   state?: string;
   live?: boolean;
+  /** Why it is not on the page, when its read failed, shown under its name. */
+  threw?: string;
   /** The description its child declaration gives. */
   note?: string;
   /** Its path, which the page highlights. */
@@ -564,7 +598,8 @@ function MemberRow({
   const description = describe(
     kind ?? (locator ? "locator" : undefined),
     state,
-    live
+    live,
+    threw
   );
   return (
     <Missing live={live} description={description}>
@@ -577,8 +612,10 @@ function MemberRow({
         aria-pressed={pinned}
         className={cn(
           rowClass,
-          // Stryker disable next-line StringLiteral,ConditionalExpression: Tailwind classes are styling, which no test reads.
-          note && "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
+          // Stryker disable next-line ConditionalExpression,LogicalOperator: Tailwind classes are styling, which no test reads.
+          (note || threw) &&
+            // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
+            "h-auto min-h-7.5 flex-col items-stretch gap-0.5 py-1.5",
           // Stryker disable next-line StringLiteral: Tailwind classes are styling, which no test reads.
           pinned && "bg-accent hover:bg-accent"
         )}
@@ -601,6 +638,15 @@ function MemberRow({
             />
           )}
         </span>
+        {threw && (
+          // Under the name, its icon under the row's.
+          <span
+            data-threw
+            className="flex items-start gap-2 text-2xs leading-snug text-destructive"
+          >
+            <FailedRead error={threw} />
+          </span>
+        )}
         {note && (
           // Under the name, past the icon.
           <span
@@ -694,10 +740,11 @@ function MemberName({
 function describe(
   kind: string | undefined,
   state: string | undefined,
-  live: boolean | undefined
+  live: boolean | undefined,
+  threw?: string
 ) {
   return (
-    [kind, state, live === false && "Not present"]
+    [kind, state, live === false && notPresentBriefly(threw)]
       .filter(Boolean)
       .join(" · ") || undefined
   );

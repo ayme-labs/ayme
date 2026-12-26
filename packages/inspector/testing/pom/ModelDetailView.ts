@@ -79,6 +79,12 @@ export class ModelDetailView extends PanelPart {
     return this.root.getByText("Not present", { exact: true });
   }
 
+  /** Why a Page Object is not on the page when a read of it failed, under the title. */
+  @ayme.child
+  get headThrew(): Locator {
+    return this.root.locator("[data-head-threw]");
+  }
+
   /** A Page Object's "Part of" link to the Page Object it belongs to. */
   @ayme.child
   get ownerLink(): Locator {
@@ -116,6 +122,11 @@ export class ModelDetailView extends PanelPart {
   /** The description a child's declaration gives, under its name. */
   memberNote(name: string): Locator {
     return this.member(name).locator("[data-note]");
+  }
+
+  /** Why a child is not on the page when its read failed, under its name. */
+  memberThrew(name: string): Locator {
+    return this.member(name).locator("[data-threw]");
   }
 
   /** Whether a simple child is pinned: kept outlined, with Runs on it. */

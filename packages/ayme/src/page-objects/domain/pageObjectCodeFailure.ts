@@ -34,15 +34,16 @@ export type PageObjectCodeFailure = {
 };
 
 export function pageObjectCodeSentence(failure: PageObjectCodeFailure): string {
-  return sentenceFor(failure.where, "its", failure);
+  return `${failure.where}: ${pageObjectCodeError(failure)}`;
 }
 
-function sentenceFor(
-  who: string,
-  possessive: "its" | "their",
-  { what, error, location }: Omit<PageObjectCodeFailure, "where">
+/** The sentence without the path it starts with, for a place that names the
+ * Page Object or child itself, as its row in the Inspector does. */
+export function pageObjectCodeError(
+  { what, error, location }: Omit<PageObjectCodeFailure, "where">,
+  possessive: "its" | "their" = "its"
 ): string {
-  const sentence = `${who}: ${possessive} ${codeNames[what]} threw ${error}.`;
+  const sentence = `Error in ${possessive} ${codeNames[what]}: ${error}.`;
   return location === undefined ? sentence : `${sentence} (${location})`;
 }
 
@@ -56,7 +57,7 @@ function groupLine(group: readonly PageObjectCodeFailure[]): string {
     names.length > NAMED
       ? `${names.slice(0, NAMED).join(", ")} and ${names.length - NAMED} more`
       : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return sentenceFor(who, "their", first!);
+  return `${who}: ${pageObjectCodeError(first!, "their")}`;
 }
 
 /**

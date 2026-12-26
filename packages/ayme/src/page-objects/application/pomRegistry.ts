@@ -36,6 +36,7 @@ import {
   type PomTargetSource,
   type RegisteredPomTarget,
 } from "../domain/pomTree";
+import { pageObjectCodeError } from "../domain/pageObjectCodeFailure";
 import { observePageObject, resolveTargets } from "./pomTreeWalk";
 import { pomToolFacts } from "../domain/pomTools";
 import {
@@ -100,6 +101,12 @@ export type RegisteredPom = {
    * of the member observations. Empty until the first observation.
    */
   rootMemberPaths: ReadonlySet<string>;
+  /**
+   * Why the last observation found an instance absent, when its present or
+   * root predicate threw: the failure's sentence without its path, by the
+   * instance's path.
+   */
+  threw: ReadonlyMap<string, string>;
   tools: readonly RegisteredPomTool[];
 };
 
@@ -195,6 +202,7 @@ export function createPomRegistry(
       memberObservations: [],
       presentPaths: new Set(),
       rootMemberPaths: new Set(),
+      threw: new Map(),
       instances: undefined,
       targetSources: [],
       tools: [],
@@ -346,6 +354,11 @@ export function createPomRegistry(
       instances.flatMap((instance) => (instance.present ? [instance.path] : []))
     );
     registration.rootMemberPaths = rootMemberPaths;
+    registration.threw = new Map(
+      instances.flatMap(({ path, threw }) =>
+        threw ? [[path, pageObjectCodeError(threw)]] : []
+      )
+    );
     registration.targetSources = targetSources;
     registration.instances = instances;
     refreshRegisteredTools();

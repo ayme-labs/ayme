@@ -983,7 +983,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         fails: ["throws"],
         model: (fail) => constructorThrowing("ConstructorThrows", fail),
         sentence:
-          "ConstructorThrows: its constructor threw ReferenceError: URLPattern is not defined.",
+          "ConstructorThrows: Error in its constructor: ReferenceError: URLPattern is not defined.",
         failure: {
           where: "ConstructorThrows",
           what: "constructor",
@@ -993,7 +993,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         // The class was left out of the session, so its tool is not listed.
         refused: {
           tool: "ConstructorThrows.a",
-          message: `ConstructorThrows.a is unavailable: ConstructorThrows: its constructor threw ${ERROR}.`,
+          message: `ConstructorThrows.a is unavailable: ConstructorThrows: Error in its constructor: ${ERROR}.`,
         },
       },
       present: {
@@ -1012,12 +1012,12 @@ describe("a Session's Node Host, through the internal entry", () => {
               define: defineOn("a", { value: () => {} }),
             }
           ),
-        sentence: `PresentThrows: its present predicate threw ${ERROR}.`,
+        sentence: `PresentThrows: Error in its present predicate: ${ERROR}.`,
         failure: { where: "PresentThrows", what: "present", error: ERROR },
         tree: "No Page Object is on the page.",
         refused: {
           tool: "PresentThrows.a",
-          message: `PresentThrows.a is unavailable: PresentThrows: its present predicate threw ${ERROR}.`,
+          message: `PresentThrows.a is unavailable: PresentThrows: Error in its present predicate: ${ERROR}.`,
         },
       },
       root: {
@@ -1032,14 +1032,14 @@ describe("a Session's Node Host, through the internal entry", () => {
               define: defineOn("a", { value: () => {} }),
             }
           ),
-        sentence: `RootThrows: its root predicate threw ${ERROR}.`,
+        sentence: `RootThrows: Error in its root predicate: ${ERROR}.`,
         failure: { where: "RootThrows", what: "root", error: ERROR },
         tree: "No Page Object is on the page.",
         // A tool of a rooted Page Object is called by the id it had.
         refused: {
           tool: "RootThrows.a",
           input: { id: "po1" },
-          message: `Cannot call RootThrows.a on Page Object "po1": RootThrows: its root predicate threw ${ERROR}.`,
+          message: `Cannot call RootThrows.a on Page Object "po1": RootThrows: Error in its root predicate: ${ERROR}.`,
         },
       },
       getter: {
@@ -1069,12 +1069,12 @@ describe("a Session's Node Host, through the internal entry", () => {
               define: defineOn("panel", { get: () => fail() }),
             }
           ),
-        sentence: `GetterThrows.panel: its getter threw ${ERROR}.`,
+        sentence: `GetterThrows.panel: Error in its getter: ${ERROR}.`,
         failure: { where: "GetterThrows.panel", what: "getter", error: ERROR },
         tree: "GetterThrows\n  panel: (threw, see above)",
         refused: {
           tool: "Panel.c",
-          message: `Panel.c is unavailable: GetterThrows.panel: its getter threw ${ERROR}.`,
+          message: `Panel.c is unavailable: GetterThrows.panel: Error in its getter: ${ERROR}.`,
         },
       },
       method: {
@@ -1104,13 +1104,13 @@ describe("a Session's Node Host, through the internal entry", () => {
               define: defineOn("panels", { value: () => fail() }),
             }
           ),
-        sentence: `ChildThrows.panels: its method threw ${ERROR}.`,
+        sentence: `ChildThrows.panels: Error in its method: ${ERROR}.`,
         failure: { where: "ChildThrows.panels", what: "method", error: ERROR },
         tree: "ChildThrows\n  panels: (threw, see above)",
         // The tool of a child the method never gave.
         refused: {
           tool: "Panel.b",
-          message: `Panel.b is unavailable: ChildThrows.panels: its method threw ${ERROR}.`,
+          message: `Panel.b is unavailable: ChildThrows.panels: Error in its method: ${ERROR}.`,
         },
       },
       available: {
@@ -1137,7 +1137,7 @@ describe("a Session's Node Host, through the internal entry", () => {
               },
             }
           ),
-        sentence: `AvailableThrows.save: its available predicate threw ${ERROR}.`,
+        sentence: `AvailableThrows.save: Error in its available predicate: ${ERROR}.`,
         failure: {
           where: "AvailableThrows.save",
           what: "available",
@@ -1147,7 +1147,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         // The refusal names the tool once, so its reason leaves the name out.
         refused: {
           tool: "AvailableThrows.save",
-          message: `AvailableThrows.save is unavailable: its available predicate threw ${ERROR}.`,
+          message: `AvailableThrows.save is unavailable: Error in its available predicate: ${ERROR}.`,
           listed: true,
         },
       },
@@ -1265,7 +1265,7 @@ describe("a Session's Node Host, through the internal entry", () => {
       await expect(
         internal.pageObjectCallerOf(ayme, "ayme-command").run("Inner.c", {})
       ).rejects.toMatchObject({
-        message: `Inner.c is unavailable: Outer: its present predicate threw ${ERROR}.`,
+        message: `Inner.c is unavailable: Outer: Error in its present predicate: ${ERROR}.`,
       });
     });
 
@@ -1311,7 +1311,7 @@ describe("a Session's Node Host, through the internal entry", () => {
       await expect(
         internal.pageObjectCallerOf(ayme, "ayme-command").run("Cart.save", {})
       ).rejects.toMatchObject({
-        message: `Cart.save is unavailable: Shop.cart.save: its available predicate threw ${ERROR}.`,
+        message: `Cart.save is unavailable: Shop.cart.save: Error in its available predicate: ${ERROR}.`,
       });
     });
 
@@ -1439,7 +1439,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .listing();
 
         expect(listing.pageObjectCodeThrew).toBe(
-          `${BLOCK}\n- Sub0, Sub1, Sub2 and 12 more: their present predicate threw ReferenceError: URLPattern is not defined.`
+          `${BLOCK}\n- Sub0, Sub1, Sub2 and 12 more: Error in their present predicate: ReferenceError: URLPattern is not defined.`
         );
       } finally {
         logged.mockRestore();
@@ -1465,7 +1465,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .pageObjectCallerOf(ayme, "ayme-command")
           .listing();
 
-        const sentence = String.raw`Located: its present predicate threw ReferenceError: URLPattern is not defined\. \(src/playwright\.runtime\.test\.ts:\d+\)`;
+        const sentence = String.raw`Located: Error in its present predicate: ReferenceError: URLPattern is not defined\. \(src/playwright\.runtime\.test\.ts:\d+\)`;
         expect(listing.pageObjectCodeThrew).toMatch(
           new RegExp(`^${BLOCK}\\n- ${sentence}$`)
         );
@@ -1546,12 +1546,12 @@ describe("a Session's Node Host, through the internal entry", () => {
           .listing();
 
         const at = String.raw`\(src/playwright\.runtime\.test\.ts:\d+\)`;
-        const threw = "threw ReferenceError: URLPattern is not defined\\.";
+        const error = "ReferenceError: URLPattern is not defined\\.";
         for (const line of [
-          `WithChildren\\.panel: its getter ${threw} ${at}`,
-          `WithChildren\\.panels: its method ${threw} ${at}`,
-          `WithChildren\\.save: its available predicate ${threw} ${at}`,
-          `SubA, SubB, SubC and 1 more: their present predicate ${threw} ${at}`,
+          `WithChildren\\.panel: Error in its getter: ${error} ${at}`,
+          `WithChildren\\.panels: Error in its method: ${error} ${at}`,
+          `WithChildren\\.save: Error in its available predicate: ${error} ${at}`,
+          `SubA, SubB, SubC and 1 more: Error in their present predicate: ${error} ${at}`,
         ])
           expect(pageObjectCodeThrew).toMatch(
             new RegExp(`\\n- ${line}(\\n|$)`)
@@ -1591,7 +1591,7 @@ describe("a Session's Node Host, through the internal entry", () => {
             .listing();
 
           expect(listing.pageObjectCodeThrew).toBe(
-            `${BLOCK}\n- Odd: its present predicate threw RangeError: odd stack.`
+            `${BLOCK}\n- Odd: Error in its present predicate: RangeError: odd stack.`
           );
         } finally {
           logged.mockRestore();
@@ -1635,7 +1635,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         const caller = internal.pageObjectCallerOf(ayme, "ayme-command");
 
         const sentence =
-          "Panel at Shell.panel: its present predicate threw ReferenceError: URLPattern is not defined.";
+          "Panel at Shell.panel: Error in its present predicate: ReferenceError: URLPattern is not defined.";
         expect((await caller.listing()).pageObjectCodeThrew).toBe(
           `${BLOCK}\n- ${sentence}`
         );
@@ -1674,7 +1674,7 @@ describe("a Session's Node Host, through the internal entry", () => {
 
         expect(listing).toMatchObject({
           pageObjectTree: "No Page Object is on the page.",
-          pageObjectCodeThrew: `${BLOCK}\n- Flaky: its present predicate threw ReferenceError: URLPattern is not defined.`,
+          pageObjectCodeThrew: `${BLOCK}\n- Flaky: Error in its present predicate: ReferenceError: URLPattern is not defined.`,
         });
       } finally {
         logged.mockRestore();
@@ -1695,7 +1695,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         const listing = await caller.listing();
 
         expect(listing.pageObjectCodeThrew).toBe(
-          `${BLOCK}\n- Bad: its constructor threw ReferenceError: URLPattern is not defined.`
+          `${BLOCK}\n- Bad: Error in its constructor: ReferenceError: URLPattern is not defined.`
         );
         expect(listing.pageObjectTree).toContain("Good");
         expect(listing.pageObjectTree).not.toContain("Bad");
@@ -1707,7 +1707,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           logged.mock.calls.filter(
             ([text]) =>
               text ===
-              "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+              "Bad: Error in its constructor: ReferenceError: URLPattern is not defined."
           )
         ).toHaveLength(1);
       } finally {
@@ -1732,7 +1732,7 @@ describe("a Session's Node Host, through the internal entry", () => {
         expect(() =>
           internal.replacePageObjects(ayme, [Good], rebuilt)
         ).toThrow(
-          "Bad: its constructor threw ReferenceError: URLPattern is not defined."
+          "Bad: Error in its constructor: ReferenceError: URLPattern is not defined."
         );
 
         const listing = await caller.listing();
@@ -1761,7 +1761,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .listing();
 
         expect(listing.pageObjectCodeThrew).toBe(
-          `${BLOCK}\n- Bad: its constructor threw an unreadable value.`
+          `${BLOCK}\n- Bad: Error in its constructor: an unreadable value.`
         );
       } finally {
         logged.mockRestore();
@@ -1960,7 +1960,7 @@ describe("a Session's Node Host, through the internal entry", () => {
           .listing();
 
         expect(listing.pageObjectCodeThrew).toBe(
-          `${OWN_BLOCK}\n- PresentThrows: its present predicate threw ReferenceError: URLPattern is not defined.\n- Drawer: its root matches 2 elements.`
+          `${OWN_BLOCK}\n- PresentThrows: Error in its present predicate: ReferenceError: URLPattern is not defined.\n- Drawer: its root matches 2 elements.`
         );
         // Only the Page Object Code that threw is in --json's field.
         expect(listing.pageObjectCodeFailures).toEqual([

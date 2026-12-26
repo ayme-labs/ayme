@@ -53,6 +53,12 @@ export type PageObjectNode = {
   className: string;
   /** Whether it is on the page now. A collection is when it has items. */
   live: boolean;
+  /**
+   * Why it is not on the page, when a read of it failed: the sentence every
+   * output names Page Object Code that threw with, without the path, which
+   * the node has, or ayme's own message, which keeps its path.
+   */
+  threw?: string;
   /** A collection's item count. */
   itemCount?: number;
   members: readonly ObjectMember[];
@@ -76,10 +82,17 @@ export type ObjectMember = {
   live: boolean;
   /**
    * What the page probe found beyond whether it is on the page, e.g.
-   * "1 match", "3 items" or "pending". None for a child Page Object, and for
-   * a locator with no match: `live` says all there is.
+   * "1 match", "3 items" or "pending". None for a child Page Object, for a
+   * locator with no match, where `live` says all there is, and for one whose
+   * read failed, where `threw` says why.
    */
   state?: string;
+  /**
+   * Why it is not on the page, when its read failed: the sentence every
+   * output names Page Object Code that threw with, without the path, which
+   * the member has, or ayme's own message, which keeps its path.
+   */
+  threw?: string;
   /**
    * Its path from the page, e.g. "ListPage.newItemInput" or "ListPage.items":
    * what selects and highlights it. A collection lists its items by their
@@ -254,6 +267,7 @@ function pageObject(
     kind: "page",
     className: manifest.className,
     live: context.presentPaths.has(""),
+    ...threwAt(context, ""),
     ...objectParts(context, manifest, ""),
   };
 }
@@ -302,6 +316,7 @@ function objectParts(
         ...descriptionOf(member.description),
         live: observation !== undefined && isPresent(observation),
         ...locatorState(observation),
+        ...threwOf(observation?.error),
         path: joinPath(pageName, memberPath),
       });
       continue;
@@ -322,44 +337,7 @@ function objectParts(
           };
 
     if (member.collection) {
-      const count = context.observations.get(memberPath)?.count ?? 0;
-      const items = Array.from({ length: count }, (_, index) => {
-        const at = itemPath(memberPath, index);
-        return {
-          path: joinPath(pageName, at),
-          name: itemPath("", index),
-          kind: "item" as const,
-          className: member.componentClassName,
-          live: context.presentPaths.has(at),
-          ...childParts(at),
-        };
-      });
-      const collection: UnkeyedNode = {
-        path: joinPath(pageName, memberPath),
-        name: member.memberName,
-        kind: "collection",
-        className: member.componentClassName,
-        live: count > 0,
-        itemCount: count,
-        members: items.map((item) => ({
-          name: item.name,
-          kind: "component",
-          className: member.componentClassName,
-          live: item.live,
-          path: item.path,
-          objectPath: item.path,
-        })),
-        // A collection's actions run on one of its items: live while one of
-        // them is on the page.
-        actions: component
-          ? actionsAt(
-              context,
-              component,
-              items.some((item) => item.live)
-            )
-          : [],
-        children: items,
-      };
+      const collection = collectionAt(context, member, memberPath, childParts);
       children.push(collection);
       members.push({
         name: member.memberName,
@@ -367,8 +345,11 @@ function objectParts(
         className: member.componentClassName,
         collection: true,
         ...descriptionOf(member.description),
-        live: count > 0,
-        state: plural(count, "item", "items"),
+        live: collection.live,
+        // A getter that threw left no count to show.
+        ...(collection.threw === undefined
+          ? { state: plural(collection.itemCount ?? 0, "item", "items") }
+          : { threw: collection.threw }),
         path: collection.path,
         objectPath: collection.path,
       });
@@ -382,6 +363,7 @@ function objectParts(
       kind: "component",
       className: member.componentClassName,
       live,
+      ...threwAt(context, memberPath),
       ...childParts(memberPath),
     };
     children.push(child);
@@ -391,6 +373,7 @@ function objectParts(
       className: member.componentClassName,
       ...descriptionOf(member.description),
       live,
+      ...threwOf(child.threw),
       path: child.path,
       objectPath: child.path,
     });
@@ -470,6 +453,83 @@ function rootMemberPaths(
   );
 }
 
+/**
+ * The Child Collection `member` at `memberPath`, with its items. Its getter's
+ * failure, when it threw, is its own observation's error.
+ */
+function collectionAt(
+  context: Context,
+  member: PomMemberManifest & { kind: "component" },
+  memberPath: string,
+  childParts: (childPath: string) => ReturnType<typeof objectParts>
+): UnkeyedNode {
+  const pageName = context.registration.id;
+  const observation = context.observations.get(memberPath);
+  const count = observation?.count ?? 0;
+  const component = context.components.get(member.componentClassName);
+  const items = Array.from({ length: count }, (_, index) => {
+    const at = itemPath(memberPath, index);
+    return {
+      path: joinPath(pageName, at),
+      name: itemPath("", index),
+      kind: "item" as const,
+      className: member.componentClassName,
+      live: context.presentPaths.has(at),
+      ...threwAt(context, at),
+      ...childParts(at),
+    };
+  });
+  return {
+    path: joinPath(pageName, memberPath),
+    name: member.memberName,
+    kind: "collection",
+    className: member.componentClassName,
+    live: count > 0,
+    ...threwOf(observation?.error),
+    itemCount: count,
+    members: items.map((item) => ({
+      name: item.name,
+      kind: "component",
+      className: member.componentClassName,
+      live: item.live,
+      ...threwOf(item.threw),
+      path: item.path,
+      objectPath: item.path,
+    })),
+    // A collection's actions run on one of its items: live while one of
+    // them is on the page.
+    actions: component
+      ? actionsAt(
+          context,
+          component,
+          items.some((item) => item.live)
+        )
+      : [],
+    children: items,
+  };
+}
+
+/** `threw` as a part of a node or member: none while no read failed. */
+function threwOf(threw: string | undefined): { threw?: string } {
+  return threw === undefined ? {} : { threw };
+}
+
+/**
+ * Why the Page Object at `path` is not on the page, when a read of it failed:
+ * its present or root predicate's failure, or what its root's observation
+ * carries: for a child its getter's failure, or ayme's own message.
+ */
+function threwAt(context: Context, path: string): { threw?: string } {
+  const { threw = {} } = context.registration;
+  const root = context.observations.get(rootObservationPath(path));
+  return threwOf(
+    // Own keys only: a child may be named like an inherited one, as `toString`.
+    (Object.hasOwn(threw, path) ? threw[path] : undefined) ??
+      // A child named `root` has the same path, and its failure is its own.
+      (root?.kind === "component-root" ? root.error : undefined)
+  );
+}
+
 function isPresent(
   observation: PomMemberObservation | undefined
 ): observation is PomMemberObservation {
@@ -484,7 +544,6 @@ function locatorState(observation: PomMemberObservation | undefined): {
   state?: string;
 } {
   if (!observation) return { state: "pending" };
-  if (observation.error) return { state: "probe failed" };
   if (observation.count === 0) return {};
   return { state: plural(observation.count, "match", "matches") };
 }

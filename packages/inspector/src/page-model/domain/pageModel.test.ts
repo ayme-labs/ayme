@@ -424,6 +424,246 @@ describe("the page model", () => {
     ).toEqual(["root", "confirmButton"]);
   });
 
+  it("says why a Page Object whose present predicate threw is not on the page, on its node and its member", () => {
+    const sentence = "Error in its present predicate: boom.";
+    const { objects } = buildPageModel(
+      [{ ...registration(), threw: { archiveDialog: sentence } }],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.archiveDialog")).toMatchObject({
+      live: false,
+      threw: sentence,
+    });
+    expect(
+      objectAt(objects, "TodoPage").members.find(
+        ({ name }) => name === "archiveDialog"
+      )
+    ).toMatchObject({ live: false, threw: sentence });
+    // One that is simply absent says nothing more.
+    expect(
+      [...walk(objects)].filter(({ threw }) => threw !== undefined)
+    ).toHaveLength(1);
+  });
+
+  it("says why a child Page Object whose getter threw is not on the page, from its root's observation", () => {
+    const sentence = "Error in its getter: boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed.map((observation) =>
+            observation.memberName === "archiveDialog.root"
+              ? { ...observation, error: sentence }
+              : observation
+          )
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.archiveDialog").threw).toBe(sentence);
+  });
+
+  it("keeps the failed read of a child named root apart from its Page Object, which is on the page", () => {
+    const failedRoot = {
+      kind: "locator" as const,
+      count: 0,
+      error: "Error in its getter: boom.",
+    };
+    const { objects } = buildPageModel(
+      [
+        registration(
+          [
+            ...probed.filter(
+              ({ memberName }) => memberName !== "archiveDialog.root"
+            ),
+            { memberName: "root", ...failedRoot },
+            { memberName: "archiveDialog.root", ...failedRoot },
+          ],
+          [...present, "archiveDialog"]
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage")).not.toHaveProperty("threw");
+    expect(objectAt(objects, "TodoPage.archiveDialog")).not.toHaveProperty(
+      "threw"
+    );
+  });
+
+  it("gives no error to an absent child named like a method every object has, when another child's code threw", () => {
+    const { objects } = buildPageModel(
+      [
+        {
+          ...registration(),
+          manifest: {
+            ...manifest,
+            members: [
+              ...manifest.members,
+              {
+                memberName: "toString",
+                kind: "component",
+                access: "field",
+                componentClassName: "ArchiveDialog",
+                collection: false,
+              },
+            ],
+          },
+          threw: { archiveDialog: "Error in its present predicate: boom." },
+        },
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.toString")).not.toHaveProperty("threw");
+  });
+
+  it("shows why a collection's getter threw in place of its item count", () => {
+    const sentence = "Error in its getter: boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed
+            .filter(({ memberName }) => !memberName.startsWith("items["))
+            .map((observation) =>
+              observation.memberName === "items"
+                ? { ...observation, count: 0, error: sentence }
+                : observation
+            ),
+          [""],
+          []
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items")).toMatchObject({
+      live: false,
+      threw: sentence,
+    });
+    const member = objectAt(objects, "TodoPage").members.find(
+      ({ name }) => name === "items"
+    );
+    expect(member).toMatchObject({ live: false, threw: sentence });
+    expect(member).not.toHaveProperty("state");
+  });
+
+  it("says why the page is not there when its root's read threw", () => {
+    const sentence = "Error in its root predicate: boom.";
+    const { objects } = buildPageModel(
+      [
+        registration([
+          ...probed,
+          {
+            memberName: "root",
+            kind: "component-root",
+            count: 0,
+            error: sentence,
+          },
+        ]),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage").threw).toBe(sentence);
+  });
+
+  it("says why an item is not on the page, on its node and its collection's member", () => {
+    const sentence = "Error in its present predicate: boom.";
+    const { objects } = buildPageModel(
+      [{ ...registration(), threw: { "items[1]": sentence } }],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items[1]").threw).toBe(sentence);
+    expect(objectAt(objects, "TodoPage.items").members[1]).toMatchObject({
+      name: "[1]",
+      kind: "component",
+      threw: sentence,
+    });
+  });
+
+  it("gives nothing a throw where none threw", () => {
+    const { objects } = buildPageModel(
+      [registration()],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    for (const node of walk(objects)) {
+      expect(node).not.toHaveProperty("threw");
+      for (const member of node.members)
+        expect(member).not.toHaveProperty("threw");
+    }
+  });
+
+  it("counts a collection of one item as one item", () => {
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed
+            .filter(({ memberName }) => !memberName.startsWith("items[1]"))
+            .map((observation) =>
+              observation.memberName === "items"
+                ? { ...observation, count: 1 }
+                : observation
+            ),
+          ["", "items[0]"],
+          ["items[0].root"]
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(
+      objectAt(objects, "TodoPage").members.find(({ name }) => name === "items")
+    ).toMatchObject({ state: "1 item" });
+  });
+
+  it("shows why a locator's read failed in place of its state", () => {
+    const sentence = "Error in its getter: boom.";
+    const { objects } = buildPageModel(
+      [
+        registration(
+          probed.map((observation) =>
+            observation.memberName === "newItemInput"
+              ? { ...observation, count: 0, error: sentence }
+              : observation
+          )
+        ),
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage").members[0]).toStrictEqual({
+      name: "newItemInput",
+      kind: "locator",
+      live: false,
+      threw: sentence,
+      path: "TodoPage.newItemInput",
+    });
+  });
+
   it("says a member is pending while the probe has not reported it", () => {
     const { objects } = buildPageModel(
       [registration([], [""])],
@@ -520,6 +760,43 @@ describe("the page model", () => {
         live,
       }))
     ).toEqual([{ toolName: "TodoItem.archive", live: false }]);
+  });
+
+  it("makes a collection's action live while one of its items is on the page, though another is not", () => {
+    const { objects } = buildPageModel(
+      [registration(probed, ["", "items[1]"])],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(
+      objectAt(objects, "TodoPage.items").actions.map(({ toolName, live }) => ({
+        toolName,
+        live,
+      }))
+    ).toEqual([{ toolName: "TodoItem.archive", live: true }]);
+  });
+
+  it("gives a collection whose items' model the manifest lacks no actions", () => {
+    const { objects } = buildPageModel(
+      [
+        {
+          ...registration(),
+          manifest: {
+            ...manifest,
+            components: manifest.components.filter(
+              ({ className }) => className !== "TodoItem"
+            ),
+          },
+        },
+      ],
+      live,
+      definitions,
+      actionSignature
+    );
+
+    expect(objectAt(objects, "TodoPage.items").actions).toEqual([]);
   });
 
   it("gives a collection inside a collection's items the actions that run on its items", () => {

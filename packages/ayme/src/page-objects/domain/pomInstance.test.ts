@@ -158,18 +158,18 @@ describe("the refusal of a tool whose Page Object Code threw", () => {
     expect(
       say("Item.archive", {
         ...unavailable,
-        reason: "Item.archive: its available predicate threw Error: x.",
+        reason: "Item.archive: Error in its available predicate: Error: x.",
       })
     ).toBe(
-      "Item.archive is unavailable: its available predicate threw Error: x."
+      "Item.archive is unavailable: Error in its available predicate: Error: x."
     );
     expect(
       say("Cart.save", {
         ...unavailable,
-        reason: "Shop.cart.save: its available predicate threw Error: x.",
+        reason: "Shop.cart.save: Error in its available predicate: Error: x.",
       })
     ).toBe(
-      "Cart.save is unavailable: Shop.cart.save: its available predicate threw Error: x."
+      "Cart.save is unavailable: Shop.cart.save: Error in its available predicate: Error: x."
     );
   });
 
@@ -187,10 +187,11 @@ describe("the refusal of a tool whose Page Object Code threw", () => {
       say("Item.archive", {
         present: false,
         available: false,
-        reason: "Item: its present predicate threw Error: x. (ayme/Item.ts:3)",
+        reason:
+          "Item: Error in its present predicate: Error: x. (ayme/Item.ts:3)",
       })
     ).toBe(
-      "Item.archive is unavailable: Item: its present predicate threw Error: x. (ayme/Item.ts:3)"
+      "Item.archive is unavailable: Item: Error in its present predicate: Error: x. (ayme/Item.ts:3)"
     );
   });
 });
@@ -248,16 +249,16 @@ describe("why a tool's Page Object is absent", () => {
   it("is the sentence of the present or root predicate of its own Page Object that threw", () => {
     expect(
       absenceRefusal("Cart", registrationOf(threw("Cart", "Shop.cart")))
-    ).toBe("Shop.cart: its present predicate threw Error: x.");
+    ).toBe("Shop.cart: Error in its present predicate: Error: x.");
   });
 
   it("is that of an ancestor that holds the class, through its members, however deep", () => {
     expect(absenceRefusal("Line", registrationOf(threw("Shop", "Shop")))).toBe(
-      "Shop: its present predicate threw Error: x."
+      "Shop: Error in its present predicate: Error: x."
     );
     expect(
       absenceRefusal("Line", registrationOf(threw("Cart", "Shop.cart")))
-    ).toBe("Shop.cart: its present predicate threw Error: x.");
+    ).toBe("Shop.cart: Error in its present predicate: Error: x.");
   });
 
   it("is that of a getter or a method of an ancestor that threw giving the class, and no other member's", () => {
@@ -277,7 +278,7 @@ describe("why a tool's Page Object is absent", () => {
       });
 
     expect(absenceRefusal("Line", registrationOf(memberFailed("lines")))).toBe(
-      "Shop.cart.lines: its method threw Error: y."
+      "Shop.cart.lines: Error in its method: Error: y."
     );
     expect(
       absenceRefusal("Line", registrationOf(memberFailed("missing")))
@@ -322,7 +323,7 @@ describe("why a tool's Page Object is absent", () => {
 
     expect(
       absenceRefusal("Cart", registrationOf(nested, threw("Shop", "Shop")))
-    ).toBe("Shop: its present predicate threw Error: x.");
+    ).toBe("Shop: Error in its present predicate: Error: x.");
   });
 
   it("is nothing for a class registered on its own whose Page Object is not on the page, though an ancestor that could hold it threw", () => {
@@ -340,7 +341,7 @@ describe("why a tool's Page Object is absent", () => {
     const shop = { manifest, instances: [threw("Shop", "Shop")] };
 
     expect(absenceRefusal("Cart", [shop, own])).toBe(
-      "Cart: its present predicate threw Error: x."
+      "Cart: Error in its present predicate: Error: x."
     );
   });
 
@@ -384,7 +385,7 @@ describe("why a tool's Page Object is absent", () => {
     const broken = { manifest, instances: [threw("Cart", "Shop.cart")] };
 
     expect(absenceRefusal("Cart", [quiet, broken])).toBe(
-      "Shop.cart: its present predicate threw Error: x."
+      "Shop.cart: Error in its present predicate: Error: x."
     );
   });
 });

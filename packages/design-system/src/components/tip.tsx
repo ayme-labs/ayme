@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import {
   Tooltip,
@@ -20,7 +20,7 @@ function Tip({
   off = false,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   description?: string;
   off?: boolean;
   children: ReactElement;

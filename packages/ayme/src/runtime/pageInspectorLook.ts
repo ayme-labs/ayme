@@ -93,6 +93,7 @@ export function registeredPageObjects(
       memberObservations: pom.memberObservations,
       presentPaths: [...pom.presentPaths],
       rootMemberPaths: [...pom.rootMemberPaths],
+      ...(pom.threw.size > 0 && { threw: Object.fromEntries(pom.threw) }),
       tools: pom.tools,
     })
   );

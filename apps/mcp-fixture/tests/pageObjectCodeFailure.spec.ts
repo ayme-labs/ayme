@@ -41,6 +41,6 @@ test("a present predicate that throws in a decorated base class ends its failure
 
   const line = BASE.split("\n").findIndex((text) => text.includes("throw")) + 1;
   expect((await ayme("page-objects")).stdout).toContain(
-    `- LoginPage: its present predicate threw ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:${line})`
+    `- LoginPage: Error in its present predicate: ReferenceError: URLPattern is not defined. (ayme/pom/AppPage.ts:${line})`
   );
 });

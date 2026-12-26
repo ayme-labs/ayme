@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   failuresIn,
   pageObjectCodeBlock,
+  pageObjectCodeError,
   pageObjectCodeSentence,
   type PageObjectCodeFailure,
   type PageObjectCodeKind,
@@ -33,9 +34,9 @@ describe("the block of Page Object Code that threw", () => {
     ).toBe(
       [
         HEAD,
-        "- ChildThrows.panels: its method threw Error: no list.",
-        "- GetterThrows.panel: its getter threw Error: no panel.",
-        "- AvailableThrows.save: its available predicate threw Error: no store.",
+        "- ChildThrows.panels: Error in its method: Error: no list.",
+        "- GetterThrows.panel: Error in its getter: Error: no panel.",
+        "- AvailableThrows.save: Error in its available predicate: Error: no store.",
       ].join("\n")
     );
   });
@@ -45,7 +46,7 @@ describe("the block of Page Object Code that threw", () => {
       expect(
         pageObjectCodeBlock([present("LoginPage"), present("SignUpPage")])
       ).toBe(
-        `${HEAD}\n- LoginPage and SignUpPage: their present predicate threw ReferenceError: URLPattern.`
+        `${HEAD}\n- LoginPage and SignUpPage: Error in their present predicate: ReferenceError: URLPattern.`
       );
       expect(
         pageObjectCodeBlock([
@@ -54,14 +55,14 @@ describe("the block of Page Object Code that threw", () => {
           present("HomePage"),
         ])
       ).toBe(
-        `${HEAD}\n- LoginPage, SignUpPage and HomePage: their present predicate threw ReferenceError: URLPattern.`
+        `${HEAD}\n- LoginPage, SignUpPage and HomePage: Error in their present predicate: ReferenceError: URLPattern.`
       );
     });
 
     it("names three and then how many more", () => {
       const names = ["LoginPage", "SignUpPage", "HomePage", "A", "B"];
       expect(pageObjectCodeBlock(names.map((name) => present(name)))).toBe(
-        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 2 more: their present predicate threw ReferenceError: URLPattern.`
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 2 more: Error in their present predicate: ReferenceError: URLPattern.`
       );
       expect(
         pageObjectCodeBlock(
@@ -70,7 +71,7 @@ describe("the block of Page Object Code that threw", () => {
           )
         )
       ).toBe(
-        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 12 more: their present predicate threw ReferenceError: URLPattern.`
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 12 more: Error in their present predicate: ReferenceError: URLPattern.`
       );
       expect(
         pageObjectCodeBlock(
@@ -79,7 +80,7 @@ describe("the block of Page Object Code that threw", () => {
           )
         )
       ).toBe(
-        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 1 more: their present predicate threw ReferenceError: URLPattern.`
+        `${HEAD}\n- LoginPage, SignUpPage, HomePage and 1 more: Error in their present predicate: ReferenceError: URLPattern.`
       );
     });
 
@@ -89,18 +90,18 @@ describe("the block of Page Object Code that threw", () => {
         pageObjectCodeBlock(
           once.map((where) => failure(where, "getter", "Error: x"))
         )
-      ).toBe(`${HEAD}\n- Item.label: its getter threw Error: x.`);
+      ).toBe(`${HEAD}\n- Item.label: Error in its getter: Error: x.`);
       const repeated = ["A", "A", "B", "B", "C", "D", "D"];
       expect(
         pageObjectCodeBlock(
           repeated.map((where) => failure(where, "getter", "Error: x"))
         )
-      ).toBe(`${HEAD}\n- A, B, C and 1 more: their getter threw Error: x.`);
+      ).toBe(`${HEAD}\n- A, B, C and 1 more: Error in their getter: Error: x.`);
       expect(
         pageObjectCodeBlock(
           ["A", "A", "B"].map((where) => failure(where, "getter", "Error: x"))
         )
-      ).toBe(`${HEAD}\n- A and B: their getter threw Error: x.`);
+      ).toBe(`${HEAD}\n- A and B: Error in their getter: Error: x.`);
     });
 
     it("groups every kind, the root predicate too, and keeps a group where its first line was", () => {
@@ -114,9 +115,9 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         [
           HEAD,
-          "- A and C: their root predicate threw Error: x.",
-          "- B: its present predicate threw ReferenceError: URLPattern.",
-          "- D: its getter threw Error: x.",
+          "- A and C: Error in their root predicate: Error: x.",
+          "- B: Error in its present predicate: ReferenceError: URLPattern.",
+          "- D: Error in its getter: Error: x.",
         ].join("\n")
       );
     });
@@ -131,11 +132,36 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         [
           HEAD,
-          "- A: its present predicate threw Error: one.",
-          "- B: its present predicate threw Error: two.",
-          "- C: its root predicate threw Error: one.",
+          "- A: Error in its present predicate: Error: one.",
+          "- B: Error in its present predicate: Error: two.",
+          "- C: Error in its root predicate: Error: one.",
         ].join("\n")
       );
+    });
+  });
+
+  describe("the sentence for a place that names the Page Object already", () => {
+    it.each([
+      ["constructor", "Error in its constructor: Error: x."],
+      ["present", "Error in its present predicate: Error: x."],
+      ["root", "Error in its root predicate: Error: x."],
+      ["getter", "Error in its getter: Error: x."],
+      ["method", "Error in its method: Error: x."],
+      ["available", "Error in its available predicate: Error: x."],
+    ] as const)("is the %s's without its path", (what, sentence) => {
+      const threw = failure("Shop.cart", what, "Error: x");
+
+      expect(pageObjectCodeError(threw)).toBe(sentence);
+      expect(pageObjectCodeSentence(threw)).toBe(`Shop.cart: ${sentence}`);
+    });
+
+    it("keeps the file and line of the code that threw", () => {
+      expect(
+        pageObjectCodeError({
+          ...failure("Shop.cart", "getter", "Error: x"),
+          location: "ayme/pom/Shop.ts:3",
+        })
+      ).toBe("Error in its getter: Error: x. (ayme/pom/Shop.ts:3)");
     });
   });
 
@@ -148,19 +174,19 @@ describe("the block of Page Object Code that threw", () => {
 
     it("ends a sentence, and the same sentence in the block, with them when there are some, and at its full stop without", () => {
       expect(pageObjectCodeSentence(located("LoginPage", AT))).toBe(
-        `LoginPage: its present predicate threw Error: x. (${AT})`
+        `LoginPage: Error in its present predicate: Error: x. (${AT})`
       );
       expect(pageObjectCodeSentence(located("LoginPage"))).toBe(
-        "LoginPage: its present predicate threw Error: x."
+        "LoginPage: Error in its present predicate: Error: x."
       );
       expect(pageObjectCodeBlock([located("LoginPage", AT)])).toBe(
-        `${HEAD}\n- LoginPage: its present predicate threw Error: x. (${AT})`
+        `${HEAD}\n- LoginPage: Error in its present predicate: Error: x. (${AT})`
       );
     });
 
     it("ends a grouped line with the location its failures share", () => {
       expect(pageObjectCodeBlock([located("A", AT), located("B", AT)])).toBe(
-        `${HEAD}\n- A and B: their present predicate threw Error: x. (${AT})`
+        `${HEAD}\n- A and B: Error in their present predicate: Error: x. (${AT})`
       );
       expect(
         pageObjectCodeBlock([
@@ -170,7 +196,7 @@ describe("the block of Page Object Code that threw", () => {
           located("D", AT),
         ])
       ).toBe(
-        `${HEAD}\n- A, B, C and 1 more: their present predicate threw Error: x. (${AT})`
+        `${HEAD}\n- A, B, C and 1 more: Error in their present predicate: Error: x. (${AT})`
       );
     });
 
@@ -185,9 +211,9 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         [
           HEAD,
-          `- A and D: their present predicate threw Error: x. (${AT})`,
-          "- B: its present predicate threw Error: x. (ayme/pom/Other.ts:3)",
-          "- C: its present predicate threw Error: x.",
+          `- A and D: Error in their present predicate: Error: x. (${AT})`,
+          "- B: Error in its present predicate: Error: x. (ayme/pom/Other.ts:3)",
+          "- C: Error in its present predicate: Error: x.",
         ].join("\n")
       );
     });
@@ -203,8 +229,8 @@ describe("the block of Page Object Code that threw", () => {
       ).toBe(
         [
           HEAD,
-          `- A and B: their present predicate threw Error: one. (${AT})`,
-          "- C: its present predicate threw Error: two. (ayme/pom/C.ts:1)",
+          `- A and B: Error in their present predicate: Error: one. (${AT})`,
+          "- C: Error in its present predicate: Error: two. (ayme/pom/C.ts:1)",
         ].join("\n")
       );
     });
@@ -241,7 +267,7 @@ describe("the block when ayme's own diagnostics join it", () => {
     ).toBe(
       [
         DIAGNOSTIC_HEAD,
-        "- A and B: their present predicate threw ReferenceError: URLPattern.",
+        "- A and B: Error in their present predicate: ReferenceError: URLPattern.",
         "- Broken: its link is not a browser locator.",
       ].join("\n")
     );
@@ -249,7 +275,7 @@ describe("the block when ayme's own diagnostics join it", () => {
 
   it("keeps the heading of the Page Object Code that threw while no diagnostic is in the list", () => {
     expect(pageObjectCodeBlock([present("A")])).toBe(
-      `${HEAD}\n- A: its present predicate threw ReferenceError: URLPattern.`
+      `${HEAD}\n- A: Error in its present predicate: ReferenceError: URLPattern.`
     );
   });
 
