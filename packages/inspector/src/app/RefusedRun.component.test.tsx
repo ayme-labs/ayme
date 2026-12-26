@@ -17,9 +17,9 @@ import {
 } from "../shared/infrastructure";
 import { Inspector } from "../../testing";
 
-// Component tests: a Session's window whose Run the Session refuses before
-// it starts, over a transport the test drives. Such a Run never reaches the
-// page's Run log.
+// Component tests: a Session's window whose Run waits for the Tab's turn, or
+// is refused before it starts, over a transport the test drives. Neither is
+// in the page's Run log.
 
 const DIALOG_OPEN =
   'A confirm dialog is open on the tab: "Remove Milk from the basket?". Answer it with your browser automation, then run this command again.';
@@ -43,6 +43,13 @@ const state: InspectorState = {
     {
       name: "mark_element",
       agentDescription: "Mark one element on the page.",
+      inputSchema: { type: "object" },
+      group: "pageObject",
+      available: true,
+    },
+    {
+      name: "count_elements",
+      agentDescription: "Count the elements on the page.",
       inputSchema: { type: "object" },
       group: "pageObject",
       available: true,
@@ -90,6 +97,7 @@ function settledTransport() {
   let current = state;
   const observers = new Set<InspectorObserver>();
   const waiting: ((why: string) => void)[] = [];
+  let asked = 0;
   const never = () => new Promise<never>(() => {});
   const transport: InspectorContract = {
     getState: async () => current,
@@ -97,14 +105,20 @@ function settledTransport() {
       observers.add(observer);
       return () => void observers.delete(observer);
     },
-    runTool: () =>
-      new Promise((_, reject) => waiting.push((why) => reject(new Error(why)))),
+    runTool: () => {
+      asked++;
+      return new Promise((_, reject) =>
+        waiting.push((why) => reject(new Error(why)))
+      );
+    },
     highlight: never,
     look: never,
     pomDefinitionText: async () => "",
   };
   return {
     transport,
+    /** How many Runs the panel asked for. */
+    runsAsked: () => asked,
     /** Refuses the oldest Run still waiting, with `why`. */
     refuse: (why = DIALOG_OPEN) => waiting.shift()!(why),
     list(runs: Run[]) {
@@ -129,6 +143,10 @@ function mountOn(transport: InspectorContract) {
   });
 }
 
+/** Presses Run without waiting for it to be on, as a click or a key does. */
+const pressAnyway = (card: Awaited<ReturnType<typeof inspector.tool>>) =>
+  card.runButton.evaluate((button) => (button as HTMLElement).click());
+
 const logRun = (run: {
   id: string;
   tool: string;
@@ -141,6 +159,124 @@ const logRun = (run: {
   input: {},
   interactions: [],
   ...run,
+});
+
+it("shows on Run that its press waits, then runs, without a row, and keeps it off until the Run ends", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  const width = async () => (await card.runButton.boundingBox())!.width;
+  const idleWidth = await width();
+
+  await card.run();
+
+  await expect
+    .poll(() => card.progress.textContent())
+    .toBe("Waiting for its turn…");
+  expect(await card.runButton.getAttribute("title")).toBe(
+    "Waiting for its turn…"
+  );
+  expect(await card.runSpinner.count()).toBe(1);
+  expect(await width()).toBe(idleWidth);
+  expect(await card.runButton.isDisabled()).toBe(true);
+  expect(await card.lastResult.count()).toBe(0);
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
+
+  // Another tool's Run, which holds the Tab, is listed first.
+  const other = logRun({ id: "0", tool: "count_elements" });
+  await inspector.runs.showAll();
+  session.list([other]);
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 1");
+  expect(await card.progress.textContent()).toBe("Waiting for its turn…");
+
+  const listed = logRun({ id: "1", tool: "mark_element" });
+  session.list([{ ...other, status: "succeeded", durationMs: 5 }, listed]);
+  await expect.poll(() => card.progress.textContent()).toBe("Running…");
+  expect(await card.runButton.getAttribute("title")).toBe("Running…");
+  expect(await card.runSpinner.count()).toBe(1);
+  expect(await width()).toBe(idleWidth);
+  expect(await card.runButton.isDisabled()).toBe(true);
+  expect(await card.lastResult.count()).toBe(0);
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
+
+  session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
+  await expect.poll(() => card.lastResult.textContent()).toContain("Succeeded");
+  expect(await card.progress.count()).toBe(0);
+  expect(await card.runSpinner.count()).toBe(0);
+  expect(await card.runButton.isDisabled()).toBe(false);
+  expect(await card.runButton.getAttribute("title")).toBe("Run mark_element");
+});
+
+it("keeps Run off until its Run ends when Runs is cleared meanwhile", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  await card.run();
+  const listed = logRun({ id: "1", tool: "mark_element" });
+  session.list([listed]);
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 1");
+
+  await inspector.runs.clear();
+
+  await expect.poll(() => inspector.runs.header.textContent()).toBe("Runs · 0");
+  expect(await card.progress.textContent()).toBe("Running…");
+  await pressAnyway(card);
+  expect(session.runsAsked()).toBe(1);
+
+  session.list([{ ...listed, status: "succeeded", durationMs: 5 }]);
+  await expect.poll(() => card.runButton.isDisabled()).toBe(false);
+  expect(await card.progress.count()).toBe(0);
+});
+
+it("gives each Run's result an element of its own, so a screen reader hears one that reads the same again", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  const ended = (id: string): Run => ({
+    ...logRun({ id, tool: "mark_element" }),
+    status: "succeeded",
+    durationMs: 5,
+  });
+  session.list([ended("1")]);
+  await expect.poll(() => card.lastResult.count()).toBe(1);
+  await card.lastResult.evaluate((result) =>
+    result.toggleAttribute("data-heard")
+  );
+
+  session.list([ended("1"), ended("2")]);
+
+  await expect
+    .poll(() => card.lastResult.getAttribute("data-heard"))
+    .toBe(null);
+});
+
+it("leaves Run on for another tool while one waits for its turn", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const waiting = await inspector.tool("mark_element");
+  await waiting.run();
+  await expect.poll(() => waiting.runButton.isDisabled()).toBe(true);
+
+  const other = await inspector.tool("count_elements");
+
+  await expect.poll(() => other.runButton.isDisabled()).toBe(false);
+  expect(await other.runSpinner.count()).toBe(0);
+  expect(await other.progress.count()).toBe(0);
+});
+
+it("lets a Run be pressed again once the Session refused it while it waited", async () => {
+  const session = settledTransport();
+  mountOn(session.transport);
+  const card = await inspector.tool("mark_element");
+  await card.run();
+  await expect.poll(() => card.runButton.isDisabled()).toBe(true);
+
+  session.refuse();
+
+  await expect.poll(() => card.runButton.isDisabled()).toBe(false);
+  expect(await card.lastResult.textContent()).toContain(DIALOG_OPEN);
 });
 
 it("leaves out a Run refused after Runs was cleared, which started before", async () => {

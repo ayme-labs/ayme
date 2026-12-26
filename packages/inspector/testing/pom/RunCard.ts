@@ -34,6 +34,12 @@ export class RunCard extends PanelPart {
     return this.root.getByRole("button", { name: "Run", exact: true });
   }
 
+  /** Run's spinner, while a press waits for its turn or runs. */
+  @ayme.child
+  get runSpinner(): Locator {
+    return this.runButton.locator("[data-spinner]");
+  }
+
   /** The mark of a tool marked destructive, before Run, on a card with a head. */
   @ayme.child
   get destructiveMark(): Locator {
@@ -104,9 +110,19 @@ export class RunCard extends PanelPart {
       .getByRole("radio");
   }
 
-  /** The last run's status, its duration, and its error. */
+  /** What a screen reader hears while a press waits for its turn or runs. */
+  @ayme.child
+  get progress(): Locator {
+    return this.outcome.locator("[data-progress]");
+  }
+
+  /** The last ended run's status, its duration, and its error. */
   @ayme.child
   get lastResult(): Locator {
+    return this.outcome.locator("[data-status]");
+  }
+
+  private get outcome(): Locator {
     return this.root.getByRole("status", { name: "Last result" });
   }
 

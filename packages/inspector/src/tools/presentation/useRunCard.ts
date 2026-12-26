@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type FormEvent } from "react";
 
 import type { ToolArguments } from "../../runs/domain";
 import { needsInput } from "../application/needsInput";
-import { runCardLook } from "../domain/press";
+import { progressOf, runCardLook } from "../domain/press";
 import {
   argumentsFromJson,
   argumentsToJson,
@@ -33,6 +33,7 @@ export function useRunCard({
   item,
   items = [],
   runs,
+  underWay = [],
   argumentViolations,
   schemaText,
   onRun,
@@ -80,15 +81,18 @@ export function useRunCard({
   const cardRuns = collection
     ? runs.filter((run) => run.item?.path === target?.path)
     : runs;
-  const last = cardRuns[0];
+  const lastEnded = cardRuns.find((run) => run.status !== "running");
   const lastSuccess = cardRuns.find((run) => run.status === "succeeded");
-  const running = last?.status === "running";
+  const progress = progressOf(
+    underWay.find((run) => run.item?.id === target?.id),
+    cardRuns[0]?.status === "running"
+  );
   const argumentsInvalid =
     invalid.size > 0 || json?.error !== undefined || violations.length > 0;
   const look = runCardLook({
     action: tool.action,
     present: tool.present,
-    running,
+    progress,
     needsInput: needs,
     head,
     open,
@@ -124,8 +128,9 @@ export function useRunCard({
     picking,
     target,
     look,
-    last,
+    lastEnded,
     lastSuccess,
+    progress,
     setValidity,
     submit,
     toggleOpen: () => setOpen(!open),

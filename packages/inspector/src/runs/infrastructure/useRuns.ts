@@ -19,7 +19,10 @@ const clearedKey = "ayme-inspector:runs-cleared";
 const NO_RUNS: readonly LogRun[] = Object.freeze([]);
 const NO_NOTES: ReadonlyMap<string, RunNotes> = new Map();
 
-/** A run the panel started and the log has not listed yet. */
+/**
+ * A run the panel asked for and has no answer to yet. The log lists it once
+ * the Tab starts it, since a Tab runs one tool at a time.
+ */
 type PendingRun = {
   toolName: string;
   /** Its input as JSON, which tells it from another run of the tool. */
@@ -27,6 +30,8 @@ type PendingRun = {
   item?: CollectionItem;
   /** The log Run it became, by row id, once listed. */
   rowId?: string;
+  /** Whether that log Run ended, which can show before the answer comes. */
+  ended?: boolean;
 };
 
 /**
@@ -36,8 +41,9 @@ type PendingRun = {
  * the first later look that has it, and each Run's
  * Interactions. The rows shown are kept for the tab, so a reload still shows
  * them, as earlier page rows. `invoke` runs a
- * tool as the Inspector; a Run refused before it started, which the log
- * never lists, shows as failed with why.
+ * tool as the Inspector; until that Run ends it is in `underWay`, also
+ * when Runs is cleared meanwhile. A Run refused before it started, which the
+ * log never lists, shows as failed with why.
  */
 export function useRuns({
   onSettled,
@@ -56,6 +62,12 @@ export function useRuns({
     notes: ReadonlyMap<string, RunNotes>;
   }>({ runs: NO_RUNS, notes: NO_NOTES });
   const pending = useRef<PendingRun[]>([]);
+  // The pending ones that have not ended, as the panel shows them.
+  const [underWay, setUnderWay] = useState<readonly PendingRun[]>([]);
+  const showUnderWay = useCallback(
+    () => setUnderWay(pending.current.filter((run) => !run.ended)),
+    []
+  );
   const itemNamedBy = useCallback(
     ({ tool, input }: LogRun) => {
       const id = (input as { id?: unknown } | undefined)?.id;
@@ -111,6 +123,12 @@ export function useRuns({
           notes.set(rowId, { ...notes.get(rowId), ...runNotes });
         return { runs, notes };
       });
+      const running = new Set(
+        runs.filter((run) => run.status === "running").map(rowIdOf)
+      );
+      for (const run of pending.current)
+        run.ended = run.rowId !== undefined && !running.has(run.rowId);
+      showUnderWay();
     };
 
     // The Run log comes through the Inspector contract: its state lists the
@@ -125,7 +143,7 @@ export function useRuns({
     const unsubscribeFromLog = client.subscribe(follow);
     follow();
     return unsubscribeFromLog;
-  }, [itemNamedBy]);
+  }, [itemNamedBy, showUnderWay]);
 
   const nameItems = useCallback(
     () =>
@@ -167,6 +185,7 @@ export function useRuns({
         ...(item ? { item } : {}),
       };
       pending.current.push(panelRun);
+      showUnderWay();
       const startedAt = Date.now();
       try {
         // A failed Run is the log's to record, which the panel shows.
@@ -195,10 +214,11 @@ export function useRuns({
           ]);
       } finally {
         pending.current.splice(pending.current.indexOf(panelRun), 1);
+        showUnderWay();
         onSettled();
       }
     },
-    [onSettled]
+    [onSettled, showUnderWay]
   );
 
   const clear = useCallback(() => {
@@ -209,6 +229,7 @@ export function useRuns({
 
   return {
     runs,
+    underWay,
     invoke,
     clear,
     /**

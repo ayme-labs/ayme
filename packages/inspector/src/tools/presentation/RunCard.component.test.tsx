@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page as browserPage } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import { createPage } from "@ayme-dev/playwright-lite";
 
 import { listRunnableTools, type RunnableTool } from "../domain/runnableTools";
@@ -197,25 +197,49 @@ describe("Run", () => {
       .toBe("Run addItem");
   });
 
-  it("still asks for the arguments while the last run runs with the form closed", async () => {
+  it("spins and is off while the last run is still running, and says so", async () => {
     const { card } = renderCard({
       tool: addItem,
       runs: [aRun({ toolName: addItem.name, status: "running" })],
     });
 
     await expect.poll(() => card.runButton.isDisabled()).toBe(true);
-    expect(await card.runButton.getAttribute("title")).toBe(
-      "Fill in the arguments, then run"
-    );
+    expect(await card.runSpinner.count()).toBe(1);
+    expect(await card.runButton.getAttribute("title")).toBe("Running…");
+    expect(await card.progress.textContent()).toBe("Running…");
   });
 
-  it("is off while the last run is still running", async () => {
-    const { card } = renderCard({
-      tool: clearList,
-      runs: [aRun({ toolName: clearList.name, status: "running" })],
-    });
+  it("runs once however long Enter is held on it", async () => {
+    const { card, onRun } = renderCard({ tool: clearList });
+    await card.runButton.focus();
 
-    await expect.poll(() => card.runButton.isDisabled()).toBe(true);
+    await userEvent.keyboard("{Enter>5/}");
+
+    expect(onRun).toHaveBeenCalledOnce();
+  });
+
+  it("lets a held Tab pass it", async () => {
+    const { card } = renderCard({ tool: addItem });
+    await card.argumentsToggle.focus();
+    const focused = (locator: typeof card.runButton) =>
+      locator.evaluate((element) => element.matches(":focus"));
+
+    await userEvent.keyboard("{Tab}");
+    expect(await focused(card.runButton)).toBe(true);
+    await card.argumentsToggle.focus();
+    await userEvent.keyboard("{Tab>2/}");
+
+    expect(await focused(card.runButton)).toBe(false);
+  });
+
+  it("keeps the focus while it is off for a run", async () => {
+    const { card } = renderCard({ tool: clearList, underWay: [{}] });
+
+    await card.runButton.focus();
+
+    await expect
+      .poll(() => card.runButton.evaluate((button) => button.matches(":focus")))
+      .toBe(true);
   });
 
   it("is not there, with its form, on an action whose Page Object isn't on the page", async () => {
@@ -1226,6 +1250,28 @@ describe("a rooted action", () => {
     expect(onRun).not.toHaveBeenCalled();
   });
 
+  it("is off for the item a run waits for its turn on, and on for another", async () => {
+    const { card, onRun } = renderCard({
+      tool: rename,
+      items: [milk, eggs],
+      underWay: [{ item: milk }],
+    });
+    await card.fill({ text: "Oat milk" });
+    await expect
+      .poll(() => card.progress.textContent())
+      .toBe("Waiting for its turn…");
+    expect(await card.runButton.isDisabled()).toBe(true);
+
+    await card.pickItem("Eggs");
+    await card.runButton.click();
+
+    expect(await card.progress.count()).toBe(0);
+    expect(onRun).toHaveBeenCalledExactlyOnceWith(
+      { id: "po6", args: { text: "Oat milk" } },
+      eggs
+    );
+  });
+
   it("runs on the view's item without a picker", async () => {
     const { card, onRun } = renderCard({
       tool: rename,
@@ -1244,6 +1290,31 @@ describe("a rooted action", () => {
 });
 
 describe("the last result", () => {
+  it("takes no room in the card before the first one", async () => {
+    const { card } = renderCard({
+      tool: { ...clearList, description: undefined },
+    });
+
+    const outer = (await card.root.boundingBox())!;
+    const run = (await card.runButton.boundingBox())!;
+
+    // The card is as deep under Run as above it.
+    expect(outer.height - run.height).toBeCloseTo(2 * (run.y - outer.y));
+    // A screen reader can miss what a region says as the region appears.
+    const region = card.root.getByRole("status", { name: "Last result" });
+    expect(await region.count()).toBe(1);
+  });
+
+  it("shows across the card, under Run", async () => {
+    const { card } = renderCard({ tool: clearList, runs: [aRun()] });
+
+    const run = (await card.runButton.boundingBox())!;
+    const result = (await card.lastResult.boundingBox())!;
+
+    expect(result.y).toBeGreaterThan(run.y + run.height);
+    expect(result.width).toBeGreaterThan(run.width);
+  });
+
   it("shows a success's duration and Interactions, its child runs' too, leaving its result to Runs", async () => {
     const { card } = renderCard({
       tool: addItem,
@@ -1340,6 +1411,28 @@ describe("the last result", () => {
     await expect
       .poll(() => card.lastResult.textContent())
       .toBe("FailedThe page reloaded before the run returned.");
+  });
+
+  it.each<[string, Partial<RunCardProps>]>([
+    ["waits for its turn", { underWay: [{}] }],
+    [
+      "runs",
+      { runs: [aRun({ id: "2", status: "running" }), aRun({ id: "1" })] },
+    ],
+  ])("stays, set back, while the next run %s", async (_, next) => {
+    const { card } = renderCard({ tool: clearList, runs: [aRun()], ...next });
+
+    await expect
+      .poll(() => card.lastResult.textContent())
+      .toContain("Succeeded");
+    // Out of a screen reader's way, which hears only what the next run does.
+    expect(await card.lastResult.getAttribute("inert")).toBe("");
+    expect(
+      await card.lastResult.evaluate(
+        (result) => getComputedStyle(result).opacity
+      )
+    ).toBe("0.5");
+    expect(await card.runSpinner.count()).toBe(1);
   });
 
   it("links to the last successful run in Runs", async () => {
