@@ -685,6 +685,101 @@ export function inPageContract(lane: InPageLane) {
         inTheWay: 'dialog "Cover"',
       });
     });
+
+    /** 40 rows of 30px, "Target" the one at `index`. */
+    const rowsWithTarget = (index: number) =>
+      Array.from(
+        { length: 40 },
+        (_, row) =>
+          `<div style="height:30px"><button style="height:20px">${row === index ? "Target" : `Row ${row}`}</button></div>`
+      ).join("");
+    const bar = (style: string) =>
+      `<div role="region" aria-label="Bar" style="height:40px;background:white;${style}"></div>`;
+
+    // Fixed, so that no scroll of the page itself moves it, and low enough for
+    // the 150px of a Lite frame.
+    const panel = (content: string) =>
+      `<div id="panel" style="position:fixed;inset:0 0 auto 0;height:120px;overflow:auto">${content}</div>`;
+
+    // Playwright's click passes on each of these pages, on its retry. Its order
+    // of scroll alignments is not public API, so its own click is the check.
+    it.each([
+      [
+        "a fixed footer",
+        `${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a stuck sticky footer",
+        panel(rowsWithTarget(3) + bar("position:sticky;bottom:0")),
+        0,
+      ],
+      [
+        "a fixed footer that leaves only the top bare",
+        `${panel(rowsWithTarget(3))}${bar("position:fixed;top:30px;left:0;right:0;height:90px")}`,
+        0,
+      ],
+      [
+        "a stuck sticky header",
+        panel(bar("position:sticky;top:0") + rowsWithTarget(9)),
+        300,
+      ],
+      [
+        "a fixed footer, in a panel that scrolls smoothly,",
+        `<style>#panel { scroll-behavior: smooth }</style>${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a fixed footer, in a sticky row that is not stuck yet,",
+        `<style>#panel > :nth-child(4) { position: sticky; top: 0 }</style>${panel(rowsWithTarget(3))}${bar("position:fixed;top:80px;left:0;right:0")}`,
+        0,
+      ],
+      [
+        "a stuck sticky first column",
+        panel(
+          `<div style="display:flex;width:3000px">${bar("position:sticky;left:0;width:100px;flex:none")}<button style="margin-left:300px;width:60px;flex:none">Target</button></div>`
+        ),
+        0,
+        360,
+      ],
+    ])(
+      "at call time an element under %s is scrolled out from under it, to where a click scrolls it",
+      async (_cover, html, top, left = 0) => {
+        const { page, inPageOf, ref } = await reachPage(html);
+        const scrollBack = () =>
+          page.evaluate(
+            `document.querySelector("#panel").scrollTo({ top: ${top}, left: ${left}, behavior: "instant" })`
+          );
+        const scrolledTo = () =>
+          page.evaluate(
+            `(({ scrollTop, scrollLeft }) => ({ scrollTop, scrollLeft }))(document.querySelector("#panel"))`
+          );
+        await scrollBack();
+
+        expect(
+          await inPageOf.measureReach(ref('"Target"'), { atCall: true })
+        ).toEqual({ present: true, available: true });
+        const measuredAt = await scrolledTo();
+        await scrollBack();
+        await page.getByRole("button", { name: "Target" }).click();
+        expect(measuredAt).toEqual(await scrolledTo());
+      }
+    );
+
+    it("at call time an element no scroll brings out from under a cover is unavailable, the cover named", async () => {
+      const { page, inPageOf, ref } = await reachPage(
+        `${panel(rowsWithTarget(39))}${bar("position:fixed;top:80px;left:0;right:0")}`
+      );
+      await page.evaluate(`document.querySelector("#panel").scrollTop = 9999`);
+
+      expect(
+        await inPageOf.measureReach(ref('"Target"'), { atCall: true })
+      ).toEqual({
+        present: true,
+        available: false,
+        inTheWay: 'region "Bar"',
+      });
+    });
   });
   describe("highlights", () => {
     const style = { outline: "2px dashed rgb(217, 164, 65)" };

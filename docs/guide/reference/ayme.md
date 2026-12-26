@@ -123,7 +123,7 @@ export class ProjectRow extends AppComponent { … }
 The root decides three things:
 
 - **Presence:** the Page Object is on the page while its root matches one element.
-- **Availability:** its tools can run while a click would reach the root. When something covers the root, such as an open dialog, a call is refused with a reason that names what is in the way.
+- **Availability:** its tools can run while a click would reach the root. When something covers the root, such as an open dialog, a call is refused with a reason that names what is in the way. A root out of view, or under a bar that scrolling may clear, such as a fixed footer, reads as available: the call scrolls to it as Playwright's click does, and is refused only when something still covers it.
 - **Identity:** each instance gets a Page Object id, such as `po3`, which its tools take as `id`; see [Tool input](#tool-input). An instance keeps its id while its root stays on the page, and no other Page Object ever gets it.
 
 #### Root-less models

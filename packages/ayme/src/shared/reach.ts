@@ -3,8 +3,8 @@
 // (ADR-0049).
 
 /**
- * What the layout shows of one element, measured without scrolling or
- * sending input: `present` while some part of it shows, or would once its
+ * What the layout shows of one element, measured without sending input, and
+ * without scrolling but at the call that clicks it: `present` while some part of it shows, or would once its
  * scroll containers and the viewport scrolled to it; `available` while a
  * click would reach it; and, for a present element a click would not reach,
  * `inTheWay`, what an Availability Reason names as in the way of it. That is

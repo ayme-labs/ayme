@@ -32,13 +32,29 @@ const reached: Measured = { present: true, available: true };
 type Rect = { left: number; right: number; top: number; bottom: number };
 /** Where the scroll containers stand: as now, or scrolled to centre the element. */
 type ScrollAlignment = "current" | "center";
+type Axis = "x" | "y";
+
+/**
+ * How Playwright's click scrolls its element on each retry after its default
+ * scroll left something in the way, in that order, in every supported
+ * version: `scrollOptions` in `_retryPointerAction` (`server/dom.ts`).
+ */
+const RETRY_ALIGNMENTS = ["end", "center", "start"] as const;
 
 const styleOf = (element: Element) =>
   element.ownerDocument.defaultView!.getComputedStyle(element);
 
 function establishesContainingBlock(style: CSSStyleDeclaration): boolean {
   return (
-    style.transform !== "none" ||
+    // A browser without one of these, such as an older Safari without
+    // `backdrop-filter`, reports undefined.
+    [
+      style.transform,
+      style.translate,
+      style.rotate,
+      style.scale,
+      style.backdropFilter,
+    ].some((value) => value && value !== "none") ||
     style.perspective !== "none" ||
     style.filter !== "none" ||
     /layout|paint|strict|content/.test(style.contain) ||
@@ -78,6 +94,202 @@ function layoutAncestors(element: Element) {
     ancestors.push(parent);
     node = parent;
   }
+}
+
+/** Whether an overflow lets the user scroll. */
+const scrollable = (overflow: string) =>
+  /^(auto|scroll|overlay)$/.test(overflow);
+
+const overflowOf = (style: CSSStyleDeclaration, axis: Axis) =>
+  axis === "x" ? style.overflowX : style.overflowY;
+
+/**
+ * The overflow that scrolls the viewport: the root element's, or the body's
+ * when the root's is visible, and a visible one scrolls as auto does.
+ */
+function viewportOverflow(document: Document, axis: Axis): string {
+  const html = overflowOf(styleOf(document.documentElement), axis);
+  const value =
+    html === "visible" && document.body
+      ? overflowOf(styleOf(document.body), axis)
+      : html;
+  return value === "visible" ? "auto" : value;
+}
+
+/** The viewport's box; in quirks mode the root element is as tall as the page. */
+function viewportOf(document: Document): Rect {
+  const { clientWidth, clientHeight } =
+    document.compatMode === "BackCompat" && document.body
+      ? document.body
+      : document.documentElement;
+  return { left: 0, top: 0, right: clientWidth, bottom: clientHeight };
+}
+
+/** Whether `element` is a sticky box a scroll along `axis` can leave in place. */
+function sticksAlong(element: Element, axis: Axis): boolean {
+  const style = styleOf(element);
+  if (isBoxless(style) || style.position !== "sticky") return false;
+  const insets =
+    axis === "x" ? [style.left, style.right] : [style.top, style.bottom];
+  return insets.some((inset) => inset !== "auto");
+}
+
+/**
+ * The scroll containers whose scroll along `axis` moves `element`, the
+ * document's scrolling element standing for the viewport. A box that is
+ * `stuck` does not move with its nearest one.
+ */
+function scrollersOf(
+  element: Element,
+  axis: Axis,
+  stuck: (box: Element) => boolean
+): Element[] {
+  const document = element.ownerDocument;
+  const { ancestors, fixedToViewport } = layoutAncestors(element);
+  const bodyScrollsViewport = overflowsVisibly(
+    styleOf(document.documentElement)
+  );
+  const scrollers: Element[] = [];
+  let held = stuck(element);
+  const add = (scroller: Element) => {
+    if (!held) scrollers.push(scroller);
+    held = false;
+  };
+  for (const ancestor of ancestors) {
+    if (ancestor === document.documentElement) break;
+    if (ancestor === document.body && bodyScrollsViewport) continue;
+    const style = styleOf(ancestor);
+    if (!isBoxless(style) && !/visible|clip/.test(overflowOf(style, axis)))
+      add(ancestor);
+    held ||= stuck(ancestor);
+  }
+  if (!fixedToViewport && document.scrollingElement)
+    add(document.scrollingElement);
+  return scrollers;
+}
+
+/**
+ * Whether a cover from `from` to `to` leaves bare any point a click on a box
+ * of `length` uses along one axis, from the box at the start of `view` to the
+ * box at its end: the middle of what the viewport, `size` long, shows of it.
+ * That middle stays put for a box as long as the viewport, but for the
+ * scroller's scroll padding, `pad`, which the click's scroll keeps clear.
+ */
+function leavesClickPointBare(
+  length: number,
+  view: readonly [start: number, end: number],
+  size: number,
+  from: number,
+  to: number,
+  pad: readonly [start: number, end: number]
+): boolean {
+  const middle = (start: number) =>
+    (Math.max(0, start) + Math.min(size, start + length)) / 2;
+  const ends = [
+    view[0],
+    view[0] + pad[0],
+    view[1] - length,
+    view[1] - length - pad[1],
+  ].map(middle);
+  return from > Math.min(...ends) || to <= Math.max(...ends);
+}
+
+/**
+ * Whether a scroll the user can make moves `element` and not `cover`, and may
+ * bring the point a click on `element` uses out from under it.
+ */
+function scrollMayClear(element: Element, cover: Element): boolean {
+  // An inline element around a block has empty boxes beside the block's.
+  const own = [...element.getClientRects()].find(
+    ({ width, height }) => width * height > 0.99
+  );
+  // A click cannot scroll to an element with no box of its own.
+  if (!own) return false;
+  const document = element.ownerDocument;
+  const viewport = viewportOf(document);
+  const box = cover.getBoundingClientRect();
+  const clears = (scroller: Element, axis: Axis) => {
+    const isViewport = scroller === document.scrollingElement;
+    const overflow = isViewport
+      ? viewportOverflow(document, axis)
+      : overflowOf(styleOf(scroller), axis);
+    const view = isViewport
+      ? viewport
+      : clip(scrollport(scroller).port, viewport, true, true);
+    if (!view || !scrollable(overflow)) return false;
+    const style = styleOf(scroller);
+    // `auto` is none; a percentage counts as less than it is.
+    const px = (length: string) => Number.parseFloat(length) || 0;
+    return axis === "x"
+      ? scroller.scrollWidth > scroller.clientWidth &&
+          leavesClickPointBare(
+            own.width,
+            [view.left, view.right],
+            viewport.right,
+            box.left,
+            box.right,
+            [px(style.scrollPaddingLeft), px(style.scrollPaddingRight)]
+          )
+      : scroller.scrollHeight > scroller.clientHeight &&
+          leavesClickPointBare(
+            own.height,
+            [view.top, view.bottom],
+            viewport.bottom,
+            box.top,
+            box.bottom,
+            [px(style.scrollPaddingTop), px(style.scrollPaddingBottom)]
+          );
+  };
+  return (["x", "y"] as const).some((axis) => {
+    // A sticky box over `element` is stuck, since unstuck it lies in the flow
+    // beside it. One that holds both moves both, and whether one that holds
+    // only `element` is stuck shows at the call.
+    const movingCover = scrollersOf(
+      cover,
+      axis,
+      (box) => sticksAlong(box, axis) && !contains(box, element)
+    );
+    return scrollersOf(element, axis, () => false).some(
+      (scroller) => !movingCover.includes(scroller) && clears(scroller, axis)
+    );
+  });
+}
+
+/** The elements at `point` that take pointer events, topmost first, through open shadow roots. */
+function elementsAt(
+  root: Document | ShadowRoot,
+  point: HitTarget["point"]
+): Element[] {
+  return root
+    .elementsFromPoint(point.x, point.y)
+    .filter((element) => element.getRootNode() === root)
+    .flatMap((element) => {
+      const inner = element.shadowRoot && elementsAt(element.shadowRoot, point);
+      return inner?.length ? inner : [element];
+    });
+}
+
+/**
+ * Whether everything over `element` at `point` is something a scroll may
+ * bring it out from under, such as a fixed footer or a stuck header: then the
+ * hit test waits for the call, as it does for an element out of view. A
+ * layer behind the topmost one counts too, such as a dialog's backdrop. The
+ * excluded subtrees step aside for the click, but not the one `hit`, what the
+ * click would hit, is in.
+ */
+function waitsForScroll(
+  element: Element,
+  point: HitTarget["point"],
+  hit: Element
+): boolean {
+  const staying = excludedSubtreeOf(hit);
+  for (const over of elementsAt(element.ownerDocument, point)) {
+    const excluded = excludedSubtreeOf(over);
+    if (excluded && excluded !== staying) continue;
+    if (contains(element, over)) return true;
+    if (!scrollMayClear(element, over)) return false;
+  }
+  return false;
 }
 
 /**
@@ -202,7 +414,7 @@ export function createReach() {
     /**
      * The first part of measuring `element` for a call that clicks it: what
      * can be told before the call's own scroll, or `"scroll"` when the
-     * click scrolls first and `measureAfterScroll` is to follow. The scroll
+     * click scrolls first and `measureAcrossScrolls` is to follow. The scroll
      * moves an element only partly shown, too, until its nearest edge shows,
      * and the click's point moves with it.
      */
@@ -224,6 +436,24 @@ export function createReach() {
     measureAfterScroll(element: Element): ReachMeasurement {
       return named(inTheWay(element, hitTargetOf(element)), element);
     },
+    /**
+     * `measureAfterScroll`, and while something is in the way, the same after
+     * each scroll Playwright's click would retry with. Leaves the page where
+     * the last one put it, as that click does.
+     */
+    measureAcrossScrolls(element: Element): ReachMeasurement {
+      let measurement = this.measureAfterScroll(element);
+      for (const alignment of RETRY_ALIGNMENTS) {
+        if (measurement.available) break;
+        element.scrollIntoView({
+          block: alignment,
+          inline: alignment,
+          behavior: "instant",
+        });
+        measurement = this.measureAfterScroll(element);
+      }
+      return measurement;
+    },
   };
 }
 
@@ -235,7 +465,10 @@ function measureCurrent(element: Element): Measured {
   const target = clickTarget(element, shown);
   const layer = target ? undefined : hiddenBehindLayer(element);
   if (layer) return { present: true, available: false, blocker: layer };
-  return inTheWay(element, target);
+  const measured = inTheWay(element, target);
+  return measured.hit && waitsForScroll(element, target!.point, measured.hit)
+    ? reached
+    : measured;
 }
 
 /**
@@ -435,27 +668,15 @@ function scrolledIntoView(
     rect = rect && clippedBy(ancestor, rect);
   }
   if (!rect) return undefined;
-  const viewport: Rect = {
-    left: 0,
-    top: 0,
-    right: document.documentElement.clientWidth,
-    bottom: document.documentElement.clientHeight,
-  };
+  const viewport = viewportOf(document);
   const scroller = document.scrollingElement;
   if (scroller && !fixedToViewport && alignment === "center") {
-    // The root element's overflow scrolls the viewport, or the body's when
-    // the root's is visible, and a visible one scrolls as auto does.
-    const body = document.body && styleOf(document.body);
-    const overflow = (axis: "overflowX" | "overflowY") => {
-      const value = html[axis] === "visible" ? body?.[axis] : html[axis];
-      return value && value !== "visible" ? value : "auto";
-    };
     scrollToCentre(
       rect,
       viewport,
       scroller,
-      overflow("overflowX"),
-      overflow("overflowY")
+      viewportOverflow(document, "x"),
+      viewportOverflow(document, "y")
     );
   }
   return clip(rect, viewport, true, true);
@@ -476,8 +697,6 @@ function scrollToCentre(
   scaleX = 1,
   scaleY = 1
 ) {
-  const scrollable = (overflow: string) =>
-    /^(auto|scroll|overlay)$/.test(overflow);
   const style = styleOf(scroller);
   const reversed =
     style.direction === "rtl" || style.writingMode === "vertical-rl";
