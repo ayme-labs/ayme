@@ -51,6 +51,7 @@ export {
   EXCLUDE_ATTRIBUTE,
   EXCLUDED_SUBTREE_SELECTOR,
   HIT_TEST_THROUGH_ATTRIBUTE,
+  isOverlayHost,
   onlyOwnMarks,
 } from "./excludedSubtree";
 export {

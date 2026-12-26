@@ -24,3 +24,20 @@ it("lists a Tab that shows an SVG image, which has no body, as a page without Pa
 
   expect(await pageObjectTree(ayme)).toBe("No Page Object is on the page.");
 });
+
+it.each([
+  ["froze Element.prototype", () => void Object.freeze(Element.prototype)],
+  [
+    "made attachShadow read-only",
+    () =>
+      void Object.defineProperty(Element.prototype, "attachShadow", {
+        writable: false,
+      }),
+  ],
+])("installs on a page that %s", async (_, lock) => {
+  const page = await pageShowing("");
+  await page.evaluate(lock);
+  const ayme = await hostOn(page, []);
+
+  expect(await pageObjectTree(ayme)).toBe("No Page Object is on the page.");
+});
