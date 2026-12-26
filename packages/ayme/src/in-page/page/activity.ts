@@ -7,14 +7,17 @@ import type { PageActivitySource } from "@ayme-dev/core/structural-observation";
 
 import { onlyOwnMarks } from "../../shared";
 
-/** The events that are activity besides mutations. */
+/**
+ * The events that are activity besides mutations. `animationiteration` is
+ * none: a spinner with a turn shorter than the quiet window would keep the
+ * page from ever settling, and `timeLeft` covers an animation with an end.
+ */
 const activityEvents = [
   "transitionrun",
   "transitionstart",
   "transitionend",
   "transitioncancel",
   "animationstart",
-  "animationiteration",
   "animationend",
   "animationcancel",
   "scroll",
@@ -22,8 +25,32 @@ const activityEvents = [
 ] as const;
 
 /**
+ * How much longer a running animation or transition takes, in milliseconds:
+ * `Infinity` for an endless one, nothing for one that stands still. The
+ * browser tells of its start and its end only, however long it is.
+ */
+function timeLeft(animation: Animation): number[] {
+  const { playState, playbackRate, currentTime, effect } = animation;
+  const end = effect?.getComputedTiming().endTime;
+  // One a scroll drives has no time of its own, and the scroll is activity.
+  if (
+    playState !== "running" ||
+    playbackRate === 0 ||
+    typeof end !== "number" ||
+    typeof currentTime !== "number"
+  )
+    return [];
+  return [
+    playbackRate < 0
+      ? currentTime / -playbackRate
+      : (end - currentTime) / playbackRate,
+  ];
+}
+
+/**
  * Watches `target` from now on: its DOM mutations, and the transition,
- * animation, scroll and resize events of it and its window.
+ * animation, scroll and resize events of it and its window. The animations
+ * and transitions that still run are under way.
  */
 export function watchActivity(target: Document): PageActivitySource {
   const listeners = new Set<() => void>();
@@ -53,5 +80,6 @@ export function watchActivity(target: Document): PageActivitySource {
         listeners.delete(subscribed);
       };
     },
+    underWay: () => target.getAnimations().flatMap(timeLeft),
   };
 }

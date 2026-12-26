@@ -13,11 +13,16 @@ export const SETTLED_PAGE_DEADLINE_MS = 2_000;
  *
  * Core owns the quiet window, the deadline and what stable means, so that a
  * Settled Page means the same in every context; each context supplies only
- * a raw "something happened" signal. It waits on that signal rather than
- * polling captures: a capture runs on the browser's main thread and costs
- * more as the page grows, and polling a real page kept that thread busy
- * when measured. Work that starts after the quiet window has ended is not
- * seen.
+ * a raw "something happened" signal and how much longer what it has under
+ * way takes. It waits on those rather than polling captures: a capture runs
+ * on the browser's main thread and costs more as the page grows, and polling
+ * a real page kept that thread busy when measured. Work that starts after the
+ * quiet window has ended is not seen.
+ *
+ * What `activity` says is under way counts as activity until it ends, unless
+ * that is at or after the deadline: waiting could not show its end, and an
+ * endless spinner or a message's five-second countdown would make every
+ * action take the whole deadline.
  */
 export function waitForSettled(options: {
   activity: PageActivitySource;
@@ -34,7 +39,8 @@ export function waitForSettled(options: {
   const startedAt = clock.now();
 
   return new Promise((resolve) => {
-    let lastActivityAt = startedAt;
+    /** In the future while something is under way: when it ends. */
+    let lastActivityAt: number = startedAt;
     let quietTimer: ReturnType<typeof setTimeout> | undefined;
     let finished = false;
     let unsubscribe = () => {};
@@ -71,16 +77,29 @@ export function waitForSettled(options: {
     }
     signal?.addEventListener("abort", onAbort);
 
+    /** How much longer the page has something under way that ends before the deadline. */
+    const longestUnderWay = () => {
+      const untilDeadline = deadlineMs - (clock.now() - startedAt);
+      return (activity.underWay?.() ?? [])
+        .filter((left) => left < untilDeadline)
+        .sort((a, b) => b - a)[0];
+    };
+
+    const untilQuiet = () => quietMs - (clock.now() - lastActivityAt);
+
     const scheduleQuietCheck = () => {
       if (finished) return;
       clearTimeout(quietTimer);
-      const remaining = quietMs - (clock.now() - lastActivityAt);
-      if (remaining <= 0) {
-        finish("quiet");
-        return;
+      if (untilQuiet() <= 0) {
+        const left = longestUnderWay();
+        if (left === undefined) {
+          finish("quiet");
+          return;
+        }
+        lastActivityAt = clock.now() + left;
       }
       // When it fires, activity may have moved the quiet window on: check again.
-      quietTimer = setTimeout(scheduleQuietCheck, remaining);
+      quietTimer = setTimeout(scheduleQuietCheck, untilQuiet());
     };
 
     try {
