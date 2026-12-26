@@ -55,6 +55,7 @@ import {
   unknownRequest,
   withBuildLine,
   withTabsAlike,
+  withUnbuiltEdit,
 } from "../domain";
 import {
   answerInspector,
@@ -65,6 +66,7 @@ import {
 import { PageObjectsBuild } from "./pageObjectsBuild";
 import { tellingItsRun } from "./runTold";
 import {
+  BUILD_WAIT_MS,
   rebuilding,
   type InTurn,
   type Rebuilds,
@@ -273,6 +275,19 @@ export const openSession = (
       );
     };
 
+    /** `answer`, made from the Page Objects once the edits made so far are
+     * built, so an agent that edits and runs a command at once reads its
+     * edit. */
+    const onceBuilt = (
+      { rebuilds }: Started,
+      answer: Effect.Effect<SessionAnswer>
+    ) =>
+      Effect.flatMap(rebuilds.caughtUp, (built) =>
+        built
+          ? answer
+          : Effect.map(answer, (late) => withUnbuiltEdit(late, BUILD_WAIT_MS))
+      );
+
     const answerTo = (
       request: Exclude<
         SessionRequest,
@@ -281,16 +296,19 @@ export const openSession = (
       started: Started
     ): Effect.Effect<SessionAnswer> => {
       if ("pageObjects" in request)
-        return listed(started, request.pageObjects, (listing, id) =>
-          pageObjectsAnswer(
-            listing,
-            id,
-            name,
-            request.pageObjects.tab !== undefined
+        return onceBuilt(
+          started,
+          listed(started, request.pageObjects, (listing, id) =>
+            pageObjectsAnswer(
+              listing,
+              id,
+              name,
+              request.pageObjects.tab !== undefined
+            )
           )
         );
       if ("tools" in request)
-        return listed(started, request.tools, toolsAnswer);
+        return onceBuilt(started, listed(started, request.tools, toolsAnswer));
       if ("call" in request) {
         const { tool, input, tab } = request.call;
         const run = (hosted: Effect.Effect<SwappingTab, TabReadError>) =>
@@ -307,13 +325,20 @@ export const openSession = (
               )
             )
           );
-        return started.tabs.chosen(tab, { tool, input }).pipe(
-          Effect.flatMap(({ hosted, alike }) =>
-            run(hosted).pipe(
-              Effect.map((answer) => withTabsAlike(answer, alike, name))
+        // The Tab is chosen once built too: whether the tool takes the id
+        // its input gives is in the build.
+        return onceBuilt(
+          started,
+          Effect.suspend(() =>
+            started.tabs.chosen(tab, { tool, input }).pipe(
+              Effect.flatMap(({ hosted, alike }) =>
+                run(hosted).pipe(
+                  Effect.map((answer) => withTabsAlike(answer, alike, name))
+                )
+              ),
+              Effect.catch((error) => Effect.succeed(failed(error.message)))
             )
-          ),
-          Effect.catch((error) => Effect.succeed(failed(error.message)))
+          )
         );
       }
       if ("inspector" in request)

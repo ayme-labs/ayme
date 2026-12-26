@@ -27,6 +27,10 @@ export class PageObjectsBuild extends Context.Service<
     /** Each edit to the source the last finished build read, from when
      * the stream runs. */
     readonly edits: Stream.Stream<void>;
+    /** Whether the source differs now from what the last finished build
+     * read. `edits` tells of such an edit, but later: once it was heard and
+     * the source was quiet. */
+    readonly changed: () => boolean;
     /** Why the source cannot be watched, while it cannot: an edit there
      * may go untold. */
     readonly unwatched: () => string | undefined;

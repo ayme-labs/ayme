@@ -1,7 +1,16 @@
 // The Session's Page Objects across edits: it builds them again when their
 // source changes, and swaps a good build in on each Tab between its Runs
 // (rule 7).
-import { Cause, Effect, Exit, Option, Queue, Scope, Stream } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  Option,
+  Queue,
+  Scope,
+  Semaphore,
+  Stream,
+} from "effect";
 
 import {
   brokenRebuild,
@@ -12,6 +21,14 @@ import {
 } from "../domain";
 import type { BuiltPageObjects, PageObjectsBuild } from "./pageObjectsBuild";
 import type { HostedTab } from "./sessionBrowser";
+
+/** How long a command waits for the build of the last edit: several times
+ * what a build of 200 Page Objects takes, and short beside the two minutes
+ * a coding agent commonly gives a command. */
+export const BUILD_WAIT_MS = 10_000;
+
+/** How often a command that waits looks whether the build is done. */
+const LOOK_MS = 25;
 
 /** A hosted Tab as the Session's commands reach it, whose Swaps the Session
  * makes itself. */
@@ -30,6 +47,12 @@ export interface Rebuilds {
   /** The build line of a Tab not hosted yet: while the last finished build
    * failed, or else the source cannot be watched (rule 7). */
   readonly buildLine: () => string | undefined;
+  /**
+   * Waits until every edit made so far is built, whether its build worked or
+   * not, and tells whether it is: false after {@link BUILD_WAIT_MS}. At once
+   * when no edit waits. Commands go on in the order they came.
+   */
+  readonly caughtUp: Effect.Effect<boolean>;
   /** The newest good build, which a Tab hosted now starts with. */
   readonly newest: () => BuiltPageObjects;
   /**
@@ -70,6 +93,7 @@ export const rebuilding = (
   Effect.gen(function* () {
     let newest = first;
     let failing: SessionStartError | undefined;
+    let building = false;
     const tabs = new Set<FollowingTab>();
 
     // One waiting edit stands for every edit since the last build began.
@@ -79,7 +103,7 @@ export const rebuilding = (
       Effect.forkIn(scope)
     );
     const rebuild = Effect.gen(function* () {
-      yield* Queue.take(edited);
+      building = true;
       const built = yield* Effect.exit(builds.build.pipe(Scope.provide(scope)));
       // Every finished build is the one a listing reports; one a newer edit
       // overtook while it ran is not swapped in.
@@ -98,8 +122,24 @@ export const rebuilding = (
         tab.pending = built.value;
         yield* Queue.offer(tab.wake, undefined);
       }
-    });
-    yield* rebuild.pipe(Effect.forever, Effect.forkIn(scope));
+    }).pipe(Effect.ensuring(Effect.sync(() => (building = false))));
+    yield* Queue.take(edited).pipe(
+      Effect.andThen(rebuild),
+      Effect.forever,
+      Effect.forkIn(scope)
+    );
+
+    const behind = Effect.map(
+      Queue.size(edited),
+      (waiting) => building || waiting > 0 || builds.changed()
+    );
+    const line = Semaphore.makeUnsafe(1);
+    const caughtUp = Semaphore.withPermit(
+      line,
+      Effect.gen(function* () {
+        while (yield* behind) yield* Effect.sleep(LOOK_MS);
+      })
+    ).pipe(Effect.timeoutOption(BUILD_WAIT_MS), Effect.map(Option.isSome));
 
     const buildLine = () => {
       const unwatched = builds.unwatched();
@@ -109,6 +149,7 @@ export const rebuilding = (
 
     return {
       buildLine,
+      caughtUp,
       newest: () => newest,
       swapping: (hosted, startedWith, { inTurn, closed }) =>
         Effect.gen(function* () {

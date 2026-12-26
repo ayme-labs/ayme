@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { RunError, type RunAnswer } from "./session/domain";
 import {
@@ -46,6 +46,23 @@ it("a Tab whose first command went away once answered still takes an edit", asyn
 });
 
 const LATER = Object.freeze({ built: "after the second edit" });
+
+/** Stops the clock the Session's commands wait by; it moves only as the
+ * test moves it. */
+function stoppedClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
+}
+
+/** `answer`, of a command that waits for a build, once it has waited for as
+ * long as a command does. */
+async function afterTheWait<A>(answer: Promise<A>): Promise<A> {
+  await vi.advanceTimersByTimeAsync(10_000);
+  return answer;
+}
+
+const UNBUILT_LINE =
+  "The last edit of the Page Objects' source is still being built after 10 seconds, so this answer can be from the Page Objects before it.";
 
 const shop = {
   tab: { url: "http://127.0.0.1:5173/shop.html", title: "Shop" },
@@ -251,17 +268,165 @@ it("a failed build swaps nothing in, and listings say so after their Tab line un
   expect(browser.swappedIn).toEqual([EDITED]);
 });
 
-it("a listing reports the last finished build, not one still under way", async () => {
+it.each([
+  { command: "ayme call", request: readHeading },
+  { command: "ayme page-objects", request: { pageObjects: {} } },
+  { command: "ayme tools", request: { tools: {} } },
+])(
+  "$command right after an edit waits for its build and answers from the rebuilt Page Objects",
+  async ({ request }) => {
+    const { session, browser } = await startScriptedSession(opening);
+    await session.ask({ tools: {} });
+    const read = () => browser.listingsRead + browser.runs.length;
+    const before = read();
+
+    await browser.edit();
+    const answer = session.ask(request);
+    await browser.until(() => browser.builds === 2);
+    // Long enough for a command that does not wait to read the page.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(read()).toBe(before);
+    browser.finishBuild(EDITED);
+
+    expect(await answer).toMatchObject({ ok: true });
+    expect(read()).toBe(before + 1);
+    expect(browser.swappedIn).toEqual([EDITED]);
+  }
+);
+
+it("a command waits for the build of an edit the Session has not heard of yet", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+
+  const built = browser.editUnheard();
+  const answer = session.ask(readHeading);
+  await browser.edit();
+  await browser.until(() => browser.builds === 2);
+  expect(browser.runs).toEqual([]);
+  browser.finishBuild(EDITED);
+  built();
+
+  expect(await answer).toMatchObject({ ok: true });
+  expect(browser.swappedIn).toEqual([EDITED]);
+});
+
+it("a command that waits for the build of an edit that fails reports the failed build", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+  await session.ask({ tools: {} });
+
+  await browser.edit();
+  const answer = session.ask({ tools: {} });
+  await browser.until(() => browser.builds === 2);
+  browser.failBuild(BUILD_ERRORS, FIRST_ERROR);
+
+  expect((await answer).text.split("\n").slice(0, 2)).toEqual([
+    "Tab t1: Shop (http://127.0.0.1:5173/shop.html)",
+    BUILD_LINE,
+  ]);
+});
+
+it("commands that wait over several edits in a row are answered from the build of the last one, in the order they came", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+
+  await browser.edit();
+  const first = session.ask(remove);
+  const second = session.ask(readHeading);
+  await browser.until(() => browser.builds === 2);
+  await browser.edit();
+  browser.finishBuild(EDITED);
+  await browser.until(() => browser.builds === 3);
+  expect(browser.runs).toEqual([]);
+  browser.finishBuild(LATER);
+
+  expect(await first).toMatchObject({ ok: true });
+  expect(await second).toMatchObject({ ok: true });
+  expect(browser.runs).toEqual([remove.call, readHeading.call]);
+  expect(browser.swappedIn).toEqual([LATER]);
+});
+
+it("a command sent once the build is done does not overtake one that waited for it", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+  stoppedClock();
+  await browser.edit();
+  const first = session.ask(remove);
+  await browser.until(() => browser.builds === 2);
+  browser.finishBuild(EDITED);
+  await browser.until(() => browser.swappedIn.length > 0);
+
+  const second = session.ask(readHeading);
+  await afterTheWait(Promise.all([first, second]));
+
+  expect(browser.runs).toEqual([remove.call, readHeading.call]);
+});
+
+it("a command whose build takes too long is answered from the Page Objects there are, and says so", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  browser.show(shop);
+  await session.ask({ tools: {} });
+  stoppedClock();
+
+  await browser.edit();
+  await browser.until(() => browser.builds === 2);
+  expect((await afterTheWait(session.ask(readHeading))).text).toBe(
+    `${UNBUILT_LINE}\nsettled: true`
+  );
+  expect((await afterTheWait(session.ask({ tools: {} }))).text).toBe(
+    `Tab t1: Shop (http://127.0.0.1:5173/shop.html)\n${UNBUILT_LINE}\nThis screen has no Page Object Tools.`
+  );
+  expect(browser.swappedIn).toEqual([]);
+});
+
+it("a command with no edit to wait for is answered with the clock stopped, also after a build", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+  await rebuilt(browser, EDITED);
+  await browser.until(() => browser.swappedIn.length > 0);
+  stoppedClock();
+
+  expect(await session.ask(readHeading)).toMatchObject({ ok: true });
+  expect(await session.ask({ pageObjects: {} })).toMatchObject({ ok: true });
+  expect(await session.ask({ tools: {} })).toMatchObject({ ok: true });
+});
+
+it("a command that waits for a build is answered at once when the Session ends", async () => {
+  const { session, browser } = await startScriptedSession(opening);
+  await session.ask({ tools: {} });
+  stoppedClock();
+  await browser.edit();
+  const answer = session.ask(readHeading);
+
+  await session.ask({ stop: {} });
+
+  expect(await answer).toEqual({
+    ok: false,
+    text: "The Session was closed before it answered this command.",
+  });
+  expect(browser.runs).toEqual([]);
+});
+
+it("a listing keeps reporting the last build that failed while the next one takes too long", async () => {
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);
   await session.started;
   await browser.edit();
   await browser.until(() => browser.builds === 2);
   browser.failBuild(BUILD_ERRORS, FIRST_ERROR);
+  await session.ask({ tools: {} });
+  stoppedClock();
 
   await browser.edit();
   await browser.until(() => browser.builds === 3);
-  expect((await session.ask({ tools: {} })).text).toContain(BUILD_LINE);
+  expect(
+    (await afterTheWait(session.ask({ tools: {} }))).text.split("\n")
+  ).toEqual([
+    "Tab t1: Shop (http://127.0.0.1:5173/shop.html)",
+    UNBUILT_LINE,
+    BUILD_LINE,
+    "This screen has no Page Object Tools.",
+  ]);
 
   browser.finishBuild(EDITED);
   await browser.until(() => browser.swappedIn.length > 0);
@@ -391,18 +556,23 @@ it("every finished build sets the build line, also one a newer edit overtook whi
   const { session, browser } = await startScriptedSession(opening);
   browser.show(shop);
   await session.ask({ tools: {} });
+  stoppedClock();
 
   await browser.edit();
   await browser.until(() => browser.builds === 2);
   await browser.edit();
   browser.failBuild(BUILD_ERRORS, FIRST_ERROR);
   await browser.until(() => browser.builds === 3);
-  expect((await session.ask({ tools: {} })).text).toContain(BUILD_LINE);
+  expect((await afterTheWait(session.ask({ tools: {} }))).text).toContain(
+    BUILD_LINE
+  );
 
   await browser.edit();
   browser.finishBuild(EDITED);
   await browser.until(() => browser.builds === 4);
-  expect((await session.ask({ tools: {} })).text).not.toContain(BUILD_LINE);
+  expect((await afterTheWait(session.ask({ tools: {} }))).text).not.toContain(
+    BUILD_LINE
+  );
   expect(browser.swappedIn).toEqual([]);
 });
 

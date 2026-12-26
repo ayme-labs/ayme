@@ -451,6 +451,7 @@ export const projectPageObjects = (
           );
         }),
         edits: watch.edits,
+        changed: watch.changed,
         unwatched: watch.lost,
       };
     })

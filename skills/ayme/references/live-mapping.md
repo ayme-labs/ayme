@@ -35,8 +35,9 @@ Map a user flow into a POM against the running app, in this order:
    unless a class it lists already reaches it. Start a Session on the
    same browser as your automation, as
    [Using ayme with browser automation tools](browser-automation-tools.md)
-   describes. Keep it open across your edits: it rebuilds your Page Objects a
-   moment after each save. Run `ayme page-objects`: each new Page Object shows
-   where you expect it, with the children you declared. Then call each new
+   describes. Keep it open across your edits: it rebuilds your Page Objects
+   after each save, and a command run right after one waits for that build.
+   Run `ayme page-objects`: each new Page Object shows where you expect it,
+   with the children you declared. Then call each new
    action and confirm its effect, in its answer's `changes` or with your
    browser automation.

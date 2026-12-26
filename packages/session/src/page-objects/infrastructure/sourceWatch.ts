@@ -21,6 +21,9 @@ const MISSING = "missing";
 /** What the file `path` holds now, as a stamp. */
 function stampOf(path: string): Stamp {
   try {
+    // Most inputs are files an import could name and that do not exist, and
+    // a failed read costs five times this.
+    if (!statSync(path, { throwIfNoEntry: false })) return MISSING;
     return createHash("sha1").update(readFileSync(path)).digest("hex");
   } catch {
     return MISSING;
@@ -30,10 +33,14 @@ function stampOf(path: string): Stamp {
 /** The stamp of `path` for a build that began at `began`: one changed since
  * then may not be what the build read, so it never matches. A file's time
  * and the clock's are a millisecond apart at most, so a file written just
- * before the build is not taken for one written during it. */
+ * before the build is not taken for one written during it. One dated ahead of
+ * the clock, as an archive or a copy can leave it, was not written during the
+ * build either, or every build of it would count as overtaken. */
 function stampSince(path: string, began: number): Stamp {
   try {
-    if (statSync(path).mtimeMs > began + 1) return `changed ${Math.random()}`;
+    const { mtimeMs } = statSync(path);
+    if (mtimeMs > began + 1 && mtimeMs <= Date.now() + 1)
+      return `changed ${Math.random()}`;
   } catch {
     return MISSING;
   }
@@ -91,6 +98,7 @@ export function sourceWatch({
   // Whether the source changed since the last build began, for a listener
   // that comes after the change.
   let edited = false;
+  let building = false;
   const listeners = new Set<() => void>();
   let quiet: ReturnType<typeof setTimeout> | undefined;
 
@@ -102,8 +110,14 @@ export function sourceWatch({
   /** Checks for an edit once the source was quiet for `quietMs`. */
   const soon = () => {
     clearTimeout(quiet);
-    quiet = setTimeout(check, quietMs);
+    quiet = setTimeout(() => {
+      quiet = undefined;
+      check();
+    }, quietMs);
   };
+  /** Whether an input differs from what the last finished build read. */
+  const differs = () =>
+    [...inputs].some(([input, stamp]) => stampOf(input) !== stamp);
   /** Watches the folders the inputs are in, or the nearest ones that exist,
    * and no other; one replaced since it was watched is watched again. */
   const reconcile = () => {
@@ -136,7 +150,7 @@ export function sourceWatch({
   /** Tells of an edit when an input differs from what its build read. */
   function check() {
     reconcile();
-    const edit = [...inputs].some(([input, stamp]) => stampOf(input) !== stamp);
+    const edit = differs();
     checked?.(edit);
     if (!edit) return;
     edited = true;
@@ -147,6 +161,7 @@ export function sourceWatch({
     /** A build begins: it reads the source as it is from now on. */
     began: () => {
       edited = false;
+      building = true;
       reading = { inputs: new Map(), began: Date.now() };
     },
     /** The build under way reads `path`, or would read it if it existed. */
@@ -157,6 +172,7 @@ export function sourceWatch({
      * input that changed since it was read is an edit once the source is
      * quiet. */
     finished: (failed: boolean) => {
+      building = false;
       const read = reading.inputs;
       if (failed)
         for (const input of inputs.keys())
@@ -165,6 +181,15 @@ export function sourceWatch({
       inputs = read;
       reconcile();
       soon();
+    },
+    /** Whether the source differs now from what the last finished build
+     * read: an edit waits for its build, or its build runs. */
+    changed: () => {
+      const edit = differs();
+      // An edit the watch has not heard, and may never hear in a folder it
+      // cannot watch, is told as one it heard, or its build would not come.
+      if (edit && !edited && !building && quiet === undefined) soon();
+      return edit;
     },
     /** Why the watch could not be kept, while it cannot: an edit there may
      * go untold. */

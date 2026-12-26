@@ -131,7 +131,9 @@ call on the running page.
   and a browser ayme opened closes. For as long as it runs it watches the source those
   builds read, builds again after each edit, and swaps a good rebuild in on each Tab in that
   Tab's turn, between its Runs; a rebuild that fails leaves each Tab's Page Objects as they
-  are, and listings say so. It runs them as the Host of each Tab it works on, through
+  are, and listings say so. A command that answers from the Page Objects waits, for a limited
+  time, until every edit made before it is built.
+  It runs them as the Host of each Tab it works on, through
   the Node host runtime of the project's own `@ayme-dev/ayme`, and turns focus emulation on
   for that Tab, the one setting it changes in a browser it joined. It works on the most
   recently active Tab, in the order of the browser's own tab list, unless `--tab` names

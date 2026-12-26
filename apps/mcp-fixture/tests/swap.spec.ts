@@ -32,9 +32,11 @@ test("an edited Page Object is swapped in: its rebuilt tools are listed, and it 
     '"Add an item to the basket."'
   );
 
-  await expect
-    .poll(async () => (await ayme("tools")).stdout)
-    .toContain("Basket.add: Add an item to the basket.");
+  // Run at once, with no wait of the test's own: a command waits for the
+  // build of the edit before it.
+  expect((await ayme("tools")).stdout).toContain(
+    "Basket.add: Add an item to the basket."
+  );
   expect((await ayme("page-objects")).stdout).toContain("Basket po1");
   expect(
     await ayme(
@@ -47,6 +49,33 @@ test("an edited Page Object is swapped in: its rebuilt tools are listed, and it 
   expect((await ayme("page-objects")).stdout).toContain("listitem: Milk");
 });
 
+test("a call right after an edit runs the edited action, and finds one just written", async ({
+  ayme,
+  project,
+  baseURL,
+}) => {
+  await ayme("open", `${baseURL}/shop.html`);
+  const call = (tool: string) =>
+    ayme("call", tool, "--params", '{"id":"po1","args":{"item":"Milk"}}');
+
+  await edit(
+    project,
+    BASKET,
+    ".fill(item);",
+    ".fill(item);\n    item += ' 2';"
+  );
+  expect(await call("Basket.add")).toMatchObject({ code: 0 });
+  expect((await ayme("page-objects")).stdout).toContain("listitem: Milk 2");
+
+  await edit(
+    project,
+    BASKET,
+    '  @ayme.action({\n    description: "Clear',
+    '  @ayme.action()\n  async say(item: string) {\n    return `said ${item}`;\n  }\n\n  @ayme.action({\n    description: "Clear'
+  );
+  expect((await call("Basket.say")).stdout).toContain('result: "said Milk"');
+});
+
 test("a failed build keeps the Page Objects, and listings say the build is failing until it builds again", async ({
   ayme,
   project,
@@ -57,9 +86,6 @@ test("a failed build keeps the Page Objects, and listings say the build is faili
 
   await edit(project, BASKET, "async clear() {", "async clear( {");
 
-  await expect
-    .poll(async () => (await ayme("tools")).stdout.split("\n")[1])
-    .toMatch(/^Page Object rebuild failed\./);
   const tools = await ayme("tools");
   const [tab, building] = tools.stdout.split("\n");
   expect(tab).toBe(tabLine);
@@ -72,9 +98,9 @@ test("a failed build keeps the Page Objects, and listings say the build is faili
 
   await edit(project, BASKET, "async clear( {", "async clear() {");
 
-  await expect
-    .poll(async () => (await ayme("tools")).stdout.split("\n")[1])
-    .toMatch(/^ShopPage\.readHeading/);
+  expect((await ayme("tools")).stdout.split("\n")[1]).toMatch(
+    /^ShopPage\.readHeading/
+  );
 });
 
 /** A file that declares Shelf above ShelfBasket, which Shelf reaches, so
@@ -160,12 +186,9 @@ for (const rooted of [true, false])
       shelf(rooted, "Look at the rebuilt shelf.")
     );
 
-    // The first listing with the rebuild's Shelf tool, so the first after
-    // the Swap.
-    let listed = "";
-    await expect
-      .poll(async () => (listed = (await ayme("tools")).stdout))
-      .toContain("Shelf.look: Look at the rebuilt shelf.");
+    // The first listing after the edit, so the first after the Swap.
+    const listed = (await ayme("tools")).stdout;
+    expect(listed).toContain("Shelf.look: Look at the rebuilt shelf.");
     expect(takesId(listed)).toBe(rooted);
     const tree = (await ayme("page-objects")).stdout;
     const id = /basket: ShelfBasket (po\d+)/.exec(tree)?.[1];
