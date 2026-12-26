@@ -12,6 +12,7 @@ import {
 } from "./elementText";
 import type { PageObjectId } from "./pageObjectId";
 import type { PageObjectCodeEntry } from "./pageObjectCodeFailure";
+import { shortLine } from "./shortLine";
 
 /** One Page Object in the tree. */
 export type PageObjectTreeNode = {
@@ -86,7 +87,6 @@ function withError(error: string): string {
 }
 
 export const MAX_CHILD_LINES = 40;
-export const MAX_LINE_LENGTH = 200;
 
 /**
  * The lines of a declared child that holds elements, from each element's
@@ -109,19 +109,20 @@ export function elementLines(
         ? [own[0]!.slice(2), ...own.slice(1).map((line) => line.slice(2))]
         : ["", ...own];
   } else lines = ["", ...present.flatMap((snapshot) => snapshot.split("\n"))];
-  lines = lines.map(shortLine);
-  if (lines.length <= MAX_CHILD_LINES) return lines;
-  const left = lines.length - MAX_CHILD_LINES;
+  return cut(lines);
+}
+
+/** A declared child's lines, its first one included, each a `shortLine`, cut
+ * after `MAX_CHILD_LINES`, saying how much was left out. */
+function cut(lines: readonly string[]): string[] {
+  const short = lines.map(shortLine);
+  if (short.length <= MAX_CHILD_LINES) return short;
+  const left = short.length - MAX_CHILD_LINES;
   return [
-    ...lines.slice(0, MAX_CHILD_LINES),
+    ...short.slice(0, MAX_CHILD_LINES),
     `- (${left} more line${left === 1 ? "" : "s"} not shown)`,
   ];
 }
-
-const shortLine = (line: string) =>
-  line.length <= MAX_LINE_LENGTH
-    ? line
-    : `${line.slice(0, MAX_LINE_LENGTH - 1)}…`;
 
 const indent = (lines: readonly string[], by: number) =>
   lines.map((line) => " ".repeat(by) + line);
@@ -364,10 +365,8 @@ class TreeChanges {
       if (old?.[0] === now?.[0] || !old || !now) return [];
       return [`${after.name}: ${old[0]} → ${now[0]}`];
     }
-    return [
-      head === undefined ? `${after.name}:` : `${after.name}: ${head}`,
-      ...indent(lines, 2),
-    ];
+    const [first, ...rest] = cut([head ?? "", ...lines]);
+    return [`${after.name}:${first ? ` ${first}` : ""}`, ...indent(rest, 2)];
   }
 
   /**

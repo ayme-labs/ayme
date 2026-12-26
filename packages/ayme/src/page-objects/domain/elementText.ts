@@ -13,6 +13,7 @@ import {
   StructuralTree,
   SyntheticAriaRefFactory,
 } from "@ayme-dev/core/structural-observation";
+import { end, MAX_LINE_LENGTH, start } from "./shortLine";
 
 type Child = StructuralNode["children"][number];
 
@@ -62,17 +63,35 @@ function indent(lines: readonly string[], depth: number): string[] {
   return lines.map((line) => "  ".repeat(depth) + line);
 }
 
+const MAX_SIDE_LENGTH = 90;
+// A change deeper than this leaves room for is past the lines a child shows, but is still written.
+const MIN_SIDE_LENGTH = 20;
+
+/** `text`, one side of a change at `depth`, with `…` for its middle when it
+ * is too long: a state such as `[checked]` stands at the end, so an end cut
+ * would hide the change. */
+function side(text: string, depth: number): string {
+  // Two sides, `- `, ` → ` and the indent fit a line, which would otherwise
+  // be cut at its end and lose the new value or `(removed)`.
+  const room = Math.floor((MAX_LINE_LENGTH - "-  → ".length - 2 * depth) / 2);
+  const most = Math.max(MIN_SIDE_LENGTH, Math.min(MAX_SIDE_LENGTH, room));
+  const last = Math.floor(most / 2);
+  return text.length <= most
+    ? text
+    : `${start(text, most - 1 - last)}…${end(text, last)}`;
+}
+
 /** Lines that were added: `+ ` on the first, the rest kept aligned under it. */
 function added(lines: readonly string[]): string[] {
   return lines.map((line, index) => (index === 0 ? "+ " : "  ") + line);
 }
 
 /** The lines of a listing that went away that are not nested in another,
- * each marked `(removed)`. */
-function removed(lines: readonly string[]): string[] {
+ * each marked `(removed)`, to stand at `depth`. */
+function removed(lines: readonly string[], depth = 0): string[] {
   return lines
     .filter((line) => !line.startsWith(" "))
-    .map((line) => `${line.replace(/:$/, "")} (removed)`);
+    .map((line) => `${side(line.replace(/:$/, ""), depth)} (removed)`);
 }
 
 /** A value as the tree writes it: quoted when it must be, `""` for none. */
@@ -107,14 +126,17 @@ function isOnLine({ property }: StructuralPropertyChange): boolean {
   return property !== "text" && !property.startsWith("/");
 }
 
-/** A text or property that came, went or changed, under its `key`. */
+/** A text or property that came, went or changed, under its `key`, to stand at `depth`. */
 function valueLine(
   key: string,
-  { from, to }: StructuralPropertyChange
+  { from, to }: StructuralPropertyChange,
+  depth: number
 ): string {
   if (from === undefined) return `+ - ${key}: ${scalar(to)}`;
-  if (to === undefined) return `- ${key}: ${scalar(from)} (removed)`;
-  return `- ${key}: ${scalar(from)} → ${scalar(to)}`;
+  const old = side(`${key}: ${scalar(from)}`, depth);
+  return to === undefined
+    ? `- ${old} (removed)`
+    : `- ${old} → ${side(scalar(to), depth)}`;
 }
 
 /**
@@ -133,18 +155,18 @@ function subtreeChanges(
   // Stryker disable next-line OptionalChaining: every node of a Change Tree has a status
   const kind = node.status?.kind;
   if (kind === "added" || kind === "removed")
-    return indent(entered(reconciled, node, kind), depth);
+    return entered(reconciled, node, kind, depth);
   const changes = selfChangesOf(node);
   if (wraps(node) && !changes.some(isOnLine)) {
     // An unnamed `generic` has no props, so a change of its own off its line is its text.
     const [text] = changes;
     return [
-      ...indent(text ? [valueLine("text", text)] : [], depth),
+      ...indent(text ? [valueLine("text", text, depth)] : [], depth),
       ...childChanges(reconciled, node, depth),
     ];
   }
   const inner = childChanges(reconciled, node, depth + 1);
-  const line = changedLine(reconciled, node, changes, inner.length > 0);
+  const line = changedLine(reconciled, node, changes, depth, inner.length > 0);
   if (line === undefined) return [];
   return [
     ...indent([line.head], depth),
@@ -155,35 +177,36 @@ function subtreeChanges(
 
 /**
  * The line of `node`, a node of `reconciled` that changed as `changes` list,
- * and the values listed below it; none when nothing on it or below it
- * changed and it `holds` no change.
+ * to stand at `depth`, and the values listed below it; none when nothing on
+ * it or below it changed and it `holds` no change.
  */
 function changedLine(
   reconciled: StructuralTree,
   node: StructuralNode,
   changes: readonly StructuralPropertyChange[],
+  depth: number,
   holds: boolean
 ): { head: string; below: string[] } | undefined {
   const text = changes.find(({ property }) => property === "text");
   const properties = changes
     .filter(({ property }) => property.startsWith("/"))
-    .map((one) => valueLine(one.property, one));
+    .map((one) => valueLine(one.property, one, depth + 1));
   if (changes.some(isOnLine)) {
     const before = reconciled.getBeforeNode(node.ref) ?? node;
     // A changed line shows a text that sits on it; one that sits below the
     // line on either side is listed below it, as a property is.
     const below =
       text && !(textOnLine(before) && textOnLine(node))
-        ? [valueLine("text", text)]
+        ? [valueLine("text", text, depth + 1)]
         : [];
     return {
-      head: `- ${ownLine(before)} → ${ownLine(node)}`,
+      head: `- ${side(ownLine(before), depth)} → ${side(ownLine(node), depth)}`,
       below: [...below, ...properties],
     };
   }
   if (text)
     return {
-      head: `- ${header(node)}: ${scalar(text.from)} → ${scalar(text.to)}`,
+      head: `- ${side(`${header(node)}: ${scalar(text.from)}`, depth)} → ${side(scalar(text.to), depth)}`,
       below: properties,
     };
   if (properties.length === 0 && !holds) return undefined;
@@ -233,27 +256,32 @@ function wholly(node: StructuralNode): boolean {
  * One that came, in full after `+` when all it holds came with it, else its
  * own line alone, and below it the props and texts it brought and how what
  * the page moved into it changed; no line of its own when it only wraps its
- * children.
+ * children. Its lines stand at `depth`.
  */
 function entered(
   reconciled: StructuralTree,
   node: StructuralNode,
-  kind: "added" | "removed"
+  kind: "added" | "removed",
+  depth: number
 ): string[] {
   const lines = render([node]).split("\n").filter(Boolean);
-  if (kind === "removed") return removed(lines);
-  if (wholly(node)) return added(lines);
+  if (kind === "removed") return indent(removed(lines, depth), depth);
+  if (wholly(node)) return indent(added(lines), depth);
   const brought = [
     ...Object.entries(node.props).map(([key, to]) =>
-      valueLine(`/${key}`, { property: `/${key}`, to })
+      valueLine(`/${key}`, { property: `/${key}`, to }, depth + 1)
     ),
     ...texts(node).map((text) => `+ ${render([text])}`),
   ];
-  if (wraps(node)) return [...brought, ...childChanges(reconciled, node, 0)];
+  if (wraps(node))
+    return [
+      ...indent(brought, depth),
+      ...childChanges(reconciled, node, depth),
+    ];
   return [
-    `+ - ${ownLine(node)}`,
-    ...indent(brought, 1),
-    ...childChanges(reconciled, node, 1),
+    ...indent([`+ - ${ownLine(node)}`], depth),
+    ...indent(brought, depth + 1),
+    ...childChanges(reconciled, node, depth + 1),
   ];
 }
 

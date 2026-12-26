@@ -13,6 +13,7 @@ import {
   renderPageObjectTree,
   renderPageObjectTreeChanges,
 } from "./pageObjectTreeText";
+import { MAX_LINE_LENGTH } from "./shortLine";
 
 /**
  * A survey editor named `name` with a question card for each of
@@ -137,6 +138,19 @@ describe("elementLines", () => {
     const lines = elementLines([snapshot], false)!;
     expect(lines).toHaveLength(MAX_CHILD_LINES + 1);
     expect(lines.at(-1)).toBe("- (11 more lines not shown)");
+  });
+
+  it("keeps a subtree of exactly the limit whole", () => {
+    const snapshot = [
+      "- list:",
+      ...Array.from(
+        { length: MAX_CHILD_LINES - 1 },
+        (_, index) => `  - listitem: ${index}`
+      ),
+    ].join("\n");
+    const lines = elementLines([snapshot], false)!;
+    expect(lines).toHaveLength(MAX_CHILD_LINES);
+    expect(lines.at(-1)).toBe(`- listitem: ${MAX_CHILD_LINES - 2}`);
   });
 
   it("shortens a very long line", () => {
@@ -1693,6 +1707,234 @@ describe("renderPageObjectTreeChanges", () => {
           "    - text: 2 tools → 3 tools",
         ].join("\n")
       );
+    });
+  });
+
+  describe("cuts each declared child as the tree does", () => {
+    const items = (prefix: string, refs = false) =>
+      Array.from(
+        { length: 50 },
+        (_, n) =>
+          `  - listitem${refs ? ` [ref=e${100 + n}]` : ""}: ${prefix}${n}`
+      );
+    const lines = (text: string | undefined) => text!.split("\n");
+
+    it("shows an element that joins a child at most 40 lines of it, then says how many more", () => {
+      const rows = (refs: string[]) =>
+        treeRead(
+          ['- row "a" [ref=e1]', '- list "Big" [ref=e2]:', ...items("")].join(
+            "\n"
+          ),
+          (elements) => [
+            { className: "Table", children: [elements("rows", refs)] },
+          ]
+        );
+      const shown = lines(
+        renderPageObjectTreeChanges(rows(["e1"]), rows(["e1", "e2"]))
+      );
+      expect(shown.slice(0, 3)).toEqual([
+        "Table",
+        "  rows:",
+        '    + - list "Big":',
+      ]);
+      expect(shown).toHaveLength(2 + MAX_CHILD_LINES);
+      expect(shown.at(-1)).toBe("    - (12 more lines not shown)");
+    });
+
+    it("cuts the changes inside one element after 40 lines", () => {
+      const list = (prefix: string) =>
+        treeRead(
+          ["- list [ref=e1]:", ...items(prefix, true)].join("\n"),
+          (elements) => [
+            { className: "Card", children: [elements("options", "e1")] },
+          ]
+        );
+      const shown = lines(renderPageObjectTreeChanges(list("a"), list("b")));
+      expect(shown.slice(0, 3)).toEqual([
+        "Card",
+        "  options:",
+        "    - listitem: a0 → b0",
+      ]);
+      expect(shown).toHaveLength(2 + MAX_CHILD_LINES);
+      expect(shown.at(-1)).toBe("    - (11 more lines not shown)");
+    });
+
+    it("shortens a long line of a change, as the tree does", () => {
+      const body = (text: string) =>
+        treeRead(`- paragraph [ref=e1]: ${text.repeat(300)}`, (elements) => [
+          { className: "Card", children: [elements("body", "e1")] },
+        ]);
+      const [, line] = lines(renderPageObjectTreeChanges(body("a"), body("b")));
+      expect(line!.length).toBeLessThanOrEqual(
+        "  body: ".length + MAX_LINE_LENGTH
+      );
+      expect(line).toMatch(/^ {2}body: paragraph: a+…a+ → b+…b+$/);
+    });
+
+    it("keeps both sides of a long changed property", () => {
+      const link = (url: string) =>
+        treeRead(
+          `- link "Docs" [ref=e1]:\n  - /url: /${url.repeat(150)}`,
+          (elements) => [
+            { className: "Card", children: [elements("docs", "e1")] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a"), link("b"))
+      );
+      expect(line).toMatch(/^ {4}- \/url: \/a+…a+ → \/b+…b+$/);
+    });
+
+    it("keeps a side of 90 characters whole and cuts a longer one to 90", () => {
+      // "/url: /" and 83 a's make 90; "/" and 90 b's make 91.
+      const link = (url: string) =>
+        treeRead(`- link "Docs" [ref=e1]:\n  - /url: /${url}`, (elements) => [
+          { className: "Card", children: [elements("docs", "e1")] },
+        ]);
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(link("a".repeat(83)), link("b".repeat(90)))
+      );
+      expect(line).toBe(
+        `    - /url: /${"a".repeat(83)} → /${"b".repeat(43)}…${"b".repeat(45)}`
+      );
+    });
+
+    it("shows the state that changed on an element with a long name", () => {
+      const consent = (state: string) =>
+        treeRead(
+          `- checkbox "I accept ${"the terms ".repeat(10)}of sale"${state} [ref=e1]`,
+          (elements) => [
+            { className: "Order", children: [elements("consent", "e1")] },
+          ]
+        );
+      const [, line] = lines(
+        renderPageObjectTreeChanges(consent(""), consent(" [checked]"))
+      );
+      expect(line).toMatch(
+        /^ {2}consent: checkbox "I accept .+….+of sale" → checkbox "I accept .+….+of sale" \[checked\]$/
+      );
+    });
+
+    /** The change of a long-named checkbox that gets checked, inside `depth` nested groups. */
+    const checkedAt = (depth: number) => {
+      const form = (state: string) =>
+        treeRead(
+          [
+            "- form [ref=e1]:",
+            ...Array.from(
+              { length: depth },
+              (_, n) => `${"  ".repeat(n + 1)}- group "g" [ref=e${10 + n}]:`
+            ),
+            `${"  ".repeat(depth + 1)}- checkbox "${"x".repeat(120)}"${state} [ref=e2]`,
+          ].join("\n"),
+          (elements) => [
+            { className: "Order", children: [elements("form", "e1")] },
+          ]
+        );
+      return lines(
+        renderPageObjectTreeChanges(form(""), form(" [checked]"))
+      ).at(-1)!;
+    };
+
+    it.each([7, 8, 35])(
+      "shows the state that changed %i levels deep in an element, within the length of a line",
+      (depth) => {
+        const line = checkedAt(depth);
+        expect(line).toMatch(
+          /^ +- checkbox "x+…x+" → checkbox "x+…x+" \[checked\]$/
+        );
+        // The child's content stands four spaces in, which the limit leaves out.
+        expect(line.length).toBeLessThanOrEqual(4 + MAX_LINE_LENGTH);
+      }
+    );
+
+    it("cuts away a change too deep for the lines a child shows", () => {
+      expect(checkedAt(150)).toBe("    - (112 more lines not shown)");
+    });
+
+    it("cuts a change inside a moved element for the depth it sits at", () => {
+      const form = (moved: boolean) => {
+        const link = (indent: string) => [
+          `${indent}- link "Docs" [ref=e3]:`,
+          `${indent}  - /url: /${(moved ? "b" : "a").repeat(150)}`,
+        ];
+        const groups = Array.from(
+          { length: 12 },
+          (_, n) => `${"  ".repeat(n + 1)}- group "g" [ref=e${10 + n}]:`
+        );
+        const deep = "  ".repeat(13);
+        return treeRead(
+          [
+            "- form [ref=e1]:",
+            ...groups,
+            ...(moved
+              ? [`${deep}- region "New" [ref=e4]:`, ...link(`${deep}  `)]
+              : link(deep)),
+          ].join("\n"),
+          (elements) => [
+            { className: "Order", children: [elements("form", "e1")] },
+          ]
+        );
+      };
+      expect(
+        lines(renderPageObjectTreeChanges(form(false), form(true))).at(-1)
+      ).toMatch(/^ +- \/url: \/a+…a+ → \/b+…b+$/);
+    });
+
+    it.each([
+      ["an emoji of two code units", "😀"],
+      ["a family joined of several emoji", "👩‍👩‍👧"],
+      ["a flag", "🇭🇺"],
+      ["an accent of its own", "e\u0301"],
+    ])("cuts on whole characters: %s", (_, character) => {
+      const button = (state: string) =>
+        treeRead(
+          `- button "x${character.repeat(100)}"${state} [ref=e1]`,
+          (elements) => [
+            { className: "Card", children: [elements("mood", "e1")] },
+          ]
+        );
+      const whole = `(?:${character})+`;
+      expect(
+        lines(renderPageObjectTreeChanges(button(""), button(" [pressed]")))[1]
+      ).toMatch(
+        new RegExp(
+          `^  mood: button "x${whole}…${whole}" → button "x${whole}…${whole}" \\[pressed\\]$`
+        )
+      );
+      for (const shift of ["", "x", "xx", "xxx"])
+        expect(
+          elementLines([`- text: ${shift}${character.repeat(200)}`], false)
+        ).toEqual([expect.stringMatching(new RegExp(`^text: x*${whole}…$`))]);
+    });
+
+    it("keeps (removed) on an element with a long line that left", () => {
+      const rows = (refs: string[]) =>
+        treeRead(
+          `- row "${"x".repeat(250)}" [ref=e1]\n- row "b" [ref=e2]`,
+          (elements) => [
+            { className: "Table", children: [elements("rows", refs)] },
+          ]
+        );
+      const [, , line] = lines(
+        renderPageObjectTreeChanges(rows(["e1", "e2"]), rows(["e2"]))
+      );
+      expect(line).toMatch(/^ {4}- row "x+…x+" \(removed\)$/);
+    });
+
+    it("cuts each declared child of a Page Object shown after +", () => {
+      const card = treeRead(
+        ["- list [ref=e1]:", ...items("")].join("\n"),
+        (elements) => [
+          { className: "Card", children: [elements("items", "e1")] },
+        ]
+      );
+      const shown = lines(
+        renderPageObjectTreeChanges({ ...card, objects: [] }, card)
+      );
+      expect(shown.slice(0, 2)).toEqual(["+ Card", "    items: list:"]);
+      expect(shown).toHaveLength(1 + MAX_CHILD_LINES + 1);
+      expect(shown.at(-1)).toBe("      - (11 more lines not shown)");
     });
   });
 
